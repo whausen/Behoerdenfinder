@@ -207,6 +207,68 @@ class AuthorityMatcher:
                 self._katalog = faelle.builtin()
 
     def match(self, anliegen: str) -> MatchOutcome:
+        q = " ".join(
+            re.findall(r"\w+", anliegen.casefold())
+        )
+
+        # Zu wenig Kontext fuer eine konkrete Zuordnung.
+        if re.fullmatch(
+            r"kind anmelden|antrag stellen|"
+            r"was muss ich tun|ich brauche hilfe|"
+            r"ich möchte etwas anmelden|"
+            r"ich moechte etwas anmelden",
+            q
+        ):
+            return MatchOutcome(
+                status="keine_zuordnung",
+                category=None,
+                score=None,
+                service=None,
+                ambiguous=False,
+                note="Bitte konkretisieren Sie Ihr Anliegen.",
+                source="matcher"
+            )
+
+        outcome = self._match_v2(anliegen)
+
+        service = outcome.service or {}
+        key = service.get("leistungsschluessel")
+        title = str(service.get("titel") or "").casefold()
+
+        category = None
+
+        # Nur bei nachgewiesener konkreter Leistung.
+        if key == "99036008070002" and re.search(
+            r"abmeld|stillleg|außer betrieb|"
+            r"ausser betrieb|zulassung.*beenden",
+            q
+        ):
+            category = "zulassungsstelle"
+
+        elif key == "99102013070000" and (
+            "hundesteuer" in title
+            and re.search(r"abmeld|beenden", q)
+        ):
+            category = "stadtverwaltung"
+
+        if category and outcome.category != category:
+            outcome = replace(
+                outcome,
+                category=category,
+                status="themenhinweis",
+                source="themenhinweis",
+                ambiguous=False,
+                score=None,
+                note=(
+                    "Behördenart fachlich aus der "
+                    "erkannten Leistung abgeleitet; "
+                    "örtliche Zuständigkeit separat prüfen."
+                )
+            )
+
+        return outcome
+
+    def _match_v2(self, anliegen: str) -> MatchOutcome:
         self._ensure()
         am = self._am
         enricher = None

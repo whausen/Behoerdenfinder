@@ -196,8 +196,217 @@ def clean_query(query: str) -> str:
     return " ".join(words) if words else query
 
 
+def normalize_service_query(query: str) -> str:
+    q = query.casefold().strip()
+
+    replacements = [
+        (r"\bperso\b", "personalausweis"),
+        (r"\bwohngeldantrag\b", "wohngeld antrag"),
+        (r"\bhundesteuerpflicht\b", "hundesteuer"),
+    ]
+
+    for pattern, replacement in replacements:
+        q = re.sub(pattern, replacement, q)
+
+
+    # Zusaetzliche sprachliche Varianten.
+
+    if re.search(
+        r"\b(auto|autos|pkw|kfz|fahrzeug)\b", q
+    ) and re.search(
+        r"zulassung.*beenden|stillleg", q
+    ):
+        return "Fahrzeug außer Betrieb setzen"
+
+    if re.search(
+        r"wohnsitz|gemeldete[nsr]? adresse", q
+    ) and re.search(
+        r"bescheinigung|nachweis", q
+    ):
+        return "Meldebescheinigung beantragen"
+
+    if "umgezogen" in q and re.search(
+        r"adresse.*meld", q
+    ):
+        return "Wohnung anmelden"
+
+    if re.search(
+        r"gewerbe|einzelgewerbe|gewerbebetrieb", q
+    ):
+        if re.search(
+            r"abmeld|aufgeben|geschäftsaufgabe", q
+        ):
+            return "Gewerbe abmelden"
+
+        if re.search(
+            r"anmeld|neu.*anzeigen", q
+        ) and not re.search(
+            r"ummeld|änder|widerruf|genehmigung", q
+        ):
+            return "Gewerbe anmelden"
+
+    if "sterbeurkunde" in q and re.search(
+        r"ausfertigung|anfordern|beantrag", q
+    ):
+        return "Sterbeurkunde beantragen"
+
+    if "erbschein" in q and "anfordern" in q:
+        if not re.search(
+            r"gemeinschaftlich|europäisch", q
+        ):
+            return "Erbschein beantragen"
+
+    if re.search(
+        r"standesamtlich|standesamt", q
+    ) and re.search(
+        r"heirat|heiraten|hochzeit", q
+    ) and not re.search(
+        r"absag|scheidung|urkunde|nachweis", q
+    ):
+        return "Eheschließung anmelden"
+
+    if "reisepass" in q and re.search(
+        r"läuft ab|abgelaufen|gültigkeitsablauf", q
+    ):
+        return "Reisepass Ablauf"
+
+    vehicle = re.search(
+        r"\b(auto|autos|pkw|kfz|fahrzeug|"
+        r"kraftfahrzeug|gebrauchtwagen)\b", q
+    )
+
+    if vehicle:
+        # Keine Fahrzeugzulassung bei Anfragen
+        # zu Kindersitzen oder Untersuchungen.
+        if not re.search(
+            r"kindersitz|hauptuntersuchung|"
+            r"abgasuntersuchung|fahrschule|"
+            r"\btüv\b|abschlepp", q
+        ):
+            if re.search(
+                r"\babmeld|außer betrieb|"
+                r"ausser betrieb|stillleg", q
+            ):
+                return "Fahrzeug außer Betrieb setzen"
+
+            if re.search(
+                r"\bummeld|umschreib|halterwechsel",
+                q
+            ):
+                return "Kraftfahrzeug ummelden"
+
+            if re.search(
+                r"\banmeld|neuzulassung|"
+                r"erstzulassung|fabrikneu", q
+            ):
+                if not re.search(
+                    r"gebraucht|import|ausland|"
+                    r"drittstaat|eu-land", q
+                ):
+                    return "Erstzulassung eines Fahrzeugs"
+
+    if "personalausweis" in q and re.search(
+        r"abgelaufen|ablauf|gültigkeit", q
+    ):
+        return "Personalausweis Ablauf"
+
+    if "hundesteuer" in q and re.search(
+        r"beenden|abmeld", q
+    ):
+        return "Hundesteuer abmelden"
+
+    if "reisepass" in q and re.search(
+        r"neu ausstellen|beantrag|erhalten", q
+    ) and not re.search(
+        r"verlust|gestohlen|diebstahl|vorläufig|"
+        r"ablauf|abgelaufen|kind|express", q
+    ):
+        return "Reisepass Ausstellung"
+
+    for obj in (
+        "kindergeld",
+        "wohngeld",
+        "geburtsurkunde",
+        "sterbeurkunde",
+    ):
+        if obj in q and re.search(
+            r"antrag|beantrag|ausstellen|anfordern",
+            q
+        ) and not re.search(
+            r"änder|ablehn|widerspruch|"
+            r"verlänger|weiterbewillig|rückforder|"
+            r"mehrsprachig|ausland", q
+        ):
+            return obj + " beantragen"
+
+    return query
+
+
 def _lexical_hits(client, index_name: str, query: str, size: int) -> list[dict]:
-    return client.search(index=index_name, body=lexical_body(clean_query(query), size))["hits"]["hits"]
+    normalized = normalize_service_query(query)
+
+    # Unbekannte Anliegen weiterhin unverändert suchen.
+    if normalized == query:
+        return client.search(
+            index=index_name,
+            body=lexical_body(clean_query(query), size)
+        )["hits"]["hits"]
+
+    body = {
+        "size": min(max(size * 5, 100), 500),
+        "query": {
+            "bool": {
+                "must": [
+                    {
+                        "match": {
+                            "titel": {
+                                "query": normalized,
+                                "operator": "and"
+                            }
+                        }
+                    }
+                ],
+                "should": [
+                    {
+                        "match_phrase": {
+                            "titel": {
+                                "query": normalized,
+                                "boost": 5
+                            }
+                        }
+                    }
+                ]
+            }
+        }
+    }
+
+    hits = client.search(
+        index=index_name, body=body
+    )["hits"]["hits"]
+
+    if not hits:
+        return client.search(
+            index=index_name,
+            body=lexical_body(clean_query(query), size)
+        )["hits"]["hits"]
+
+    unique = []
+    seen = set()
+
+    for hit in hits:
+        doc = hit["_source"]
+        key = doc.get("leistungsschluessel") or hit["_id"]
+
+        if key in seen:
+            continue
+
+        seen.add(key)
+        unique.append(hit)
+
+        if len(unique) >= size:
+            break
+
+    return unique
 
 
 def _knn_hits(client, index_name: str, query: str, size: int, model_name: str) -> list[dict]:
