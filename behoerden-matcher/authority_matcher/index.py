@@ -256,6 +256,14 @@ def normalize_service_query(query: str) -> str:
         ):
             return "Erbschein beantragen"
 
+    if re.fullmatch(
+        r"(?:heiraten|heirat anmelden|hochzeit anmelden|"
+        r"eheschließung|eheschliessung|"
+        r"eheschließung anmelden|eheschliessung anmelden)",
+        q.strip()
+    ):
+        return "Eheschließung anmelden"
+
     if re.search(
         r"standesamtlich|standesamt", q
     ) and re.search(

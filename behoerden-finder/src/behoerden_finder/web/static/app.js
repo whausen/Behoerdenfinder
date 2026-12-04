@@ -24,6 +24,45 @@ L.tileLayer(TOPPLUS_GRAU, {
     '<a href="https://sgx.geodatenzentrum.de/web_public/gdz/datenquellen/datenquellen_topplusopen.html">Datenquellen</a>',
 }).addTo(karte);
 const ebene = L.featureGroup().addTo(karte);
+const fachstellenEbene = L.featureGroup().addTo(karte);
+const fachstellenKeys = new Set();
+
+L.control.layers({}, {
+  "Zustaendigkeitsgebiete und Anfragepunkt": ebene,
+  "Amtlich zugeordnete Fachstellen": fachstellenEbene
+}).addTo(karte);
+
+function fachstelleEinzeichnen(stelle) {
+  if ((stelle.adresstyp || "").toLowerCase() === "postanschrift") return;
+
+  if (stelle.lat == null || stelle.lon == null) return;
+
+  const lat = Number(stelle.lat);
+  const lon = Number(stelle.lon);
+
+  if (!Number.isFinite(lat) || !Number.isFinite(lon)) return;
+  if (lat < 47 || lat > 56 || lon < 5 || lon > 16) return;
+
+  const key = `${lat.toFixed(5)}:${lon.toFixed(5)}:${stelle.name}`;
+
+  if (fachstellenKeys.has(key)) return;
+  fachstellenKeys.add(key);
+
+  const popup = el("div", {},
+    el("strong", { text: stelle.name || "Fachstelle" }),
+    el("p", { text: stelle.adresse || "" }),
+    el("p", { text: stelle.quelle || "PVOG" })
+  );
+
+  L.circleMarker([lat, lon], {
+    radius: 9,
+    color: "#ffffff",
+    weight: 2,
+    fillColor: "#16845b",
+    fillOpacity: 1
+  }).bindPopup(popup).addTo(fachstellenEbene);
+}
+
 
 // --- kleine DOM-Helfer (kein innerHTML mit Fremddaten) ------------------------------------------------------
 function el(tag, attrs = {}, ...kinder) {
@@ -126,7 +165,7 @@ async function suche(kategorie) {
                                           body: JSON.stringify(body) });
     const d = await r.json();
     if (!r.ok) throw new Error(d.fehler || "HTTP " + r.status);
-    zeige(d);
+    await zeige(d);
   } catch (err) {
     out.replaceChildren(el("p", { class: "fehler", text: "Die Suche ist fehlgeschlagen: " + err.message }));
   } finally {
@@ -135,13 +174,17 @@ async function suche(kategorie) {
   }
 }
 
-function zeige(d) {
+async function zeige(d) {
   const teile = [];
+  const ergaenzungen = [];
   const kat = d.kategorie || {};
   let zeigeOnline;
   if (d.leistung && d.leistung.titel) {
     const det = d.leistung.details || {};
-    const zeile = el("p", { class: "meta" }, el("b", { text: "Leistung: " }), d.leistung.titel);
+    const original = det.portal?.[0]?.uri;
+    const zeile = el("p", {class: "meta"},
+      el("b", {text: "Leistung: "}),
+      original ? link(original, d.leistung.titel) : d.leistung.titel);
     const onlineMarke = el("span", { class: "badge amtlich", text: "auch online möglich" });
     zeigeOnline = () => {
       if (!onlineMarke.parentNode) zeile.append(onlineMarke);
@@ -153,6 +196,8 @@ function zeige(d) {
       teile.push(el("p", { class: "fehler", text: "Achtung: Die gefundene Leistung betrifft einen vorläufigen Personalausweis. Bitte prüfen, ob dies dem gewünschten Anliegen entspricht." }));
     }
     if (det.gefunden) teile.push(leistungsDetails(det));
+
+
   }
   if (kat.id) {
     const [text, amtlich] = QUELLE_TEXT[kat.quelle] || [kat.quelle || "", false];
@@ -164,14 +209,26 @@ function zeige(d) {
     teile.push(el("p", { class: "meta" }, el("b", { text: "Standort: " }), s.anzeige_name || `${s.lat.toFixed(5)}, ${s.lon.toFixed(5)}`,
                   s.quelle ? el("span", { class: "badge", text: s.quelle }) : null));
   }
-  const technik = el("details", { class: "leistung" }, el("summary", { text: "Verwendete Leistungskennungen und Datenquellen" }));
+  const technik = el("details", { class: "leistung" }, el("summary", { text: "Leistungskennungen und Zuordnung" }));
   const technischeEintraege = new Set();
+
+  const technikTabelle = el("table", {
+    class: "technik-tabelle"
+  });
+
+  technik.append(
+    el("h4", {text: "Leistung und Zuordnung"}),
+    technikTabelle
+  );
   const info = (label, value) => {
     if (value == null || value === "") return;
     const key = label + ": " + value;
     if (technischeEintraege.has(key)) return;
     technischeEintraege.add(key);
-    technik.append(el("p", { class: "quelle", text: key }));
+    technikTabelle.append(el("tr", {},
+      el("td", {text: label}),
+      el("td", {text: value})
+    ));
   };
   info("LeiKa-Schlüssel", d.leistung?.leistungsschluessel);
   info("Erkannte Leistung", d.leistung?.titel);
@@ -190,12 +247,111 @@ function zeige(d) {
     teile.push(box);
   }
 
-  const treffer = ((d.zustaendigkeit || {}).matches) || [];
+
+  let pvogStellen = [];
+  const z = d.zustaendigkeit || {};
+
+  if (z.fallback_used && d.standort &&
+      d.leistung?.leistungsschluessel) {
+    try {
+      const r = await fetch("/api/behoerde-details", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({
+          name: kat.label || kat.id || "",
+          leika: d.leistung.leistungsschluessel,
+          standort_lat: d.standort.lat,
+          standort_lon: d.standort.lon
+        })
+      });
+      if (r.ok) {
+        const g = await r.json();
+        pvogStellen = (g.fachstellen || []).filter(f =>
+          f.quelle === "Portalverbund (PVOG)" &&
+          f.rolle === "Zuständige Stelle"
+        );
+        info("ARS", g.ars);
+        info("PVOG-Leistungs-ID", g.pvog_leistung_id);
+      }
+    } catch (e) {
+      console.warn(e);
+    }
+  }
+
+  if (pvogStellen.length) {
+    const h = teile.find(t => t.tagName === "H2");
+    if (h) h.textContent = "Fachlich zuständige Stellen (PVOG)";
+
+    teile.push(el("p", {
+      text: "Amtliche Leistungszuordnung; keine belegte Zuständigkeitsfläche."
+    }));
+
+    for (const f of pvogStellen) {
+      const post = (f.adresstyp || "").toLowerCase() === "postanschrift";
+      const box = el("div", {class: "behoerde"},
+        el("h3", {text: kat.label || "Zuständige Behörde"}),
+        el("p", {class: "meta",
+          text: d.standort?.anzeige_name
+            ? "Verwaltungsraum: " + d.standort.anzeige_name
+            : ""}),
+        el("p", {text: (f.name || "").replace(
+          /^[0-9][0-9.A-Z]+\\s+/, ""
+        )}),
+        el("p", {text: f.adresse || ""}),
+        el("p", {text: f.adresstyp || ""}),
+        f.telefon ? el("p", {}, el("a", {
+          href: "tel:" + f.telefon.replace(/[^+0-9]/g, ""),
+          text: f.telefon
+        })) : null,
+        f.email ? el("p", {}, el("a", {
+          href: "mailto:" + f.email,
+          text: f.email
+        })) : null
+      );
+      box.append(el("h4", {text: "Öffnungszeiten"}));
+
+      if (Array.isArray(f.oeffnungszeiten) &&
+          f.oeffnungszeiten.length) {
+        box.append(kompakteZeiten(f.oeffnungszeiten));
+        if (f.zeiten_quelle &&
+            !/Portalverbund/i.test(f.zeiten_quelle)) {
+          box.append(el("p", {class: "quelle",
+            text: f.zeiten_quelle}));
+        }
+      } else {
+        box.append(el("p", {class: "quelle",
+          text: "Keine verifizierten Öffnungszeiten verfügbar."}));
+      }
+
+      if (f.web)
+        box.append(link(f.web, "Webseite"));
+
+      box.append(el("p", {class: "quelle",
+        text: "Quelle: Portalverbund (PVOG)"}));
+      if (f.adresse && !post)
+        box.append(el("p", {}, link(
+          "https://www.google.com/maps/dir/?" +
+          new URLSearchParams({
+            api: "1",
+            destination: f.adresse,
+            origin: d.standort.lat + "," + d.standort.lon
+          }),
+          "Route zur Dienststelle"
+        )));
+      teile.push(box);
+    }
+  }
+
+  const treffer = pvogStellen.length ? [] : (z.matches || []);
+
   for (const m of treffer.slice(0, 5)) {
     const k = m.kontakt || {};
     const statusMarke = el("span", { class: "status" });
-    const karteEintrag = el("div", { class: "behoerde" }, el("h3", { text: m.authority_name || "(ohne Namen)" }, " ", statusMarke));
-    if (k.adresse) karteEintrag.append(el("p", { text: k.adresse }));
+    const karteEintrag = el("div", { class: "behoerde" }, el("h3", { text: (m.authority_name || "(ohne Namen)").replace(/,\s*Stadt\s*$/i, "") }, " ", statusMarke));
+    if (k.adresse) karteEintrag.append(el("p", {
+      class: "verwaltungsanschrift",
+      text: k.adresse
+    }));
     if (k.telefon) karteEintrag.append(el("p", {}, "Tel. ", el("a", { href: "tel:" + k.telefon.replace(/[^\d+]/g, ""), text: k.telefon })));
     if (k.email) karteEintrag.append(el("p", {}, el("a", { href: "mailto:" + k.email, text: k.email })));
     if (k.web) karteEintrag.append(el("p", {}, link(k.web, "Webseite")));
@@ -203,10 +359,7 @@ function zeige(d) {
     if (dist) karteEintrag.append(el("p", { class: "quelle", text: dist }));
     const hinweise = el("ul", { class: "hinweise" });
     const leistungsportal = d.leistung?.details?.portal?.[0];
-    if (leistungsportal?.uri) {
-      hinweise.append(el("li", {},
-        link(leistungsportal.uri, "Leistungsbeschreibung im Serviceportal")));
-    }
+
     if (m.source_id) {
       // Räumlicher Verwaltungsstellen-Treffer ist kein Nachweis der fachlichen Zuständigkeit.
       // Die Geodatenquelle ist getrennt von der Hintergrundkarte (TopPlusOpen) auszuweisen.
@@ -246,13 +399,65 @@ function zeige(d) {
     if (teile.filter((t) => t.classList && t.classList.contains("behoerde")).length < 3)
       zusatzinfos(m, extra, hinweise, navi, d.standort, statusMarke, (d.leistung || {}).leistungsschluessel, zeigeOnline, (d.leistung || {}).titel, info);
     hinweise.hidden = !hinweise.childElementCount;
-    teile.push(karteEintrag, hinweise);
+    teile.push(karteEintrag);
+
+    teile.push(el("details", {class: "leistung"},
+      el("summary", {
+        text: "Geodaten und Lizenzinformationen"
+      }),
+      hinweise
+    ));
   }
   if (treffer.length > 5) teile.push(el("p", { class: "meta", text: `… und ${treffer.length - 5} weitere` }));
   if (d.fehler) teile.push(el("p", { class: "fehler", text: d.fehler }));
-  if ((d.hinweise || []).length) teile.push(el("ul", { class: "hinweise" }, ...d.hinweise.map((h) => el("li", { text: h }))));
-  out.replaceChildren(...teile);
+  const relevanteHinweise = (d.hinweise || [])
+    .filter(h => !(pvogStellen.length &&
+      h.startsWith("Nahegelegener Standort.")))
+    .map(h => {
+      if (h.startsWith("Die Koordinate ist nicht hausgenau") &&
+          d.standort?.genauigkeit === "ort") {
+        return "Die Suche basiert auf dem Ortsmittelpunkt. " +
+          "Für eine adressgenaue Prüfung geben Sie bitte Straße und Hausnummer an.";
+      }
+      return h;
+    });
+
+  const technischeHinweise = relevanteHinweise.filter(h =>
+    h.startsWith("Keine eigene Fläche für"));
+
+  for (const h of technischeHinweise) {
+    info("Räumliche Zuordnung", h);
+  }
+
+  const buergerHinweise = relevanteHinweise.map(h => {
+    if (h.startsWith("Keine eigene Fläche für")) {
+      return "Die räumliche Zuordnung basiert auf dem " +
+        "Zuständigkeitsgebiet der allgemeinen Verwaltung. " +
+        "Eine eigene Fläche der Fachstelle liegt nicht vor.";
+    }
+    return h;
+  });
+
+  if (buergerHinweise.length) {
+    teile.push(el("h3", {text: "Hinweise zur Zuständigkeit"}));
+    teile.push(el("div", {
+      class: "kompakte-hinweise"
+    }, ...buergerHinweise.map(h =>
+      el("p", {text: h}))));
+  }
+
+  out.replaceChildren(...teile, ...ergaenzungen);
   zeichne(d, treffer);
+  if (pvogStellen.length) {
+    pvogStellen.forEach(fachstelleEinzeichnen);
+    const bounds = L.latLngBounds([]);
+    if (ebene.getBounds().isValid())
+      bounds.extend(ebene.getBounds());
+    if (fachstellenEbene.getBounds().isValid())
+      bounds.extend(fachstellenEbene.getBounds());
+    if (bounds.isValid())
+      karte.fitBounds(bounds, {padding: [30, 30], maxZoom: 15});
+  }
 }
 
 // --- Zusatzinfos über Google (Öffnungszeiten, genaue Anschrift) und Navigation ------------------------------------
@@ -304,6 +509,37 @@ function zeigeStatus(marke, intervalle) {
   if (aktualisieren()) { const t = setInterval(() => { if (!aktualisieren()) clearInterval(t); }, 60000); }
 }
 
+
+function kompakteZeiten(zeiten) {
+  if (zeiten.length === 1)
+    return el("p", {text: zeiten[0]});
+
+  if (zeiten.every(t =>
+      /^(Montag|Dienstag|Mittwoch|Donnerstag|Freitag|Samstag|Sonntag):/.test(t))) {
+    const tabelle = el("table", {
+      style: "width:100%;border-collapse:collapse;font-size:0.92em"
+    });
+
+    for (const zeile of zeiten) {
+      const i = zeile.indexOf(":");
+      tabelle.append(el("tr", {},
+        el("td", {
+          style: "padding:3px 8px 3px 0;vertical-align:top",
+          text: zeile.slice(0, i)
+        }),
+        el("td", {
+          style: "padding:3px 0",
+          text: zeile.slice(i + 1).trim()
+        })
+      ));
+    }
+    return tabelle;
+  }
+
+  return el("ul", {class: "zeiten"},
+    ...zeiten.map(t => el("li", {text: t})));
+}
+
 async function zusatzinfos(m, ziel, hinweise, navi, standort, statusMarke, leika, zeigeOnline, leistungName, technischeInfo) {
   const z = m.zentrum || (standort ? { lat: standort.lat, lon: standort.lon } : null);
   ziel.append(el("p", { class: "quelle", text: "Öffnungszeiten werden geladen …" }));
@@ -320,7 +556,7 @@ async function zusatzinfos(m, ziel, hinweise, navi, standort, statusMarke, leika
   } catch { g = null; }
   ziel.replaceChildren();
   if (g) {
-    technischeInfo("LeiKa-Schlüssel der Zuständigkeitsabfrage", leika);
+    technischeInfo("LeiKa-Schlüssel", leika);
     technischeInfo("ARS", g.ars);
     technischeInfo("PVOG-Leistungs-ID", g.pvog_leistung_id);
     if (g.hessen_leistung) {
@@ -364,13 +600,19 @@ async function zusatzinfos(m, ziel, hinweise, navi, standort, statusMarke, leika
     const geordnet = [...einzigartig.values()].map((stelle, i) => ({ stelle, i }))
       .sort((x, y) => prioritaet(x.stelle) - prioritaet(y.stelle) || x.i - y.i)
       .map(x => x.stelle);
+
+    if (out.contains(ziel)) {
+      for (const stelle of stellen) {
+        fachstelleEinzeichnen(stelle);
+      }
+    }
+
     const anzeigen = (liste, container) => {
       for (const stelle of liste) {
         const fach = el("section", { class: "fachstelle" },
-          el("h4", { text: stelle.quelle === "Verwaltungsportal Hessen"
-            ? "Amtlich zugeordneter Ansprechpartner (Hessen)" : "Fachlich zuständige Stelle (PVOG)" }),
-          el("p", { text: stelle.name }));
-        if (stelle.adresse) {
+          el("h4", { text: stelle.name }));
+        if (stelle.adresse &&
+            (stelle.adresstyp || "").toLowerCase() !== "postanschrift") {
           fach.append(el("p", { text: stelle.adresse }));
           const params = new URLSearchParams({ api: "1", travelmode: "transit", destination: stelle.adresse });
           if (standort) params.set("origin", standort.lat + "," + standort.lon);
@@ -380,6 +622,23 @@ async function zusatzinfos(m, ziel, hinweise, navi, standort, statusMarke, leika
           el("a", { href: "tel:" + stelle.telefon.replace(/[^0-9+]/g, ""), text: stelle.telefon })));
         if (stelle.email) fach.append(el("p", {}, el("a", { href: "mailto:" + stelle.email, text: stelle.email })));
         if (stelle.web) fach.append(el("p", {}, link(stelle.web, "Webseite der Dienststelle")));
+        fach.append(el("h4", {text: "Öffnungszeiten"}));
+
+        const zeiten = stelle.oeffnungszeiten || [];
+
+        if (zeiten.length) {
+          fach.append(kompakteZeiten(zeiten));
+        } else {
+          fach.append(el("p", {class: "quelle",
+            text: "Keine verifizierten Öffnungszeiten verfügbar."}));
+        }
+
+        if (zeiten.length && stelle.zeiten_quelle &&
+            !/Portalverbund/i.test(stelle.zeiten_quelle)) {
+          fach.append(el("p", {class: "quelle",
+            text: stelle.zeiten_quelle}));
+        }
+
         fach.append(el("p", { class: "quelle", text: "Quelle: " + (stelle.quelle || "Portalverbund (PVOG)") }));
         container.append(fach);
       }
@@ -395,18 +654,54 @@ async function zusatzinfos(m, ziel, hinweise, navi, standort, statusMarke, leika
       anzeigen(geordnet, ziel);
     }
     // Bei mehreren Standorten darf die Navigation nicht pauschal zum Rathaus führen.
-    if (geordnet.length > 1) navi.hidden = true;
+    if (geordnet.length > 1) {
+      navi.hidden = true;
+    } else if (geordnet.length === 1 && geordnet[0].adresse) {
+      const params = new URLSearchParams({
+        api: "1",
+        travelmode: "transit",
+        destination: geordnet[0].adresse
+      });
+      if (standort) {
+        params.set("origin", standort.lat + "," + standort.lon);
+      }
+      navi.href = "https://www.google.com/maps/dir/?" + params;
+      navi.textContent = "Route zur zuständigen Fachstelle";
+    }
   } else if (leika) {
     ziel.append(el("p", { class: "quelle", text: "Fachliche Zuständigkeit für diese Leistung nicht bestätigt; allgemeine Verwaltungsstelle." }));
   }
+  const navigierbareFachstellen = (g.fachstellen || []).length
+    ? g.fachstellen
+    : (g.fachstelle?.name ? [g.fachstelle] : []);
+
+  if (navigierbareFachstellen.some(f =>
+      f.adresse &&
+      (f.adresstyp || "").toLowerCase() === "hausanschrift")) {
+    const verwaltung = ziel.closest(".behoerde")
+      ?.querySelector(".verwaltungsanschrift");
+
+    if (verwaltung) verwaltung.hidden = true;
+  }
+
+  if (navigierbareFachstellen.some(f =>
+      f.adresse &&
+      (f.adresstyp || "").toLowerCase() !== "postanschrift")) {
+    navi.hidden = true;
+  }
+
   if (g.hessen_leistung && !g.hessen_leistung.zuordnung_vorhanden) {
     ziel.append(el("p", { class: "quelle" }, "Verwaltungsportal Hessen: Leistung gefunden, aber keine Organisation zugeordnet. ",
       link(g.hessen_leistung.url, "Amtliche Leistungsseite")));
   }
-  if (g.adresse && !k.adresse && !mehrereFachstellen) ziel.append(el("p", {}, el("b", { text: "Anschrift: " }), g.adresse));
   const mehrereFachstellen = (g.fachstellen || []).length > 1;
+  if (g.adresse && !k.adresse && !mehrereFachstellen) ziel.append(el("p", {}, el("b", { text: "Anschrift: " }), g.adresse));
   if (mehrereFachstellen && g.oeffnungszeiten?.length) ziel.append(el("p", { class: "quelle", text: "Öffnungszeiten unterscheiden sich je nach Dienststelle; bitte beim jeweiligen Standort prüfen." }));
-  if (g.oeffnungszeiten && g.oeffnungszeiten.length && !mehrereFachstellen) {
+  if (g.oeffnungszeiten && g.oeffnungszeiten.length &&
+      !mehrereFachstellen &&
+      !(g.fachstellen || []).length &&
+      !g.fachstelle?.name &&
+      !/webseite/i.test(g.zeiten_quelle || "")) {
     const heute = (new Date().getDay() + 6) % 7;
     ziel.append(el("p", {}, el("b", { text: "Öffnungszeiten" })),
       el("ul", { class: "zeiten" }, ...g.oeffnungszeiten.map((t, i) => el("li", { text: t, class: g.oeffnungszeiten.length === 7 && i === heute ? "heute" : "" }))));
@@ -416,13 +711,27 @@ async function zusatzinfos(m, ziel, hinweise, navi, standort, statusMarke, leika
     if (g.zeiten_text) ziel.append(el("p", { class: "quelle", text: "Originalangabe: „" + g.zeiten_text + "“" }));
     if (statusMarke) zeigeStatus(statusMarke, g.intervalle);
   } else {
-    hinweise.append(el("li", { text: "Öffnungszeiten: in den offenen Daten nicht eingetragen – bitte auf der Webseite der Behörde prüfen." }));
-    hinweise.hidden = false;
+    const fachstellen = (g.fachstellen || []).length
+      ? g.fachstellen
+      : (g.fachstelle?.name ? [g.fachstelle] : []);
+
+    if (!fachstellen.length) {
+      hinweise.append(el("li", {
+        text: "Keine verifizierten Öffnungszeiten verfügbar."
+      }));
+      hinweise.hidden = false;
+    }
   }
   if (g.telefon && !k.telefon) ziel.append(el("p", {}, "Tel. ", el("a", { href: "tel:" + g.telefon.replace(/[^\d+]/g, ""), text: g.telefon })));
   if (g.web && !k.web) ziel.append(el("p", {}, link(g.web, "Webseite")));
   if (g.online_dienste && g.online_dienste.length) {
     const links = g.online_dienste.map(o => link(o.uri, o.titel)).filter(Boolean);
+    for (const a of links) {
+      if (a instanceof HTMLElement) {
+        a.classList.remove("navi", "online-link");
+        a.style.margin = "";
+      }
+    }
     if (links.length) {
       zeigeOnline?.();
       ziel.append(el("p", {}, el("b", { text: "Online erledigen: " }),
@@ -473,6 +782,9 @@ function leistungsDetails(det) {
 
 function zeichne(d, treffer) {
   ebene.clearLayers();
+  fachstellenEbene.clearLayers();
+  fachstellenKeys.clear();
+
   for (const m of treffer) {
     const g = m.geometry;
     if (!g) continue;

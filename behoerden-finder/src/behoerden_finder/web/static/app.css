@@ -141,3 +141,104 @@ details.leistung .kurz { margin: .6rem 0; }
   .stempel, .abdruck { animation: none; }
   .abdruck { opacity: 1; transform: rotate(-12deg); }
 }
+
+/* BKG: Einheitliche Linkfarbe Türkis */
+a,
+a:visited,
+a:link {
+    color: #00a6a6 !important;
+}
+
+a:hover,
+a:focus,
+a:active {
+    color: #008b8b !important;
+}
+
+/* Google-Maps-Routenbutton: hoher Kontrast */
+a[href*="google.com/maps"],
+a[href*="google.com/maps"]:visited,
+a[href*="google.com/maps"]:hover,
+a[href*="google.com/maps"]:focus {
+    color: #ffffff !important;
+}
+
+/* Kompakte Darstellung der Behördeninformationen */
+.behoerde h3 {
+    margin: 0 0 8px;
+}
+
+.behoerde h4 {
+    margin: 10px 0 5px;
+}
+
+.behoerde p {
+    margin: 3px 0;
+}
+
+.behoerde .fachstelle {
+    margin: 6px 0;
+    padding: 0;
+}
+
+.behoerde .extra {
+    margin-top: 4px;
+}
+
+.behoerde .zeiten {
+    margin: 4px 0;
+}
+
+
+/* Kompakte Ergebnisdarstellung */
+#ergebnis {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+#ergebnis details {
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+#ergebnis .leistungslink {
+  margin: 4px 0 8px;
+  font-size: 0.9em;
+}
+
+#ergebnis .technik-tabelle {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-size: 0.85em;
+}
+
+#ergebnis .technik-tabelle td {
+  padding: 5px 4px;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+  border-bottom: 1px solid #e5e7eb;
+}
+
+#ergebnis .technik-tabelle td:first-child {
+  width: 40%;
+  font-weight: 600;
+}
+
+#ergebnis .kompakte-hinweise {
+  font-size: 0.85em;
+  color: #555;
+  margin: 4px 0 10px;
+}
+
+#ergebnis .kompakte-hinweise p {
+  margin: 4px 0;
+}
+
+#ergebnis details h4 {
+  margin: 12px 0 5px;
+}
+
+#ergebnis a {
+  overflow-wrap: anywhere;
+}

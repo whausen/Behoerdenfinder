@@ -156,7 +156,9 @@ class App:
             stelle = pv.get("stelle") or {}
             if pv.get("stellen"):
                 out["fachstellen"] = [
-                    {**{k: s[k] for k in ("name", "rolle", "adresse", "telefon", "email", "web", "lat", "lon", "organisation_id") if s.get(k)},
+                    {**{k: s[k] for k in ("name", "rolle", "adresse", "telefon", "email", "web", "lat", "lon", "organisation_id", "adresstyp",
+                     "oeffnungszeiten", "intervalle",
+                     "zeiten_quelle", "zeiten_text") if s.get(k)},
                      "quelle": "Portalverbund (PVOG)", "leistung_id": pv.get("leistung_id")}
                     for s in pv["stellen"] if s.get("name")
                 ]
@@ -167,7 +169,9 @@ class App:
             if stelle:
                 # Fachlich zugeordnete Stelle separat ausweisen; nicht mit der allgemeinen
                 # Verwaltungsstelle vermischen (insbesondere bei abweichendem Namen).
-                out["fachstelle"] = {k: stelle[k] for k in ("name", "rolle", "adresse", "telefon", "email", "web", "lat", "lon", "organisation_id") if stelle.get(k)}
+                out["fachstelle"] = {k: stelle[k] for k in ("name", "rolle", "adresse", "telefon", "email", "web", "lat", "lon", "organisation_id", "adresstyp",
+                     "oeffnungszeiten", "intervalle",
+                     "zeiten_quelle", "zeiten_text") if stelle.get(k)}
                 out["fachstelle"]["quelle"] = "Portalverbund (PVOG)"
                 out["fachstelle"]["leistung_id"] = pv.get("leistung_id")
                 quellen.append("pvog")
@@ -204,7 +208,7 @@ class App:
                             quellen.append("Verwaltungsportal Hessen")
             except Exception:
                 pass
-        if not out.get("oeffnungszeiten") and self.webseiten is not None and not payload.get("ohne_zeiten"):
+        if False:  # DEV: unsichere Webseiten-Auswertung deaktiviert
             kandidaten = [payload.get("web"), out.get("web"), out.get("web_zustaendig")]
             kommunal = re.search(r"stadt|gemeinde|verwaltung|rathaus|bürger|markt|landkreis|kreis", name, re.I)
             if kommunal and standort and self.pvog is not None:

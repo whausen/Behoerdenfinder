@@ -173,9 +173,18 @@ class PvogClient:
     def _stelle(s: dict) -> dict:
         loc = s.get("location") or {}
         out = {"name": s.get("title"), "rolle": (s.get("role") or {}).get("name"), "organisation_id": s.get("organisation_id")}
-        for a in loc.get("addresses") or []:
+        addresses = loc.get("addresses") or []
+        addresses = sorted(
+            addresses,
+            key=lambda a: {
+                "hausanschrift": 0,
+                "postanschrift": 2
+            }.get(str(a.get("type") or "").casefold(), 1)
+        )
+        for a in addresses:
             if a.get("street"):
                 out["adresse"] = f"{a.get('street')} {a.get('houseNumber') or ''}".strip() + f", {a.get('zip') or ''} {a.get('city') or ''}".rstrip()
+                out["adresstyp"] = a.get("type")
                 geo = a.get("geo") or {}
                 try:
                     out["lat"], out["lon"] = float(geo["latitude"]), float(geo["longitude"])
