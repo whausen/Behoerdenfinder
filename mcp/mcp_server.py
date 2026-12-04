@@ -75,7 +75,7 @@ server = MCPServer(
     title=f"Zuständigkeitsfinder ({_quellen_kurz})",
     description=f"Örtlich zuständige Stelle zu einer Adresse in Deutschland: {_labels}.",
     instructions=INSTRUCTIONS,
-    version="0.3.0",
+    version="0.3.1",
 )
 
 

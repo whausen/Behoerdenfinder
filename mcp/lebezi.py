@@ -6,6 +6,7 @@ from urllib.parse import urlencode
 
 import requests
 import pvog
+import pvog_vollstaendig as pv_full
 import zustaendigkeit as zf
 
 BACKEND = "http://127.0.0.1:8766"
@@ -94,6 +95,7 @@ def finde_verwaltungsleistung(
     hinweise = list(d.get("hinweise") or [])
 
     weitere_pvog_stellen = 0
+    pvog_statistik = None
     ars = None
     pvog_id = None
 
@@ -215,15 +217,9 @@ def finde_verwaltungsleistung(
 
     # Direkte PVOG-Abfrage mit exaktem LeiKa-Schlüssel,
     # falls die Webabfrage keine Fachstelle geliefert hat.
-    if ars and leika and (
-        not fachstellen or any(
-            f.get("rolle") ==
-            "Zuständige Stelle und Ansprechpunkt"
-            for f in fachstellen
-        )
-    ):
+    if ars and leika:
         try:
-            pv = pvog.zustaendige_stellen(ars, [leika])
+            pv = pv_full.abfragen(ars, leika)
         except (pvog.PvogFehler, ValueError):
             pv = None
             hinweise.append(
@@ -231,7 +227,28 @@ def finde_verwaltungsleistung(
             )
 
         if pv:
-            weitere_pvog_stellen = pv.get("weitere_stellen", 0)
+            pvog_statistik = pv["statistik"]
+            weitere_pvog_stellen = pvog_statistik[
+                "organisationen_fehlend"
+            ]
+
+            # Direkte PVOG-Ergebnisse ersetzen die begrenzte
+            # Web-Auswahl, wenn der Abruf vollständig war.
+            if pvog_statistik["vollstaendig"]:
+                fachstellen = [
+                    f for f in fachstellen
+                    if f.get("quelle") != "Portalverbund (PVOG)"
+                ]
+                weitere_stellen = [
+                    f for f in weitere_stellen
+                    if f.get("quelle") != "Portalverbund (PVOG)"
+                ]
+
+            if not pvog_statistik["vollstaendig"]:
+                hinweise.append(
+                    "PVOG-Organisationsabfrage unvollständig."
+                )
+
             pl = pv.get("leistung") or {}
             pvog_id = pl.get("pvog_id") or pvog_id
 
@@ -260,7 +277,9 @@ def finde_verwaltungsleistung(
                         stelle.get("oeffnungszeiten"),
                     "organisation_id": stelle.get("pvog_id"),
                     "quelle": "Portalverbund (PVOG)",
-                    "leistung_id": pvog_id,
+                    "leistung_id": stelle.get("leistung_id") or pvog_id,
+                    "rolle_code": stelle.get("rolle_code"),
+                    "zuordnungen": stelle.get("zuordnungen"),
                 }
 
                 f = _fachstelle({
@@ -335,6 +354,24 @@ def finde_verwaltungsleistung(
             "weitere Organisationszuordnungen."
         )
 
+
+    # Räumliche Sortierung nur nach belegten Hausanschriften.
+    fachstellen = pv_full.sortiere_stellen(
+        fachstellen, standort
+    )
+    weitere_stellen = pv_full.sortiere_stellen(
+        weitere_stellen, standort
+    )
+
+    if any(
+        f.get("entfernung_km") is not None
+        for f in fachstellen + weitere_stellen
+    ):
+        hinweise.append(
+            "Entfernungen sind Luftlinien vom geokodierten "
+            "Ausgangspunkt. Nähe belegt keine Zuständigkeit."
+        )
+
     # Keine ungesicherten Rohdaten an den KI-Client liefern.
     zusatzinfos = []
 
@@ -381,6 +418,8 @@ def finde_verwaltungsleistung(
         "pvog_leistung_id": pvog_id,
         "standort": standort,
         "kategorie": kategorie,
+        "pvog_abfrage": pvog_statistik,
+        "entfernungsmethode": "Luftlinie (Haversine), km",
         "fachstellen": fachstellen,
         "weitere_ansprechstellen": weitere_stellen,
         "onlinedienste": onlinedienste,
