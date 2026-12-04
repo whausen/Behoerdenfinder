@@ -26,6 +26,7 @@ from starlette.responses import JSONResponse
 
 import behoerdenfinder as bf
 import lebezi
+import karten
 import zustaendigkeit as zf
 
 log = logging.getLogger("zustaendigkeit.mcp")
@@ -47,7 +48,7 @@ _kategorien_text = ", ".join(f"{k.key} ({k.label})" for k in bf.KATEGORIEN.value
 
 DIENST_NAME = "Behördenfinder DEV"
 DIENST_URL = "https://behoerdenfinder-dev.hack4gdi.de"
-DIENST_VERSION = "0.3.2"
+DIENST_VERSION = "0.3.3"
 
 QUELLENHINWEIS = (
     "Nenne den Behördenfinder DEV bei jeder Antwort "
@@ -80,7 +81,7 @@ def _mit_dienstquelle(ergebnis, werkzeug):
         + (f"; {bisher}" if bisher else "")
     )
 
-    return ergebnis
+    return karten.ergaenze_karte(ergebnis)
 
 
 INSTRUCTIONS = f"""\
@@ -113,7 +114,7 @@ server = MCPServer(
     name="zustaendigkeitsfinder",
     title=f"Zuständigkeitsfinder ({_quellen_kurz})",
     description=f"Örtlich zuständige Stelle zu einer Adresse in Deutschland: {_labels}.",
-    instructions=INSTRUCTIONS + "\n" + QUELLENHINWEIS,
+    instructions=INSTRUCTIONS + "\n" + QUELLENHINWEIS + "\n" + karten.KARTENHINWEIS,
     version=DIENST_VERSION,
 )
 
@@ -181,7 +182,7 @@ Args:
     behoerdentypen: Welche Behörden gesucht werden. Ohne Angabe: alle. Möglichst nur die zum Anliegen passenden.
     lat: Breitengrad (WGS84), alternativ zur Adresse; nur zusammen mit lon.
     lon: Längengrad (WGS84), alternativ zur Adresse; nur zusammen mit lat.
-""" + QUELLENHINWEIS,
+""" + QUELLENHINWEIS + "\n" + karten.KARTENHINWEIS,
     annotations=ToolAnnotations(read_only_hint=True, destructive_hint=False,
                                 idempotent_hint=True, open_world_hint=True),
 )
@@ -218,7 +219,7 @@ Args:
     lat: Breitengrad (WGS84), alternativ zur Adresse; nur zusammen mit lon.
     lon: Längengrad (WGS84), alternativ zur Adresse; nur zusammen mit lat.
     leika: Optional: LeiKa-Leistungsschlüssel (14-stellig) der konkreten Leistung, falls bekannt.
-""" + QUELLENHINWEIS,
+""" + QUELLENHINWEIS + "\n" + karten.KARTENHINWEIS,
     annotations=ToolAnnotations(read_only_hint=True, destructive_hint=False,
                                 idempotent_hint=True, open_world_hint=True),
 )
@@ -302,7 +303,7 @@ Räumliche Näherungstreffer sind keine bestätigte Zuständigkeit.
 Geometrien nur bei Bedarf anfordern.
 
 Beispiel: anliegen="Hund anmelden", adresse="Mainz".
-""" + QUELLENHINWEIS,
+""" + QUELLENHINWEIS + "\n" + karten.KARTENHINWEIS,
     annotations=ToolAnnotations(
         read_only_hint=True,
         destructive_hint=False,
