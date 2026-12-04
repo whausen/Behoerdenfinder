@@ -27,6 +27,7 @@ from starlette.responses import JSONResponse
 import behoerdenfinder as bf
 import lebezi
 import karten
+import karten_app
 import zustaendigkeit as zf
 
 log = logging.getLogger("zustaendigkeit.mcp")
@@ -48,7 +49,7 @@ _kategorien_text = ", ".join(f"{k.key} ({k.label})" for k in bf.KATEGORIEN.value
 
 DIENST_NAME = "Behördenfinder DEV"
 DIENST_URL = "https://behoerdenfinder-dev.hack4gdi.de"
-DIENST_VERSION = "0.3.3"
+DIENST_VERSION = "0.3.6"
 
 QUELLENHINWEIS = (
     "Nenne den Behördenfinder DEV bei jeder Antwort "
@@ -111,6 +112,7 @@ Vorgehen:
 """
 
 server = MCPServer(
+    extensions=[karten_app.apps],
     name="zustaendigkeitsfinder",
     title=f"Zuständigkeitsfinder ({_quellen_kurz})",
     description=f"Örtlich zuständige Stelle zu einer Adresse in Deutschland: {_labels}.",
@@ -289,6 +291,18 @@ def behoerde_finden(
 
 
 @server.tool(
+    meta={
+        "ui": {
+            "resourceUri": karten_app.MAP036_RESOURCE_URI,
+            "visibility": ["model", "app"],
+        },
+        "openai/outputTemplate":
+            karten_app.MAP036_RESOURCE_URI,
+        "openai/toolInvocation/invoking":
+            "Ermittle Behörden und Standorte …",
+        "openai/toolInvocation/invoked":
+            "Behörden und Karte ermittelt",
+    },
     name="verwaltungsleistung_finden",
     title="Verwaltungsleistung und zuständige Stelle finden",
     description="""Ermittelt aus einem Freitextanliegen und einer
@@ -318,7 +332,7 @@ def verwaltungsleistung_finden(
     lon: float | None = None,
     geocoder: Literal["nominatim", "photon"] = "nominatim",
     geometrien: bool = False,
-) -> dict:
+) -> dict[str, object]:
     try:
         return _mit_dienstquelle(lebezi.finde_verwaltungsleistung(
             anliegen, adresse, lat, lon, geocoder, geometrien
@@ -330,6 +344,45 @@ def verwaltungsleistung_finden(
         raise ToolError(
             "LeBeZi-Backend derzeit nicht verfügbar."
         ) from exc
+
+
+
+@server.tool(
+    name="karte_anzeigen",
+    title="Interaktive Behördenfinder-Karte testen",
+    description=(
+        "Startet die interaktive UI-Testkomponente "
+        "des Behördenfinders DEV. "
+        "Verwende dieses Werkzeug für den Karten-UI-Test."
+    ),
+    structured_output=True,
+    meta={
+        "ui": {
+            "resourceUri": karten_app.TEST_RESOURCE_URI,
+            "visibility": ["model", "app"],
+        },
+        "openai/outputTemplate":
+            karten_app.TEST_RESOURCE_URI,
+        "openai/toolInvocation/invoking":
+            "Kartenkomponente wird geladen",
+        "openai/toolInvocation/invoked":
+            "Kartenkomponente bereit",
+    },
+    annotations=ToolAnnotations(
+        read_only_hint=True,
+        destructive_hint=False,
+        idempotent_hint=True,
+        open_world_hint=False,
+    ),
+)
+def karte_anzeigen() -> dict[str, str]:
+    return {
+        "status": "ok",
+        "version": DIENST_VERSION,
+        "name": DIENST_NAME,
+        "url": DIENST_URL,
+        "nachricht": "MCP Apps UI-Test erfolgreich",
+    }
 
 
 @server.custom_route("/health", methods=["GET"], include_in_schema=False)
@@ -376,6 +429,9 @@ def main(argv: list[str] | None = None) -> None:
     args = _argumente(argv)
     # Logs immer nach stderr: bei stdio gehört stdout ausschließlich dem MCP-Protokoll.
     logging.basicConfig(level=logging.INFO, stream=sys.stderr)
+    logging.getLogger("mcp.server").setLevel(logging.INFO)
+    logging.getLogger("mcp.server.lowlevel.server").setLevel(logging.INFO)
+
     if args.vorladen:
         threading.Thread(target=_vorladen, daemon=True).start()
 

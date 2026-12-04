@@ -1,0 +1,61 @@
+"""Interaktive MCP-Kartenressource für Behördenfinder DEV."""
+
+from pathlib import Path
+
+from mcp.server.apps import Apps, ResourceCsp
+
+RESOURCE_URI = "ui://behoerdenfinder/v034/karte.html"
+
+apps = Apps()
+
+html = (
+    Path(__file__).parent / "ui" / "karte.html"
+).read_text(encoding="utf-8")
+
+apps.add_html_resource(
+    RESOURCE_URI,
+    html,
+    title="Behördenfinder – Interaktive Karte",
+    csp=ResourceCsp(
+        resource_domains=[
+            "https://unpkg.com",
+            "https://sgx.geodatenzentrum.de",
+        ],
+        connect_domains=[
+            "https://sgx.geodatenzentrum.de",
+        ],
+    ),
+    prefers_border=True,
+)
+
+
+TEST_RESOURCE_URI = "ui://behoerdenfinder/v035/test.html"
+
+apps.add_html_resource(
+    TEST_RESOURCE_URI,
+    (
+        Path(__file__).parent / "ui" / "test035.html"
+    ).read_text(encoding="utf-8"),
+    title="Behördenfinder – UI-Test",
+    prefers_border=True,
+)
+
+
+MAP036_RESOURCE_URI = "ui://behoerdenfinder/v036/karte.html"
+
+apps.add_html_resource(
+    MAP036_RESOURCE_URI,
+    (
+        Path(__file__).parent / "ui" / "karte036.html"
+    ).read_text(encoding="utf-8"),
+    title="Behördenfinder – Interaktive BKG-Karte",
+    csp=ResourceCsp(
+        resource_domains=[
+            "https://sgx.geodatenzentrum.de",
+        ],
+        connect_domains=[
+            "https://sgx.geodatenzentrum.de",
+        ],
+    ),
+    prefers_border=True,
+)

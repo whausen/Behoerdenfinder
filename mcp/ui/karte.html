@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport"
+      content="width=device-width, initial-scale=1">
+
+<title>Behördenfinder</title>
+
+<link rel="stylesheet"
+ href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+ crossorigin="anonymous"
+ id="leaflet-css">
+
+<style>
+:root {
+    color-scheme: light dark;
+    font-family: system-ui, sans-serif;
+}
+
+body {
+    margin: 0;
+    padding: 12px;
+}
+
+h2 {
+    margin: 0 0 5px;
+    font-size: 19px;
+}
+
+#status {
+    font-size: 13px;
+    opacity: .8;
+    margin-bottom: 12px;
+}
+
+#map {
+    height: 380px;
+    min-height: 260px;
+    border-radius: 12px;
+    background: #e5e7eb;
+    border: 1px solid #9995;
+}
+
+.legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    font-size: 12px;
+    padding: 12px 0;
+}
+
+.dot {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    margin-right: 5px;
+}
+
+.blue { background: #2563eb; }
+.green { background: #15803d; }
+.orange { background: #00a0aa; }
+
+.marker {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    color: white;
+    display: grid;
+    place-items: center;
+    font-size: 12px;
+    font-weight: bold;
+    border: 2px solid white;
+    box-shadow: 0 1px 5px #0005;
+}
+
+button {
+    border: 1px solid #8886;
+    border-radius: 8px;
+    background: transparent;
+    color: inherit;
+    padding: 8px 12px;
+    cursor: pointer;
+}
+
+#list {
+    max-height: 240px;
+    overflow: auto;
+}
+
+.stelle {
+    border-top: 1px solid #8884;
+    padding: 9px 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.stelle small {
+    display: block;
+    opacity: .8;
+}
+
+footer {
+    font-size: 12px;
+    line-height: 1.6;
+    margin-top: 12px;
+}
+
+a {
+    color: inherit;
+}
+
+.leaflet-popup-content {
+    color: #172033;
+    overflow-wrap: anywhere;
+}
+</style>
+</head>
+
+<body>
+
+<h2>Behördenfinder</h2>
+
+<div id="status">
+    Kartendaten werden geladen …
+</div>
+
+<div id="map"></div>
+
+<div class="legend">
+    <span><i class="dot blue"></i>Ausgangspunkt</span>
+    <span><i class="dot green"></i>Fachstelle</span>
+    <span><i class="dot orange"></i>Ansprechpunkt</span>
+</div>
+
+<button id="fit">Alle Standorte anzeigen</button>
+
+<div id="list"></div>
+
+<footer>
+    Entfernungen als Luftlinie.
+    Räumliche Nähe belegt keine rechtliche Zuständigkeit.
+    <br>
+    Informationsdienst:
+    <a href="https://behoerdenfinder-dev.hack4gdi.de"
+       target="_blank" rel="noopener">
+       Behördenfinder DEV
+    </a>
+    · MCP 0.3.4
+    <br>
+    Amtliche Organisationsdaten: PVOG
+</footer>
+
+<script
+ src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+ crossorigin="anonymous">
+</script>
+
+<script>
+"use strict";
+
+const status = document.getElementById("status");
+const list = document.getElementById("list");
+
+let map;
+let layers;
+let bounds;
+
+const pending = new Map();
+let nextId = 1;
+
+function notify(method, params = {}) {
+    window.parent.postMessage({
+        jsonrpc: "2.0",
+        method,
+        params
+    }, "*");
+}
+
+function request(method, params = {}) {
+    const id = nextId++;
+
+    return new Promise((resolve, reject) => {
+        pending.set(id, {resolve, reject});
+
+        window.parent.postMessage({
+            jsonrpc: "2.0",
+            id,
+            method,
+            params
+        }, "*");
+
+        setTimeout(() => {
+            if (pending.has(id)) {
+                pending.delete(id);
+                reject(new Error("MCP bridge timeout"));
+            }
+        }, 8000);
+    });
+}
+
+function extract(result) {
+    if (!result) return null;
+
+    if (result.karten_geojson) {
+        return result;
+    }
+
+    if (result.structuredContent) {
+        const d = extract(result.structuredContent);
+        if (d) return d;
+    }
+
+    for (const c of result.content || []) {
+        if (c.type === "text") {
+            try {
+                const d = extract(JSON.parse(c.text));
+                if (d) return d;
+            } catch (_) {}
+        }
+    }
+
+    if (result.result) {
+        return extract(result.result);
+    }
+
+    return null;
+}
+
+function safeLink(url) {
+    try {
+        const u = new URL(url);
+
+        if (u.protocol === "https:" ||
+            u.protocol === "http:") {
+            return u.href;
+        }
+    } catch (_) {}
+
+    return null;
+}
+
+function popup(p) {
+    const box = document.createElement("div");
+
+    const title = document.createElement("strong");
+    title.textContent = p.name || "Standort";
+    box.append(title);
+
+    for (const value of [
+        p.adresse,
+        p.rolle,
+        p.entfernung_km != null
+            ? p.entfernung_km + " km Luftlinie"
+            : null,
+        p.telefon,
+        p.email,
+        p.oeffnungszeiten
+    ]) {
+        if (!value) continue;
+
+        const line = document.createElement("div");
+
+        line.textContent = Array.isArray(value)
+            ? value.join(", ")
+            : String(value);
+
+        line.style.whiteSpace = "pre-line";
+        box.append(line);
+    }
+
+    const web = Array.isArray(p.web)
+        ? p.web[0]
+        : p.web;
+
+    const url = safeLink(web);
+
+    if (url) {
+        const a = document.createElement("a");
+        a.href = url;
+        a.target = "_blank";
+        a.rel = "noopener";
+        a.textContent = "Offizielle Webseite";
+        box.append(a);
+    }
+
+    return box;
+}
+
+function initMap() {
+    if (map) return;
+
+    if (!window.L) {
+        status.textContent =
+            "Kartenbibliothek konnte nicht geladen werden.";
+        return;
+    }
+
+    map = L.map("map", {
+        scrollWheelZoom: false
+    }).setView([51.1, 10.4], 6);
+
+    const tiles = L.tileLayer(
+        "https://sgx.geodatenzentrum.de/" +
+        "wmts_topplus_open/tile/1.0.0/" +
+        "web_grau/default/WEBMERCATOR/{z}/{y}/{x}.png",
+        {
+            maxZoom: 18,
+            attribution:
+                '© <a href="https://www.bkg.bund.de">BKG</a> ' +
+                '(2026) ' +
+                '<a href="https://www.govdata.de/dl-de/by-2-0">' +
+                'dl-de/by-2-0</a> · ' +
+                '<a href="https://sgx.geodatenzentrum.de/' +
+                'web_public/gdz/datenquellen/' +
+                'datenquellen_topplusopen.html">' +
+                'Datenquellen</a>'
+        }
+    );
+
+    tiles.on("tileerror", () => {
+        status.textContent =
+            "Hintergrundkarte teilweise nicht verfügbar.";
+    });
+
+    tiles.addTo(map);
+    layers = L.featureGroup().addTo(map);
+
+    document.getElementById("fit").onclick = () => {
+        if (bounds && bounds.isValid()) {
+            map.fitBounds(bounds, {
+                padding: [25, 25],
+                maxZoom: 16
+            });
+        }
+    };
+}
+
+function render(result) {
+    const data = extract(result);
+    if (!data) return;
+
+    initMap();
+
+    if (!map) return;
+
+    layers.clearLayers();
+    list.replaceChildren();
+
+    const geo = data.karten_geojson;
+
+    const geoLayer = L.geoJSON(geo, {
+        style: {
+            color: "#2563eb",
+            weight: 2,
+            fillOpacity: 0.12
+        },
+
+        pointToLayer(feature, latlng) {
+            const p = feature.properties || {};
+
+            const color =
+                p.typ === "ausgangspunkt" ? "blue" :
+                p.typ === "ansprechpunkt" ? "orange" :
+                "green";
+
+            const text = p.typ === "ausgangspunkt"
+                ? "A"
+                : String(Number(p.rang) || "•");
+
+            return L.marker(latlng, {
+                icon: L.divIcon({
+                    className: "",
+                    html: `<div class="marker ${color}">${text}</div>`,
+                    iconSize: [32, 32],
+                    iconAnchor: [16, 16]
+                })
+            });
+        },
+
+        onEachFeature(feature, layer) {
+            const p = feature.properties || {};
+
+            layer.bindPopup(() => popup(p));
+
+            if (p.typ === "ausgangspunkt" ||
+                feature.geometry.type !== "Point") {
+                return;
+            }
+
+            const row = document.createElement("div");
+            row.className = "stelle";
+
+            const info = document.createElement("div");
+            const name = document.createElement("strong");
+
+            name.textContent = p.name || "Anlaufstelle";
+            info.append(name);
+
+            const address = document.createElement("small");
+            address.textContent = p.adresse || "";
+            info.append(address);
+
+            const button = document.createElement("button");
+
+            button.textContent = p.entfernung_km != null
+                ? p.entfernung_km + " km"
+                : "Karte";
+
+            button.onclick = () => {
+                map.setView(layer.getLatLng(), 16);
+                layer.openPopup();
+            };
+
+            row.append(info, button);
+            list.append(row);
+        }
+    });
+
+    geoLayer.addTo(layers);
+
+    bounds = geoLayer.getBounds();
+
+    if (bounds.isValid()) {
+        map.fitBounds(bounds, {
+            padding: [25, 25],
+            maxZoom: 16
+        });
+    }
+
+    const count =
+        data.karten_metadaten?.anzahl_behoerdenstandorte
+        ?? list.children.length;
+
+    status.textContent =
+        count + " Behördenstandorte aus der MCP-Abfrage";
+
+    setTimeout(() => map.invalidateSize(), 100);
+
+    notify("ui/notifications/size-changed", {
+        width: document.documentElement.scrollWidth,
+        height: document.documentElement.scrollHeight
+    });
+}
+
+window.addEventListener("message", event => {
+    if (event.source !== window.parent) return;
+
+    const message = event.data;
+
+    if (!message || message.jsonrpc !== "2.0") {
+        return;
+    }
+
+    if (message.id != null &&
+        pending.has(message.id)) {
+
+        const p = pending.get(message.id);
+        pending.delete(message.id);
+
+        if (message.error) {
+            p.reject(message.error);
+        } else {
+            p.resolve(message.result);
+        }
+    }
+
+    if (message.method ===
+        "ui/notifications/tool-result") {
+
+        render(message.params);
+    }
+});
+
+async function start() {
+    initMap();
+
+    // Kompatibilität mit bestehenden ChatGPT-Apps.
+    if (window.openai?.toolOutput) {
+        render(window.openai.toolOutput);
+    }
+
+    window.addEventListener(
+        "openai:set_globals",
+        () => {
+            if (window.openai?.toolOutput) {
+                render(window.openai.toolOutput);
+            }
+        }
+    );
+
+    // Standardisierte MCP-Apps-Initialisierung.
+    try {
+        await request("ui/initialize", {
+            protocolVersion: "2026-01-26",
+            appInfo: {
+                name: "Behördenfinder Karte",
+                version: "0.3.4"
+            },
+            appCapabilities: {}
+        });
+
+        notify("ui/notifications/initialized");
+
+    } catch (error) {
+        console.warn("MCP Apps bridge:", error);
+    }
+}
+
+start();
+</script>
+</body>
+</html>
