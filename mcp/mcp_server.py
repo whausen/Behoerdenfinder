@@ -25,6 +25,7 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse
 
 import behoerdenfinder as bf
+import lebezi
 import zustaendigkeit as zf
 
 log = logging.getLogger("zustaendigkeit.mcp")
@@ -47,6 +48,10 @@ INSTRUCTIONS = f"""\
 Dieser Server ermittelt die örtlich zuständige Stelle in Deutschland aus amtlichen Daten.
 
 Werkzeuge:
+- verwaltungsleistung_finden (erste Wahl bei konkreten Anliegen):
+  Freitextanliegen und Adresse direkt an LeBeZi übergeben.
+  LeiKa-Erkennung, Leistungsbeschreibung und amtliche Fachstellen
+  werden serverseitig ermittelt.
 - behoerde_finden (erste Wahl): Behördenkategorie + Adresse -> zuständige Stelle MIT Anschrift, Telefon,
   E-Mail, Öffnungszeiten und Onlinediensten (Zuständigkeitsflächen + Portalverbund PVOG).
   Kategorien: {_kategorien_text}.
@@ -54,7 +59,7 @@ Werkzeuge:
   {_labels}.
 
 Vorgehen:
-1. Leite aus dem Anliegen die Behördenkategorie ab. Beispiele:
+1. Nutze bei konkreten Anliegen verwaltungsleistung_finden. Bei reinen Behördenabfragen leite die Behördenkategorie ab. Beispiele:
 {_anliegen_text}
    Für Behörden außerhalb der Kategorien liefert der Server nichts – sag das offen.
 2. Ohne vollständige Straßenadresse (Straße, Hausnummer, PLZ oder Ort) frage nach. Nur ein Ortsname
@@ -70,7 +75,7 @@ server = MCPServer(
     title=f"Zuständigkeitsfinder ({_quellen_kurz})",
     description=f"Örtlich zuständige Stelle zu einer Adresse in Deutschland: {_labels}.",
     instructions=INSTRUCTIONS,
-    version="0.2.0",
+    version="0.3.0",
 )
 
 
@@ -240,6 +245,51 @@ def behoerde_finden(
         "quelle": "; ".join(q["quellenvermerk"] for q in a["quellen"]),
         "zuständigkeitsart": "Räumliche Gebietszuordnung; keine Prüfung der persönlichen oder einzelfallbezogenen Zuständigkeit.",
     }
+
+
+
+@server.tool(
+    name="verwaltungsleistung_finden",
+    title="Verwaltungsleistung und zuständige Stelle finden",
+    description="""Ermittelt aus einem Freitextanliegen und einer
+Adresse die Verwaltungsleistung, LeiKa-Kennung und zuständigen
+Fachstellen über das gemeinsame LeBeZi-Backend.
+
+Liefert amtliche Leistungsbeschreibungen, Quellen, Anschriften,
+Öffnungszeiten, Online-Dienste und Kartenlinks.
+
+Postanschriften sind keine besuchbaren Standorte.
+Räumliche Näherungstreffer sind keine bestätigte Zuständigkeit.
+Geometrien nur bei Bedarf anfordern.
+
+Beispiel: anliegen="Hund anmelden", adresse="Mainz".
+""",
+    annotations=ToolAnnotations(
+        read_only_hint=True,
+        destructive_hint=False,
+        idempotent_hint=True,
+        open_world_hint=True,
+    ),
+)
+def verwaltungsleistung_finden(
+    anliegen: str,
+    adresse: str | None = None,
+    lat: float | None = None,
+    lon: float | None = None,
+    geocoder: Literal["nominatim", "photon"] = "nominatim",
+    geometrien: bool = False,
+) -> dict:
+    try:
+        return lebezi.finde_verwaltungsleistung(
+            anliegen, adresse, lat, lon, geocoder, geometrien
+        )
+    except ValueError as exc:
+        raise ToolError(str(exc)) from exc
+    except Exception as exc:
+        log.warning("LeBeZi-Abfrage fehlgeschlagen: %s", exc)
+        raise ToolError(
+            "LeBeZi-Backend derzeit nicht verfügbar."
+        ) from exc
 
 
 @server.custom_route("/health", methods=["GET"], include_in_schema=False)

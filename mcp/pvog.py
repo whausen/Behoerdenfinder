@@ -182,8 +182,8 @@ def zustaendige_stellen(ars: str, leika_ids: list[str], max_stellen: int = MAX_S
             if not orgs:
                 continue
             # "Allzuständigkeit ..." sind virtuelle Sammel-Einheiten (z. B. Hamburg), keine Anlaufstelle
-            echte = [o for o in orgs if not (o.get("title") or "").startswith("Allzuständigkeit")] or orgs
-            zustaendig = [o for o in echte if (o.get("role") or {}).get("code") == ROLLE_ZUSTAENDIG]
+            echte = [o for o in orgs if not (o.get("title") or "").startswith("Allzuständigkeit")]
+            zustaendig = [o for o in echte if (o.get("role") or {}).get("code") in ("01", "02")]
             auswahl = zustaendig or echte
             stellen, gesehen = [], set()
             for o in auswahl[:max_stellen]:

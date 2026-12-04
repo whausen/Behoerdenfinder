@@ -52,7 +52,7 @@ def test_stdio_transport_startet_und_listet_tools():
         async with Client(params) as c:
             return [t.name for t in (await c.list_tools()).tools]
 
-    assert sorted(anyio.run(go)) == ["behoerde_finden", "zustaendigkeit_finden"]
+    assert sorted(anyio.run(go)) == ["behoerde_finden", "verwaltungsleistung_finden", "zustaendigkeit_finden"]
 
 
 def test_cli_standardwerte(monkeypatch):

@@ -350,7 +350,80 @@ def normalize_service_query(query: str) -> str:
     return query
 
 
+def bevorzugter_leika(query: str) -> str | None:
+    """Exakte Zuordnung eindeutig formulierter Standardanliegen."""
+    q = re.sub(r"\s+", " ", query.casefold().strip())
+    q = q.rstrip("?.!")
+
+    regeln = [
+        (
+            r"(?:personalausweis|perso)"
+            r"(?: beantragen| ausstellen lassen)?",
+            "99008001012000"
+        ),
+        (
+            r"(?:vorläufigen|vorläufiger) personalausweis"
+            r"(?: beantragen| ausstellen lassen)?",
+            "99008001012002"
+        ),
+        (
+            r"alleinerbschein(?: beantragen| anfordern)?",
+            "99046010001000"
+        ),
+        (
+            r"(?:gemeinschaftlichen|gemeinschaftlicher) erbschein"
+            r"(?: beantragen| anfordern)?",
+            "99046068001000"
+        ),
+        (
+            r"(?:neuwagen zulassen|neuwagen anmelden|"
+            r"erstzulassung|neuzulassung)",
+            "99036020001000"
+        ),
+        (
+            r"(?:heiraten|heirat anmelden|hochzeit anmelden|"
+            r"eheschließung anmelden|eheschliessung anmelden)",
+            "99059001104000"
+        ),
+    ]
+
+    for muster, key in regeln:
+        if re.fullmatch(muster, q):
+            return key
+
+    return None
+
+
 def _lexical_hits(client, index_name: str, query: str, size: int) -> list[dict]:
+    key = bevorzugter_leika(query)
+
+    if key:
+        body = {
+            "size": size,
+            "query": {
+                "bool": {
+                    "filter": [
+                        {"term": {"leistungsschluessel": key}}
+                    ],
+                    "should": [
+                        {"match_phrase": {
+                            "titel": {
+                                "query": query,
+                                "boost": 10
+                            }
+                        }}
+                    ]
+                }
+            }
+        }
+
+        hits = client.search(
+            index=index_name, body=body
+        )["hits"]["hits"]
+
+        if hits:
+            return hits
+
     normalized = normalize_service_query(query)
 
     # Unbekannte Anliegen weiterhin unverändert suchen.
