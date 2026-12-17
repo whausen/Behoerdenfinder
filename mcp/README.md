@@ -113,3 +113,7 @@ Grüne Labels Geodaten und PVOG bei bestätigten Zuordnungen. Keine redundanten 
 ## DEV 0.3.16 – Geocoding-Quelle
 
 Grünes Kennzeichen Nominatim bzw. Photon am Anfrageort und im Ausgangspunkt-Popup, nur bei tatsächlich gelieferter Quelle. Unbekannte Quelle erhält kein grünes Kennzeichen. Kartenposition und bisherige Inhalte unverändert. Test: node --test mcp/test_karte0316.cjs.
+
+## DEV 0.3.17 – Behördenart
+
+Behördenart oberhalb des Anfrageorts sichtbar, Klassifikationsquelle in den technischen Angaben. Bei nicht ermittelter Kategorie entsprechender Hinweis. Keine Änderung der fachlichen oder räumlichen Zuordnungslogik.

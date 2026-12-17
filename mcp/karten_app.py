@@ -185,3 +185,17 @@ apps.add_html_resource(
     ),
     prefers_border=True,
 )
+
+
+MAP0317_RESOURCE_URI = "ui://behoerdenfinder/v0317/karte.html"
+
+apps.add_html_resource(
+    MAP0317_RESOURCE_URI,
+    (Path(__file__).parent / "ui" / "karte0317.html").read_text(encoding="utf-8"),
+    title="Behördenfinder DEV – Behördenart",
+    csp=ResourceCsp(
+        resource_domains=["https://sgx.geodatenzentrum.de"],
+        connect_domains=["https://sgx.geodatenzentrum.de"],
+    ),
+    prefers_border=True,
+)

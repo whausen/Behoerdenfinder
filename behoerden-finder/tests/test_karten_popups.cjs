@@ -173,3 +173,11 @@ test("foreign description does not advertise foreign online actions as local",()
  assert.match(script,/det\.gefunden && !det\.fallback && det\.online/);
  assert.match(script,/Orientierung – Leistungsbeschreibung aus/);
 });
+
+test("authority category always shown before location, provenance remains separate",()=>{
+ const render=script.slice(script.indexOf("async function zeige("),script.indexOf("async function ladeBehoerdenDetails("));
+ assert.ok(render.indexOf('class:"meta behoerdenart"')>=0);
+ assert.ok(render.indexOf('class:"meta behoerdenart"')<render.indexOf('class: "meta anfrageort"'));
+ assert.match(render,/kat\.label\|\|kat\.id\|\|/);
+ assert.match(render,/info\("Quelle der Behördenart"/);
+});

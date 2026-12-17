@@ -138,3 +138,7 @@ Grünes Kennzeichen Nominatim oder Photon am Anfrageort in der Ergebnisleiste un
 ## DEV 0.1.13 – Leistungsbeschreibungen wieder verfügbar
 
 Die bisherige Einschränkung auf das Bundesland der Anfrage wird durch den ursprünglichen, gekennzeichneten Fallback ersetzt. Für denselben LeiKa-Schlüssel wird ein vorhandener Landesdatensatz bevorzugt; sonst die umfangreichste verfügbare Beschreibung. Quellregion und Abweichung werden vor dem Text angegeben. Fremde Online-Links werden nicht in die örtlichen PVOG-Aktionsbuttons übernommen und lösen allein kein Online-Kennzeichen aus. Leistungsbeschreibung bleibt vollständig im aufklappbaren Bereich. Kartenlayout, Geocoder-Badges und MCP unverändert.
+
+## DEV 0.1.14 – Behördenart wieder sichtbar
+
+Behördenart stets zwischen Leistungsinformationen und Anfrageort anzeigen, bei fehlender oder mehrdeutiger Zuordnung mit entsprechendem Text. Klassifikationsquelle bleibt im technischen Detailbereich. Die projektspezifische Taxonomie wird nicht als amtliche Codeliste ausgegeben. Keine Änderung der Zuordnungslogik.

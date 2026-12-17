@@ -4,7 +4,7 @@
 const TOPPLUS_GRAU = "https://sgx.geodatenzentrum.de/wmts_topplus_open/tile/1.0.0/web_grau/default/WEBMERCATOR/{z}/{y}/{x}.png";
 const FLAECHE = { color: "#007c84", weight: 2, fillColor: "#00a0aa", fillOpacity: 0.25 };
 const QUELLE_TEXT = {
-  matcher: ["amtliche Daten (FIM/PVOG)", true],
+  matcher: ["Aus FIM/PVOG-Daten abgeleitete Projektkategorie", false],
   vorgegeben: ["ausgewählt", true],
   fallkatalog: ["Fall-Katalog, nicht amtlich belegt", false],
   themenhinweis: ["aus Stichwörtern, nicht amtlich belegt", false],
@@ -364,6 +364,7 @@ async function zeige(d) {
 
 
   }
+  teile.push(el("p",{class:"meta behoerdenart"},el("b",{text:"Behördenart: "}),kat.label||kat.id||(d.status==="kategorie_mehrdeutig"?"Mehrdeutig – bitte auswählen":"Nicht ermittelt")));
   if (d.standort) {
     const s = d.standort;
     const geoLabel=geocoderLabel(s.quelle);

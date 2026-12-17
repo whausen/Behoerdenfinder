@@ -49,7 +49,7 @@ _kategorien_text = ", ".join(f"{k.key} ({k.label})" for k in bf.KATEGORIEN.value
 
 DIENST_NAME = "Behördenfinder DEV"
 DIENST_URL = "https://behoerdenfinder-dev.hack4gdi.de"
-DIENST_VERSION = "0.3.16"
+DIENST_VERSION = "0.3.17"
 
 QUELLENHINWEIS = (
     "Nenne den Behördenfinder DEV bei jeder Antwort "
@@ -78,6 +78,7 @@ def _mit_dienstquelle(ergebnis, werkzeug):
     if werkzeug == "verwaltungsleistung_finden":
         ergebnis["darstellungshinweise"] = {
             "fachstellen": "Fachlich zuständige Stelle (PVOG)",
+            "behoerdenart": "Behördenart aus kategorie.label oder kategorie.id immer nennen; fehlt sie, als nicht ermittelt kennzeichnen. Projektspezifische Kategorie nicht als amtlichen Typ ausgeben; Herkunft in den Details transparent erhalten.",
             "ergebnis": "Ein zusammengehöriges bürgerorientiertes Ergebnis: Zuerst räumlicher Zuständigkeitsbereich mit vollständigem Behördennamen und sichtbarem amtlichem Quellenvermerk, dann die eingebettete Karte, darunter fachlich zuständige Stelle (PVOG) im selben Ergebnis. Gebiet nicht als zweite fachliche Anlaufstelle darstellen. Keine doppelte Überschrift, keine wiederholten Kontaktdaten oder Links. Technische Kennungen, Geocoding, Behördenart, Quellen und Lizenzen zusammen am Ende. Keine technische Abnahme im normalen Bürgerdialog.",
             "standorte": "Nutze behoerdenstandorte: ein Standort pro räumlicher Gruppe, spezifischere Organisation zuerst, weitere Organisationseinheiten am selben Standort ausschließlich als untergeordnete Angaben in derselben Standortdarstellung nennen, keine zweite Behördenkarte, Anschrift, Route oder identische Öffnungszeiten wiederholen; alle fachlichen Zuordnungen bleiben erhalten. Nicht geokodierte amtliche Fachstellen ebenfalls erhalten.",
             "raeumliche_zustaendigkeit": "Räumlicher Zuständigkeitsbereich (Geodaten)",
@@ -301,11 +302,11 @@ def behoerde_finden(
 @server.tool(
     meta={
         "ui": {
-            "resourceUri": karten_app.MAP0316_RESOURCE_URI,
+            "resourceUri": karten_app.MAP0317_RESOURCE_URI,
             "visibility": ["model", "app"],
         },
         "openai/outputTemplate":
-            karten_app.MAP0316_RESOURCE_URI,
+            karten_app.MAP0317_RESOURCE_URI,
         "openai/toolInvocation/invoking":
             "Ermittle Behörden und Standorte …",
         "openai/toolInvocation/invoked":
