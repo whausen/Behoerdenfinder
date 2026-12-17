@@ -230,7 +230,7 @@ def erstelle_karte(ergebnis):
         ):
             continue
 
-        if m.get("territorial_match_verified") is not True:
+        if m.get("territorial_match_verified") is not True and m.get("derived_spatial_match") is not True:
             continue
 
         if not geometry.get("coordinates"):
@@ -248,7 +248,9 @@ def erstelle_karte(ergebnis):
             "evidence_url": m.get("evidence_url"),
             "datenabruf": m.get("fetched_at"),
             "match_type": m.get("match_type"),
-            "territorial_match_verified": True,
+            "territorial_match_verified": m.get("territorial_match_verified") is True,
+            "derived_spatial_match": m.get("derived_spatial_match") is True,
+            "geometry_status": m.get("geometry_status"),
             "einzelfallzustaendigkeit_bestaetigt": False,
         }))
 

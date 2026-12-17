@@ -39,6 +39,8 @@ MAX_BODY = 8_000
 def decorate(result: dict) -> dict:
     """Ergebnis der Pipeline um Anzeigefelder ergänzen (Überschrift, Kontaktdaten je Treffer)."""
     result["ueberschrift"] = HEADLINES.get(result.get("status"), result.get("status"))
+    if (result.get("gemfa_adresse") or {}).get("kandidaten") or any(m.get("derived_spatial_match") for m in (result.get("zustaendigkeit") or {}).get("matches") or []):
+        result["ueberschrift"] = "Räumliche und adressbezogene Zuordnung"
     # Die Oberfläche zeigt keine Hinweise zur Herkunft der Behördenart.
     kat = result.get("kategorie") or {}
     intern = set(kat.pop("hinweise", []) or [])
@@ -119,7 +121,9 @@ class App:
         gemfa_ergaenze(result)
         from ..ergebnis_abgleich import online_bereinigen
         online_bereinigen(result.get("leistung"))
-        result["version"] = "0.4.4"
+        from ..gemfa_flaechen import lookup as derived_lookup
+        derived_lookup(result, self.options.dsn)
+        result["version"] = "0.5.0"
         return 200, decorate(result)
 
     def abgleich(self, payload: dict) -> tuple[int, dict]:

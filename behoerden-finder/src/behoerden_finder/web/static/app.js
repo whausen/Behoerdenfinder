@@ -190,7 +190,7 @@ function kartenPopup(p, kontext, typ, geoDetails = null) {
   const kicker = typ === "area" ? "Räumlicher Zuständigkeitsbereich" : typ === "origin" ? "Ihr Anfrageort" : pvog ? "Fachlich zuständige Stelle" : "Weitere Stelle / Ansprechpunkt";
   if(!kontext.ohneKicker)box.append(el("div",{class:"popup-kicker quellen-zeile"},kicker,pvog?quellenBadge("PVOG"):null));
   const geoLabel=typ==="origin"?geocoderLabel(p.quelle):null;
-  box.append(el("div",{class:"quellen-zeile"},el("strong",{class:"popup-title",text:title}),typ==="area"&&p.territorial_match_verified===true?quellenBadge("Geodaten"):geoLabel?quellenBadge(geoLabel):null));
+  box.append(el("div",{class:"quellen-zeile"},el("strong",{class:"popup-title",text:title}),typ==="area"&&p.derived_spatial_match?quellenBadge("Geodaten (abgeleitet)"):typ==="area"&&p.territorial_match_verified===true?quellenBadge("Geodaten"):geoLabel?quellenBadge(geoLabel):null));
   const service = kontext.leistung?.titel || kontext.anliegen;
   if (typ === "area") {
     if(p.territorial_match_verified!==true)box.append(el("p",{class:"popup-note",text:"Räumliche Zuordnung nicht bestätigt."}));
@@ -505,7 +505,7 @@ async function zeige(d) {
   for (const m of treffer.slice(0, 5)) {
     const k = m.kontakt || {};
     const statusMarke = el("span", { class: "status" });
-    const karteEintrag = el("div", { class: pvogStellen.length ? "gebiet-eintrag" : "behoerde" }, el("div",{class:"quellen-zeile"},el(pvogStellen.length?"strong":"h3", { text: gebietsAnzeige(m) }),m.territorial_match_verified===true?quellenBadge("Geodaten"):null,m.match_type==="pvog_ars_boundary"?quellenBadge("PVOG-ARS"):null,statusMarke));
+    const karteEintrag = el("div", { class: pvogStellen.length ? "gebiet-eintrag" : "behoerde" }, el("div",{class:"quellen-zeile"},el(pvogStellen.length?"strong":"h3", { text: gebietsAnzeige(m) }),m.derived_spatial_match?quellenBadge("Geodaten (abgeleitet)"):m.territorial_match_verified===true?quellenBadge("Geodaten"):null,m.match_type==="pvog_ars_boundary"?quellenBadge("PVOG-ARS"):null,statusMarke));
     if (!pvogStellen.length && k.adresse) karteEintrag.append(el("p", {
       class: "verwaltungsanschrift",
       text: k.adresse
@@ -561,7 +561,7 @@ async function zeige(d) {
       if(m.match_type==="pvog_ars_boundary")karteEintrag.append(el("p",{class:"quelle",text:"PVOG-Meldegebiet am Anfrageort (BKG VG25) – keine vollständige Fachbezirksabgrenzung."}));
       if(m.territorial_match_verified!==true)karteEintrag.append(el("p",{class:"quelle",text:"Räumlicher Kandidat; Gebietszuordnung nicht bestätigt."}));
       info("Räumliche Zuordnung", "Gebietszuordnung ist keine Bestätigung der Einzelfallzuständigkeit.");
-    }else if(!gemfaAktiv && m.match_type!=="pvog_ars_boundary"){
+    }else if(!gemfaAktiv && !m.derived_spatial_match && m.match_type!=="pvog_ars_boundary"){
       karteEintrag.append(extra,navi);
       if(teile.filter(t=>t.classList&&t.classList.contains("behoerde")).length<3)
         zusatzinfos(m,extra,hinweise,navi,d.standort,statusMarke,(d.leistung||{}).leistungsschluessel,zeigeOnline,(d.leistung||{}).titel,info,popupKontext,detailsCache);
@@ -968,11 +968,11 @@ function zeichne(d, treffer, geoDetails = new Map()) {
       L.circleMarker([g.coordinates[1], g.coordinates[0]], { pane:"zustPunkte", radius: 7, color: "#fff", weight: 2,
         fillColor: "#00828c", fillOpacity: 1 })
         .bindPopup(kartenPopup({...kontakt, name:m.authority_name, quelle:popupQuellenname(m.source_id)}, d, "office"), {maxWidth:310}).addTo(ebene);
-    } else if (["Polygon", "MultiPolygon"].includes(g.type) && m.territorial_match_verified === true) {
+    } else if (["Polygon", "MultiPolygon"].includes(g.type) && (m.territorial_match_verified === true || m.derived_spatial_match === true)) {
       // Kurzvermerk bleibt auf der Karte sichtbar, Details stehen im Quellenbereich.
       const credit=m.source_id==="gemfa_vg25" ? 'GEMFA: BZSt · © BKG VG25, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> · <a href="https://sgx.geodatenzentrum.de/web_public/gdz/datenquellen/datenquellen_vg25.pdf">Datenquellen</a>' : String(m.attribution||m.license||"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
       if(credit&&!gebietsAttribution.has(credit)){gebietsAttribution.add(credit);karte.attributionControl.addAttribution(credit);}
-      L.geoJSON(g, { pane:"zustGebiete", style:{...FLAECHE,pane:"zustGebiete"} })
+      L.geoJSON(g, { pane:"zustGebiete", style:{...FLAECHE,...(m.derived_spatial_match?{dashArray:"6 4",fillOpacity:0.14}:{}),pane:"zustGebiete"} })
         .bindPopup(kartenPopup(m,d,"area",geoDetails.get(m)), {maxWidth:310}).addTo(ebene);
     }
   }
