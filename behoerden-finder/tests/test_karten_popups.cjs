@@ -72,8 +72,8 @@ test("no merge for different addresses, far coordinates, missing address or post
 
 test("PVOG fetched before spatial results; cached fallback",()=>{
  const render=script.slice(script.indexOf("async function zeige("),script.indexOf("async function ladeBehoerdenDetails("));
- assert.ok(render.indexOf("await ladeBehoerdenDetails(")<render.indexOf('ergebnisTitel.textContent = "Fachlich zuständige Stelle (PVOG)"'));
- assert.ok(render.indexOf('ergebnisTitel.textContent = "Fachlich zuständige Stelle (PVOG)"')<render.indexOf('class:"zust-gebiet"'));
+ assert.ok(render.indexOf("await ladeBehoerdenDetails(")<render.indexOf('ergebnisTitel.textContent = "Zuständige Stelle"'));
+ assert.ok(render.indexOf('ergebnisTitel.textContent = "Zuständige Stelle"')<render.indexOf('class:"zust-gebiet"'));
  assert.match(script,/detailsCache\.has\(m\) \? detailsCache\.get\(m\)/);
  assert.ok(!script.includes("Öffnungszeiten unterscheiden sich je nach Dienststelle"));
 });
@@ -89,9 +89,14 @@ test("single citizen result, details at end, no duplicate kicker",()=>{
  const p=kartenPopup({...a,organisationen:[a,{...a,name:"Amt 2"}]},{...data,ohneKicker:true},"office");
  assert.doesNotMatch(flatten(p),/Fachlich zuständige Stelle \(PVOG\)/);
  assert.match(flatten(p),/Weitere Organisationseinheiten am selben Standort/);
- assert.equal(gebietsAnzeige({authority_name:"Stadtverwaltung Frankfurt am Main, Stadt",source_id:"gemfa_vg25",territorial_match_verified:true}),"Frankfurt am Main");
+ assert.equal(gebietsAnzeige({authority_name:"Stadtverwaltung Frankfurt am Main, Stadt",source_id:"gemfa_vg25",territorial_match_verified:true}),"Stadtverwaltung Frankfurt am Main");
  assert.match(ortsHinweis("Die Adresse ist nicht eindeutig (Treffer an weit entfernten Orten)",{genauigkeit:"ort",anzeige_name:"Frankfurt am Main"}),/Verwendet wurde: Frankfurt am Main/);
- assert.match(script,/ergebnisBlock\.append\(gebietsBlock\)/);
+ assert.match(script,/ergebnisBlock\.prepend\(gebietsBlock\)/);
  assert.match(script,/geoDetails\.set\(m,technik\)/);
  assert.match(script,/teile\.push\(technik\);\s*out\.replaceChildren/);
+});
+
+test("area block precedes PVOG block in the common result",()=>{
+ assert.match(script,/ergebnisBlock\.append\(fachBlock\)/);
+ assert.match(script,/ergebnisBlock\.prepend\(gebietsBlock\)/);
 });

@@ -273,3 +273,9 @@ a[href*="google.com/maps"]:focus {
 .zust-ergebnis .citizen-popup .popup-title { font-size:1.04rem; }
 .zust-ergebnis .citizen-popup .popup-actions { grid-template-columns:repeat(auto-fit,minmax(125px,1fr)); }
 .zust-ergebnis .citizen-popup .popup-action.primary { grid-column:1/-1; }
+
+/* DEV 0.1.7: Gebiet vor der Fachstelle im gemeinsamen Ergebnis. */
+.zust-gebiet { border-top:0; border-bottom:1px solid var(--linie); padding:0 0 .7rem; margin-bottom:.75rem; }
+.zust-fach > h3 { font-size:1rem; margin:.2rem 0 .6rem; }
+.zust-fach > .behoerde { margin:0 0 .6rem; padding:.3rem 0 .6rem; border:0; }
+.zust-fach > .behoerde + .behoerde { border-top:1px solid var(--linie); padding-top:.7rem; }

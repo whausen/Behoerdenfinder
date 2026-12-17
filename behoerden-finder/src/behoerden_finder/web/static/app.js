@@ -109,9 +109,7 @@ function gruppiereStandorte(stellen) {
   });
 }
 function gebietsAnzeige(m) {
-  const name=String(m.authority_name||m.name||"Zuständigkeitsgebiet").replace(/,\s*Stadt\s*$/i,"");
-  return m.source_id==="gemfa_vg25" && m.territorial_match_verified===true
-    ? name.replace(/^Stadtverwaltung\s+/i,"") : name;
+  return String(m.authority_name||m.name||"Zuständigkeitsgebiet").replace(/,\s*Stadt\s*$/i,"");
 }
 function ortsHinweis(h,standort) {
   if(standort?.genauigkeit==="ort" && h.startsWith("Die Adresse ist nicht eindeutig")){
@@ -409,14 +407,16 @@ async function zeige(d) {
   const fachlicheGruppen=gruppiereStandorte(pvogStellen);
   const ergebnisBlock=el("section",{class:"zust-ergebnis"});
   if (pvogStellen.length) {
-    ergebnisTitel.textContent = "Fachlich zuständige Stelle (PVOG)";
+    ergebnisTitel.textContent = "Zuständige Stelle";
     info("Fachliche Quelle","Portalverbund (PVOG)");
     info("PVOG-Organisationen",pvogStellen.length);
     info("Behördenstandorte (gruppiert)",fachlicheGruppen.filter(f=>f.adresse&&standortKoordinaten(f)&&f.besuchbar!==false&&String(f.adresstyp||"").toLowerCase()!=="postanschrift").length);
     info("Anzeigepriorität","Spezifischere Organisation zuerst; keine amtliche Rangfolge.");
+    const fachBlock=el("div",{class:"zust-fach"},el("h3",{text:"Fachlich zuständige Stelle (PVOG)"}));
     for (const f of fachlicheGruppen) {
-      ergebnisBlock.append(el("div",{class:"behoerde"},kartenPopup(f,{...popupKontext,ohneKicker:true},"office")));
+      fachBlock.append(el("div",{class:"behoerde"},kartenPopup(f,{...popupKontext,ohneKicker:true},"office")));
     }
+    ergebnisBlock.append(fachBlock);
     teile.push(ergebnisBlock);
   } else {
     if(kat.id)info("Einordnung","Behördenart dient der Suche; eine fachliche PVOG-Zuordnung wurde nicht ermittelt.");
@@ -425,7 +425,7 @@ async function zeige(d) {
   const gebietsBlock=el("div",{class:"zust-gebiet"});
   if(pvogStellen.length && treffer.length){
     gebietsBlock.append(el("h3",{text:"Räumlicher Zuständigkeitsbereich (Geodaten)"}));
-    ergebnisBlock.append(gebietsBlock);
+    ergebnisBlock.prepend(gebietsBlock);
   }
 
   for (const m of treffer.slice(0, 5)) {

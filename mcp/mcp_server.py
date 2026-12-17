@@ -49,7 +49,7 @@ _kategorien_text = ", ".join(f"{k.key} ({k.label})" for k in bf.KATEGORIEN.value
 
 DIENST_NAME = "Behördenfinder DEV"
 DIENST_URL = "https://behoerdenfinder-dev.hack4gdi.de"
-DIENST_VERSION = "0.3.13"
+DIENST_VERSION = "0.3.14"
 
 QUELLENHINWEIS = (
     "Nenne den Behördenfinder DEV bei jeder Antwort "
@@ -78,7 +78,7 @@ def _mit_dienstquelle(ergebnis, werkzeug):
     if werkzeug == "verwaltungsleistung_finden":
         ergebnis["darstellungshinweise"] = {
             "fachstellen": "Fachlich zuständige Stelle (PVOG)",
-            "ergebnis": "Ein zusammengehöriges bürgerorientiertes Ergebnis: Fachstelle zuerst, Gebiet als ergänzende Information und nicht als weitere Behörde. Keine doppelte Überschrift, keine wiederholten Kontaktdaten oder Links. Technische Kennungen, Geocoding, Behördenart, Quellen und Lizenzen zusammen am Ende. Keine technische Abnahme im normalen Bürgerdialog.",
+            "ergebnis": "Ein zusammengehöriges bürgerorientiertes Ergebnis: Zuerst räumlicher Zuständigkeitsbereich mit vollständigem Behördennamen, danach fachlich zuständige Stelle (PVOG) im selben Ergebnis. Gebiet nicht als zweite fachliche Anlaufstelle darstellen. Keine doppelte Überschrift, keine wiederholten Kontaktdaten oder Links. Technische Kennungen, Geocoding, Behördenart, Quellen und Lizenzen zusammen am Ende. Keine technische Abnahme im normalen Bürgerdialog.",
             "standorte": "Nutze behoerdenstandorte: ein Standort pro räumlicher Gruppe, spezifischere Organisation zuerst, weitere Organisationseinheiten am selben Standort kurz oder aufklappbar nennen; alle fachlichen Zuordnungen bleiben erhalten. Nicht geokodierte amtliche Fachstellen ebenfalls erhalten.",
             "raeumliche_zustaendigkeit": "Räumlicher Zuständigkeitsbereich (Geodaten)",
             "karte": "Primär die eingebettete Behördenfinder-MCP-App mit BKG-Karte nutzen; keine zusätzliche reine Punktkarte als Ersatz für Flächen.",
@@ -301,11 +301,11 @@ def behoerde_finden(
 @server.tool(
     meta={
         "ui": {
-            "resourceUri": karten_app.MAP0313_RESOURCE_URI,
+            "resourceUri": karten_app.MAP0314_RESOURCE_URI,
             "visibility": ["model", "app"],
         },
         "openai/outputTemplate":
-            karten_app.MAP0313_RESOURCE_URI,
+            karten_app.MAP0314_RESOURCE_URI,
         "openai/toolInvocation/invoking":
             "Ermittle Behörden und Standorte …",
         "openai/toolInvocation/invoked":
@@ -324,7 +324,7 @@ Liefert amtliche Leistungsbeschreibungen, Quellen, Anschriften,
 Postanschriften sind keine besuchbaren Standorte.
 Räumliche Näherungstreffer sind keine bestätigte Zuständigkeit.
 Zuständigkeitsflächen (Polygon/MultiPolygon) werden standardmäßig mitgeliefert und sollen in der Karte dargestellt werden. Nur bei ausdrücklich gewünschter reiner Textausgabe geometrien=false verwenden.
-Die fachlich zuständigen Stellen aus dem PVOG zuerst unter der Überschrift „Fachlich zuständige Stelle (PVOG)“ ausgeben; räumliche Gebietszuordnung und weitere Ansprechpunkte separat kennzeichnen.
+Zuerst räumlichen Zuständigkeitsbereich mit vollständigem Behördennamen ausgeben, danach die fachlich zuständigen Stellen unter „Fachlich zuständige Stelle (PVOG)“; beides als zusammengehöriges Ergebnis darstellen. Weitere Ansprechpunkte separat kennzeichnen.
 
 Beispiel: anliegen="Hund anmelden", adresse="Mainz".
 """ + QUELLENHINWEIS + "\n" + karten.KARTENHINWEIS,

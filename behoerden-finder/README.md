@@ -107,3 +107,8 @@ PVOG-Fachstellen vor dem räumlichen Ergebnis laden, als Standortgruppen vor dem
 ## DEV 0.1.6 – Ein Anliegen, ein Ergebnis
 
 Fachstellen und ergänzende Gebietszuordnung in einer Ergebnisgruppe; keine doppelte Fachstellenüberschrift und keine zweite Behördenkarte für die Fläche. Behördenart, Geocoding, Leistungskennungen und Geodatenquellen in einem gemeinsamen aufklappbaren Bereich. Weitere Organisationen am Standort bleiben erhalten. Ortsmehrdeutigkeit bleibt transparent, wird aber als Ortsauswahl statt Adressfehler formuliert.
+
+
+## DEV 0.1.7 – Räumliche Zuordnung zuerst
+
+Im gemeinsamen Ergebnis zuerst räumlicher Zuständigkeitsbereich mit vollständigem Behördennamen, danach fachlich zuständige Stelle (PVOG). Gruppierung, Kontaktdaten, Popups und Quellenbereich unverändert.

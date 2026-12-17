@@ -98,3 +98,8 @@ Gleiche normalisierte konkrete Anschrift plus maximal 25 m Abstand (für alle Gr
 ## DEV 0.3.13 – Ein zusammengehöriges Suchergebnis
 
 Fachstelle und ergänzende räumliche Gebietszuordnung in einer Ergebnisgruppe unter der Karte. PVOG-Standorte nicht noch einmal als separate Marker-Schaltfläche auflisten; Kartenmarker und Popups bleiben interaktiv. Weitere Organisationen am Standort aufklappbar; gemeinsame Route und Online-Dienst nicht wiederholen. Technische Daten und Kennungen gemeinsam einklappen. Keine technische Abnahme im normalen Bürgerdialog. Test: node --test mcp/test_karte0313.cjs.
+
+
+## DEV 0.3.14 – Räumliche Zuordnung zuerst
+
+Zuerst räumlicher Zuständigkeitsbereich mit vollständigem Behördennamen, anschließend fachlich zuständige Stelle (PVOG) im gemeinsamen Ergebnis. Sonstige Inhalte und Karte unverändert. Test: node --test mcp/test_karte0314.cjs.
