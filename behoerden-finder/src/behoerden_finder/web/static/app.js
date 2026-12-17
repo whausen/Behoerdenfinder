@@ -29,7 +29,7 @@ const fachstellenKeys = new Set();
 
 L.control.layers({}, {
   "Zustaendigkeitsgebiete und Anfragepunkt": ebene,
-  "Amtlich zugeordnete Fachstellen": fachstellenEbene
+  "Fachlich zugeordnete Stellen": fachstellenEbene
 }).addTo(karte);
 
 function fachstelleEinzeichnen(stelle) {
@@ -268,7 +268,7 @@ async function zeige(d) {
         const g = await r.json();
         pvogStellen = (g.fachstellen || []).filter(f =>
           f.quelle === "Portalverbund (PVOG)" &&
-          f.rolle === "Zuständige Stelle"
+          ["Zuständige Stelle", "Zuständige Stelle und Ansprechpunkt"].includes(f.rolle)
         );
         info("ARS", g.ars);
         info("PVOG-Leistungs-ID", g.pvog_leistung_id);
@@ -280,10 +280,10 @@ async function zeige(d) {
 
   if (pvogStellen.length) {
     const h = teile.find(t => t.tagName === "H2");
-    if (h) h.textContent = "Fachlich zuständige Stellen (PVOG)";
+    if (h) h.textContent = "Fachlich zuständige Stelle (PVOG)";
 
     teile.push(el("p", {
-      text: "Amtliche Leistungszuordnung; keine belegte Zuständigkeitsfläche."
+      text: "Amtliche Leistungszuordnung aus dem PVOG; räumliche Gebietszuordnung separat."
     }));
 
     for (const f of pvogStellen) {
@@ -342,7 +342,8 @@ async function zeige(d) {
     }
   }
 
-  const treffer = pvogStellen.length ? [] : (z.matches || []);
+  const treffer = z.matches || [];
+  if (treffer.length) teile.push(el("h2", { text: "Räumlicher Zuständigkeitsbereich (Geodaten)" }));
 
   for (const m of treffer.slice(0, 5)) {
     const k = m.kontakt || {};
@@ -376,12 +377,15 @@ async function zeige(d) {
         bzb_oberlandesgericht: "BKG – Behördenzuständigkeitsbereiche Open (BZB-Open), Layer bzb-open:gerichte_oberlandesgerichte",
       };
       const istBzbOpen = String(m.source_id).startsWith("bzb_");
+      const quelle = (z.configured_sources || []).find(q => q.source_id === m.source_id);
       const quellenName = quellenNamen[m.source_id] || (istBzbOpen
         ? "BKG – Behördenzuständigkeitsbereiche Open (BZB-Open), Layer: " + m.source_id
         : m.source_id);
       const bzbProduktseite = "https://gdz.bkg.bund.de/index.php/default/behoerdenzustaendigkeitsbereiche-open-bzb-open.html";
       const datenquelle = el("li", {}, el("b", { text: "Geodatenquelle: " }),
-        quellenName, " – tatsächlich verwendete räumliche Zuständigkeitsdaten",
+        quellenName, m.territorial_match_verified === true ? " – räumlicher Treffer durch Punkt-in-Fläche-Prüfung" : " – räumlicher Kandidat, nicht als Zuständigkeit bestätigt",
+        quelle?.endpoint ? el("p", { class: "quelle" }, "Dienst: ", link(quelle.endpoint, quelle.endpoint)) : null,
+        quelle?.layer ? el("p", { class: "quelle", text: "Layer: " + quelle.layer }) : null,
         istBzbOpen ? el("p", { class: "quelle" },
           "Produkt und Datenbereitstellung: ", link(bzbProduktseite, "BKG – Behördenzuständigkeitsbereiche Open (BZB-Open)"),
           " · WFS: ", link("https://sgx.geodatenzentrum.de/wfs_bzb_open", "wfs_bzb_open")) : null,
@@ -396,12 +400,12 @@ async function zeige(d) {
     const navi = el("a", { class: "navi", target: "_blank", rel: "noopener", href: navigationsLink(m, null, d.standort),
                            text: "Route in Google Maps" });
     karteEintrag.append(extra, navi);
-    if (teile.filter((t) => t.classList && t.classList.contains("behoerde")).length < 3)
+    if (!pvogStellen.length && teile.filter((t) => t.classList && t.classList.contains("behoerde")).length < 3)
       zusatzinfos(m, extra, hinweise, navi, d.standort, statusMarke, (d.leistung || {}).leistungsschluessel, zeigeOnline, (d.leistung || {}).titel, info);
     hinweise.hidden = !hinweise.childElementCount;
     teile.push(karteEintrag);
 
-    teile.push(el("details", {class: "leistung"},
+    teile.push(el("details", {class: "leistung", open: true},
       el("summary", {
         text: "Geodaten und Lizenzinformationen"
       }),
@@ -597,8 +601,9 @@ async function zusatzinfos(m, ziel, hinweise, navi, standort, statusMarke, leika
       if (/außenstelle|ortsverwaltung/.test(n)) return 3;
       return 2;
     };
+    const istPvogFachstelle = s => s.quelle === "Portalverbund (PVOG)" && ["Zuständige Stelle", "Zuständige Stelle und Ansprechpunkt"].includes(s.rolle);
     const geordnet = [...einzigartig.values()].map((stelle, i) => ({ stelle, i }))
-      .sort((x, y) => prioritaet(x.stelle) - prioritaet(y.stelle) || x.i - y.i)
+      .sort((x, y) => Number(istPvogFachstelle(y.stelle)) - Number(istPvogFachstelle(x.stelle)) || prioritaet(x.stelle) - prioritaet(y.stelle) || x.i - y.i)
       .map(x => x.stelle);
 
     if (out.contains(ziel)) {
@@ -610,6 +615,7 @@ async function zusatzinfos(m, ziel, hinweise, navi, standort, statusMarke, leika
     const anzeigen = (liste, container) => {
       for (const stelle of liste) {
         const fach = el("section", { class: "fachstelle" },
+          el("h3", { text: istPvogFachstelle(stelle) ? "Fachlich zuständige Stelle (PVOG)" : "Weitere zugeordnete Stelle" }),
           el("h4", { text: stelle.name }));
         if (stelle.adresse &&
             (stelle.adresstyp || "").toLowerCase() !== "postanschrift") {
@@ -791,7 +797,7 @@ function zeichne(d, treffer) {
     if (g.type === "Point") {
       L.circleMarker([g.coordinates[1], g.coordinates[0]], { radius: 7, color: "#007c84", weight: 2,
         fillColor: "#00a0aa", fillOpacity: 0.9 }).bindTooltip(m.authority_name || "").addTo(ebene);
-    } else {
+    } else if (["Polygon", "MultiPolygon"].includes(g.type) && m.territorial_match_verified === true) {
       L.geoJSON(g, { style: FLAECHE }).bindTooltip(m.authority_name || "", { sticky: true }).addTo(ebene);
     }
   }

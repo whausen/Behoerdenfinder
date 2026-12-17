@@ -55,3 +55,12 @@ HTTPS-Reverse-Proxy empfohlen.
 https://github.com/whausen/Behoerdenfinder
 
 Die MCP-Komponente befindet sich im Verzeichnis `mcp/`.
+
+
+## DEV-Version 0.3.7 (17.12.2026)
+
+- DEV-Webanwendung 0.1.1 und MCP 0.3.7: „Fachlich zuständige Stelle (PVOG)“ ausdrücklich kennzeichnen; räumliche Gebietszuordnung getrennt darstellen.
+- `verwaltungsleistung_finden` liefert Polygon/MultiPolygon standardmäßig (`geometrien=true`); explizites Opt-out bleibt möglich.
+- Die interaktive Karte zeigt belegte Flächen mit eigener Legende, Anzahl und Geodatenquellen. Keine Flächen aus bloßen Näherungstreffern konstruieren.
+- Manuelle Abnahme: Hund anmelden, Mainz (PVOG + räumliches Gebiet); Scheidung beantragen, Mainz (BZB Open; fehlende PVOG-Zuordnung deutlich nennen). Beide auch mit vollständiger Adresse testen. Hintergrundkarte ist keine Quelle der Zuständigkeit.
+- DEV-Endpunkte: https://behoerdenfinder-dev.hack4gdi.de/ und https://behoerdenfinder-dev.hack4gdi.de/mcp .

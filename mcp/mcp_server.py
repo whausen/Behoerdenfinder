@@ -49,7 +49,7 @@ _kategorien_text = ", ".join(f"{k.key} ({k.label})" for k in bf.KATEGORIEN.value
 
 DIENST_NAME = "Behördenfinder DEV"
 DIENST_URL = "https://behoerdenfinder-dev.hack4gdi.de"
-DIENST_VERSION = "0.3.6"
+DIENST_VERSION = "0.3.7"
 
 QUELLENHINWEIS = (
     "Nenne den Behördenfinder DEV bei jeder Antwort "
@@ -75,6 +75,12 @@ def _mit_dienstquelle(ergebnis, werkzeug):
     }
 
     ergebnis["quellenhinweis"] = QUELLENHINWEIS
+    if werkzeug == "verwaltungsleistung_finden":
+        ergebnis["darstellungshinweise"] = {
+            "fachstellen": "Fachlich zuständige Stelle (PVOG)",
+            "raeumliche_zustaendigkeit": "Räumlicher Zuständigkeitsbereich (Geodaten)",
+            "hinweis": "Nur PVOG-Fachstellen mit zuständiger Rolle unter der PVOG-Überschrift nennen; räumliche Treffer sind keine Bestätigung der Einzelfallzuständigkeit.",
+        }
 
     bisher = ergebnis.get("quelle")
     ergebnis["quelle"] = (
@@ -293,11 +299,11 @@ def behoerde_finden(
 @server.tool(
     meta={
         "ui": {
-            "resourceUri": karten_app.MAP036_RESOURCE_URI,
+            "resourceUri": karten_app.MAP037_RESOURCE_URI,
             "visibility": ["model", "app"],
         },
         "openai/outputTemplate":
-            karten_app.MAP036_RESOURCE_URI,
+            karten_app.MAP037_RESOURCE_URI,
         "openai/toolInvocation/invoking":
             "Ermittle Behörden und Standorte …",
         "openai/toolInvocation/invoked":
@@ -314,7 +320,8 @@ Liefert amtliche Leistungsbeschreibungen, Quellen, Anschriften,
 
 Postanschriften sind keine besuchbaren Standorte.
 Räumliche Näherungstreffer sind keine bestätigte Zuständigkeit.
-Geometrien nur bei Bedarf anfordern.
+Zuständigkeitsflächen (Polygon/MultiPolygon) werden standardmäßig mitgeliefert und sollen in der Karte dargestellt werden. Nur bei ausdrücklich gewünschter reiner Textausgabe geometrien=false verwenden.
+Die fachlich zuständigen Stellen aus dem PVOG zuerst unter der Überschrift „Fachlich zuständige Stelle (PVOG)“ ausgeben; räumliche Gebietszuordnung und weitere Ansprechpunkte separat kennzeichnen.
 
 Beispiel: anliegen="Hund anmelden", adresse="Mainz".
 """ + QUELLENHINWEIS + "\n" + karten.KARTENHINWEIS,
@@ -331,7 +338,7 @@ def verwaltungsleistung_finden(
     lat: float | None = None,
     lon: float | None = None,
     geocoder: Literal["nominatim", "photon"] = "nominatim",
-    geometrien: bool = False,
+    geometrien: bool = True,
 ) -> dict[str, object]:
     try:
         return _mit_dienstquelle(lebezi.finde_verwaltungsleistung(

@@ -50,7 +50,7 @@ def finde_verwaltungsleistung(
     lat=None,
     lon=None,
     geocoder="nominatim",
-    geometrien=False,
+    geometrien=True,
 ):
     anliegen = (anliegen or "").strip()
 
@@ -401,7 +401,7 @@ def finde_verwaltungsleistung(
             "keine belegte eigene Zuständigkeitsfläche."
         )
 
-    # Große Geometrien nur auf ausdrückliche Anforderung liefern.
+    # Geometrien standardmäßig liefern; bei explizitem Opt-out weglassen.
     if not geometrien:
         for m in matches:
             geom = m.get("geometry") or {}

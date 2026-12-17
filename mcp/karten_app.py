@@ -41,10 +41,10 @@ apps.add_html_resource(
 )
 
 
-MAP036_RESOURCE_URI = "ui://behoerdenfinder/v036/karte.html"
+MAP037_RESOURCE_URI = "ui://behoerdenfinder/v037/karte.html"
 
 apps.add_html_resource(
-    MAP036_RESOURCE_URI,
+    MAP037_RESOURCE_URI,
     (
         Path(__file__).parent / "ui" / "karte036.html"
     ).read_text(encoding="utf-8"),

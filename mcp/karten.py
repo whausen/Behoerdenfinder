@@ -4,9 +4,11 @@ import math
 
 
 KARTENHINWEIS = (
-    "Wenn karten_geojson geeignete Standort-Features enthält, "
-    "zeige diese möglichst als eingebettete interaktive Karte "
-    "direkt in der Antwort. Verwende die gelieferten Koordinaten. "
+    "Zeige alle gelieferten Point-, Polygon- und MultiPolygon-Features aus karten_geojson "
+    "in einer interaktiven Karte an, sofern der Client dies unterstützt. "
+    "Zuständigkeitsflächen als Flächen und nicht als Mittelpunkt darstellen. "
+    "Nenne Anzahl, Geodatenquelle und Lizenz der Flächen getrennt von der Hintergrundkarte. "
+    "Falls Flächen nicht visualisiert werden können, sage dies ausdrücklich. "
     "Unterscheide Ausgangspunkt, Fachstellen, Ansprechpunkte "
     "und räumliche Gebietszuordnungen. "
     "Erfinde keine Standorte oder Zuständigkeitsflächen. "
@@ -170,6 +172,8 @@ def erstelle_karte(ergebnis):
             "quellenvermerk": m.get("attribution"),
             "lizenz": m.get("license"),
             "evidence_url": m.get("evidence_url"),
+            "datenabruf": m.get("fetched_at"),
+            "match_type": m.get("match_type"),
             "territorial_match_verified": True,
             "einzelfallzustaendigkeit_bestaetigt": False,
         }))
@@ -192,6 +196,10 @@ def ergaenze_karte(ergebnis):
         "entfernungseinheit": "km",
         "entfernungsmethode": "Luftlinie",
         "anzahl_features": len(geojson["features"]),
+        "anzahl_zustaendigkeitsflaechen": sum(
+            f["properties"]["typ"] == "zustaendigkeitsflaeche"
+            for f in geojson["features"]
+        ),
         "anzahl_behoerdenstandorte": sum(
             f["properties"]["typ"] in (
                 "fachstelle",
