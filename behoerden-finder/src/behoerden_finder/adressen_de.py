@@ -62,6 +62,19 @@ HESSEN = {"state":"06","source":"Georeferenzierte Gebäudeadressen Hessen (ALKIS
           "fields":{"source_id":"oid","ags":"ags","strassenschluessel":"strassenschluessel",
                     "hausnummer":"hausnummer","hausnummerzusatz":"adressierungszusatz"},
           "constants":{"datenstand":"2026-12-02"}}
+MV = {"state":"13","source":"Hauskoordinaten light MV (ALKIS)",
+          "url":"https://www.geodaten-mv.de/dienste/alkis_hklight_download?index=0&dataset=b0828575-fe32-49bb-a703-d74e415a979c&file=HKlight.zip",
+          "service_feed":"https://www.geodaten-mv.de/dienste/alkis_hklight_atom",
+          "dataset_feed":"https://www.geodaten-mv.de/dienste/alkis_hklight_atom?type=dataset&id=b0828575-fe32-49bb-a703-d74e415a979c",
+          "metadata_url":"https://www.distributions.informationgrid.eu/trefferanzeige?docuuid=c98aabe6-579f-4357-9f99-50e660072f38",
+          "license":"CC-BY-4.0","attribution":"© GeoBasis-DE/M-V",
+          "format":"csv","crs":25833,"delimiter":";","encoding":"utf-8-sig",
+          "fieldnames":"nba oid qua landschl land regbezschl regbez kreisschl kreis gmdschl gmd ottschl ott strschl str hnr adz zone ostwert nordwert postplz postonm postonmzus postott poststr akt".split(),
+          "x":"ostwert","y":"nordwert","zone_field":"zone","zone":"33",
+          "concat_fields":{"_ags":["landschl","regbezschl","kreisschl","gmdschl"]},
+          "fields":{"source_id":"oid","ags":"_ags","ort":"gmd","strasse":"str",
+                    "strassenschluessel":"strschl","hausnummer":"hnr",
+                    "hausnummerzusatz":"adz","plz":"postplz","datenstand":"akt"}}
 FIELDS = ("source_id","ags","ars","plz","ort","strasse","strassenschluessel",
           "hausnummer","hausnummerzusatz","datenstand")
 
@@ -339,6 +352,9 @@ def main():
     he=sub.add_parser("hessen")
     he.add_argument("--file",type=Path,required=True)
     he.add_argument("--expected",type=int,required=True)
+    mv=sub.add_parser("mv")
+    mv.add_argument("--file",type=Path,required=True)
+    mv.add_argument("--expected",type=int,required=True)
     i=sub.add_parser("import")
     i.add_argument("--file",type=Path,required=True)
     i.add_argument("--profile",type=Path,required=True)
@@ -348,7 +364,7 @@ def main():
     if args.action=="status":
         print(json.dumps(status(args.dsn),ensure_ascii=False,indent=2))
     else:
-        config=BERLIN if args.action=="berlin" else dict(SAXONY) if args.action=="sachsen" else BRANDENBURG if args.action=="brandenburg" else NRW if args.action=="nrw" else HESSEN if args.action=="hessen" else json.loads(args.profile.read_text())
+        config=BERLIN if args.action=="berlin" else dict(SAXONY) if args.action=="sachsen" else BRANDENBURG if args.action=="brandenburg" else NRW if args.action=="nrw" else HESSEN if args.action=="hessen" else MV if args.action=="mv" else json.loads(args.profile.read_text())
         if args.action=="sachsen":
             match=re.fullmatch(r"hk_sn_adressen_(\d{4})(\d{2})(\d{2})\.txt",args.file.name)
             if match:
