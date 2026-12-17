@@ -290,11 +290,31 @@ def make_handler(app: App):
             from ..finanzamt_bund import DOWNLOAD, METADATA, export_directory
             if url.path in (DOWNLOAD, METADATA):
                 path = export_directory() / ("finanzamtsgebiete.geojson" if url.path == DOWNLOAD else "finanzamtsgebiete.json")
+                if url.path == DOWNLOAD:
+                    import os
+                    import shutil
+                    try:
+                        stream = path.open("rb")
+                    except OSError:
+                        return self._json(404, {"fehler":"Geodatensatz noch nicht erzeugt"})
+                    with stream:
+                        self.send_response(200)
+                        self.send_header("Content-Type", "application/geo+json")
+                        self.send_header("Content-Disposition", 'attachment; filename="finanzamtsgebiete-de.geojson"')
+                        self.send_header("Content-Length", str(os.fstat(stream.fileno()).st_size))
+                        self.send_header("Cache-Control", "no-store")
+                        self.send_header("X-Content-Type-Options", "nosniff")
+                        self.end_headers()
+                        try:
+                            shutil.copyfileobj(stream, self.wfile, length=1024*1024)
+                        except (BrokenPipeError, ConnectionResetError):
+                            pass
+                    return
                 try:
                     body = path.read_bytes()
                 except OSError:
                     return self._json(404, {"fehler":"Geodatensatz noch nicht erzeugt"})
-                return self._send(200, body, "application/geo+json" if url.path == DOWNLOAD else "application/json; charset=utf-8")
+                return self._send(200, body, "application/json; charset=utf-8")
             if url.path == "/api/vorschlaege":
                 q = parse_qs(url.query).get("q", [""])[0]
                 return self._json(*app.suggest(q))
