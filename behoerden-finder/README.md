@@ -97,3 +97,8 @@ Test: `node --test behoerden-finder/tests/test_karten_popups.cjs` (vom Repositor
 ## DEV 0.1.4 – Organisationen je Standort
 
 Gleiche normalisierte konkrete Anschrift plus maximal 25 m Abstand: ein Marker, eine Standortgruppe in der Ergebnisanzeige, weitere Organisationen aufklappbar. Amtliche Organisationseinheiten bleiben erhalten; Anzeigepriorität ist keine amtliche Rangfolge. Test: node --test behoerden-finder/tests/test_karten_popups.cjs.
+
+
+## DEV 0.1.5 – Fachliche und räumliche Ergebnisdarstellung
+
+PVOG-Fachstellen vor dem räumlichen Ergebnis laden, als Standortgruppen vor dem Geodatenabschnitt anzeigen. Detailantworten wiederverwenden. Bei PVOG-Fachstellen keine zusätzliche Verwaltungsanschrift als fachliche Anlaufstelle ausgeben. Gemeinsame Route und Online-Dienst in untergeordneten Organisationen nicht wiederholen. Keine pauschale Behauptung unterschiedlicher Öffnungszeiten.

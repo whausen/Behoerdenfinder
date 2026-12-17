@@ -69,3 +69,17 @@ test("no merge for different addresses, far coordinates, missing address or post
  const f={...a,name:"F",adresstyp:"Postanschrift"};
  assert.equal(gruppiereStandorte([a,b,c,d,e,f]).length,6);
 });
+
+test("PVOG fetched before spatial results; cached fallback",()=>{
+ const render=script.slice(script.indexOf("async function zeige("),script.indexOf("async function ladeBehoerdenDetails("));
+ assert.ok(render.indexOf("await ladeBehoerdenDetails(")<render.indexOf('h.textContent = "Fachlich zuständige Stelle (PVOG)"'));
+ assert.ok(render.indexOf('h.textContent = "Fachlich zuständige Stelle (PVOG)"')<render.indexOf('text: "Räumlicher Zuständigkeitsbereich (Geodaten)"'));
+ assert.match(script,/detailsCache\.has\(m\) \? detailsCache\.get\(m\)/);
+ assert.ok(!script.includes("Öffnungszeiten unterscheiden sich je nach Dienststelle"));
+});
+test("shared location popup does not duplicate route or online service",()=>{
+ const a={name:"Amt",quelle:"Portalverbund (PVOG)",rolle:"Zuständige Stelle",adresse:"Straße 1"};
+ const p=kartenPopup({...a,organisationen:[a,{...a,name:"Amt 2"}]},data,"office");
+ assert.equal(links(p).filter(x=>x.startsWith("https://www.google.com/maps/dir/")).length,1);
+ assert.equal(links(p).filter(x=>x==="https://example.org/hund").length,1);
+});

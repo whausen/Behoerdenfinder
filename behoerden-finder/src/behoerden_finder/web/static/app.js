@@ -176,10 +176,10 @@ function kartenPopup(p, kontext, typ, geoDetails = null) {
   const hours=popupListe(p.oeffnungszeiten).map(v=>/^Alle Ämter sind für den Publikumsverkehr nach Terminvereinbarung geöffnet\.?$/i.test(v.trim())?"Publikumsverkehr nach Terminvereinbarung.":v);
   if(hours.length)box.append(el("p",{},el("strong",{text:"Öffnungszeiten: "}),hours.join(" · ")));
   const actions=el("div",{class:"popup-actions"});
-  if(pvog)for(const o of (kontext.onlinedienste||[]).slice(0,3)){
+  if(pvog&&!kontext.gemeinsamerStandort)for(const o of (kontext.onlinedienste||[]).slice(0,3)){
     const a=popupWebLink(o.uri||o.url,o.titel||"Online zur Leistung",true);if(a)actions.append(a);
   }
-  if(p.adresse&&p.besuchbar!==false&&String(p.adresstyp||"").toLowerCase()!=="postanschrift"){
+  if(!kontext.gemeinsamerStandort&&p.adresse&&p.besuchbar!==false&&String(p.adresstyp||"").toLowerCase()!=="postanschrift"){
     const params=new URLSearchParams({api:"1",destination:p.adresse});
     if(kontext.standort&&Number.isFinite(kontext.standort.lat)&&Number.isFinite(kontext.standort.lon))params.set("origin",kontext.standort.lat+","+kontext.standort.lon);
     const a=popupWebLink("https://www.google.com/maps/dir/?"+params,"Route planen");if(a)actions.append(a);
@@ -190,7 +190,7 @@ function kartenPopup(p, kontext, typ, geoDetails = null) {
   const orgs=p.organisationen||[];
   if(orgs.length>1){
     const details=el("details",{},el("summary",{text:"Weitere zugeordnete Organisationen ("+(orgs.length-1)+")"}));
-    for(const org of orgs.slice(1))details.append(kartenPopup(org,kontext,"office"));
+    for(const org of orgs.slice(1))details.append(kartenPopup(org,{...kontext,gemeinsamerStandort:true},"office"));
     box.append(details,el("p",{class:"popup-note",text:orgs.length+" Organisationen · 1 Standort (Anzeigepriorität, keine amtliche Rangfolge)."}));
   }
   return box;
@@ -365,32 +365,35 @@ async function zeige(d) {
   let pvogStellen = [];
   const z = d.zustaendigkeit || {};
 
-  if (z.fallback_used && d.standort &&
-      d.leistung?.leistungsschluessel) {
-    try {
-      const r = await fetch("/api/behoerde-details", {
-        method: "POST",
-        headers: {"Content-Type": "application/json"},
-        body: JSON.stringify({
-          name: kat.label || kat.id || "",
-          leika: d.leistung.leistungsschluessel,
-          standort_lat: d.standort.lat,
-          standort_lon: d.standort.lon
-        })
-      });
-      if (r.ok) {
-        const g = await r.json();
-        popupKontext = {...d, onlinedienste: popupOnline(d, g.online_dienste)};
-        pvogStellen = (g.fachstellen || (g.fachstelle ? [g.fachstelle] : [])).filter(f =>
-          f.quelle === "Portalverbund (PVOG)" &&
-          ["Zuständige Stelle", "Zuständige Stelle und Ansprechpunkt"].includes(f.rolle)
-        );
-        info("ARS", g.ars);
-        info("PVOG-Leistungs-ID", g.pvog_leistung_id);
+  const treffer = z.matches || [];
+  const detailsCache = new Map();
+  if (d.standort && d.leistung?.leistungsschluessel) {
+    // Dieselbe amtliche Detailabfrage wie bisher, jedoch vor dem Rendern der
+    // räumlichen Treffer. Kein zweiter Abruf für die Fallback-Darstellung.
+    const kandidaten = treffer.slice(0, 3);
+    if (!kandidaten.length && z.fallback_used) kandidaten.push({authority_name:kat.label || kat.id || ""});
+    const alle = new Map(), online = [];
+    for (const m of kandidaten) {
+      const g = await ladeBehoerdenDetails(m,d.standort,d.leistung.leistungsschluessel,d.leistung.titel);
+      detailsCache.set(m,g);
+      if (!g) continue;
+      info("ARS", g.ars);
+      info("PVOG-Leistungs-ID", g.pvog_leistung_id);
+      if (g.hessen_leistung) {
+        info("Hessen-Leistungs-ID", g.hessen_leistung.id);
+        info("Hessen-Zuordnung", g.hessen_leistung.zuordnung_vorhanden ? "vorhanden" : "nicht vorhanden");
       }
-    } catch (e) {
-      console.warn(e);
+      info("Räumliche Datenbasis",m.source_id);
+      online.push(...(g.online_dienste || []));
+      for (const f of (g.fachstellen?.length ? g.fachstellen : (g.fachstelle ? [g.fachstelle] : []))) {
+        if (!istPvogPopupStelle(f)) continue;
+        const key=JSON.stringify([f.organisation_id||normalName(f.name),normalAdresse(f.adresse),standortKoordinaten(f)]);
+        if (!alle.has(key)) alle.set(key,f);
+      }
     }
+    pvogStellen=[...alle.values()];
+    popupKontext={...d,onlinedienste:popupOnline(d,online)};
+    if(popupKontext.onlinedienste.length)zeigeOnline?.();
   }
 
   if (pvogStellen.length) {
@@ -402,68 +405,24 @@ async function zeige(d) {
     }));
 
     for (const f of gruppiereStandorte(pvogStellen)) {
-      if(f.anzahl_organisationen>1){teile.push(el("div",{class:"behoerde"},kartenPopup(f,popupKontext,"office")));continue;}
-      const post = (f.adresstyp || "").toLowerCase() === "postanschrift";
-      const box = el("div", {class: "behoerde"},
-        el("h3", {text: kat.label || "Zuständige Behörde"}),
-        el("p", {class: "meta",
-          text: d.standort?.anzeige_name
-            ? "Verwaltungsraum: " + d.standort.anzeige_name
-            : ""}),
-        el("p", {text: (f.name || "").replace(
-          /^[0-9][0-9.A-Z]+\\s+/, ""
-        )}),
-        el("p", {text: f.adresse || ""}),
-        el("p", {text: f.adresstyp || ""}),
-        null
-      );
-      popupKontakt(box,"Telefon",f.telefon,"tel");popupKontakt(box,"E-Mail",f.email,"mailto");
-      box.append(el("h4", {text: "Öffnungszeiten"}));
-
-      if (popupListe(f.oeffnungszeiten).length) {
-        box.append(kompakteZeiten(popupListe(f.oeffnungszeiten)));
-        if (f.zeiten_quelle &&
-            !/Portalverbund/i.test(f.zeiten_quelle)) {
-          box.append(el("p", {class: "quelle",
-            text: f.zeiten_quelle}));
-        }
-      } else {
-        box.append(el("p", {class: "quelle",
-          text: "Keine verifizierten Öffnungszeiten verfügbar."}));
-      }
-
-      for(const url of popupListe(f.web))box.append(link(url,"Webseite"));
-
-      box.append(el("p", {class: "quelle",
-        text: "Quelle: Portalverbund (PVOG)"}));
-      if (f.adresse && !post)
-        box.append(el("p", {}, link(
-          "https://www.google.com/maps/dir/?" +
-          new URLSearchParams({
-            api: "1",
-            destination: f.adresse,
-            origin: d.standort.lat + "," + d.standort.lon
-          }),
-          "Route zur Dienststelle"
-        )));
-      teile.push(box);
+      teile.push(el("div",{class:"behoerde"},kartenPopup(f,popupKontext,"office")));
     }
   }
 
-  const treffer = z.matches || [];
+
   if (treffer.length) teile.push(el("h2", { text: "Räumlicher Zuständigkeitsbereich (Geodaten)" }));
 
   for (const m of treffer.slice(0, 5)) {
     const k = m.kontakt || {};
     const statusMarke = el("span", { class: "status" });
     const karteEintrag = el("div", { class: "behoerde" }, el("h3", { text: (m.authority_name || "(ohne Namen)").replace(/,\s*Stadt\s*$/i, "") }, " ", statusMarke));
-    if (k.adresse) karteEintrag.append(el("p", {
+    if (!pvogStellen.length && k.adresse) karteEintrag.append(el("p", {
       class: "verwaltungsanschrift",
       text: k.adresse
     }));
-    if (k.telefon) karteEintrag.append(el("p", {}, "Tel. ", el("a", { href: "tel:" + k.telefon.replace(/[^\d+]/g, ""), text: k.telefon })));
-    if (k.email) karteEintrag.append(el("p", {}, el("a", { href: "mailto:" + k.email, text: k.email })));
-    if (k.web) karteEintrag.append(el("p", {}, link(k.web, "Webseite")));
+    if (!pvogStellen.length && k.telefon) karteEintrag.append(el("p", {}, "Tel. ", el("a", { href: "tel:" + k.telefon.replace(/[^\d+]/g, ""), text: k.telefon })));
+    if (!pvogStellen.length && k.email) karteEintrag.append(el("p", {}, el("a", { href: "mailto:" + k.email, text: k.email })));
+    if (!pvogStellen.length && k.web) karteEintrag.append(el("p", {}, link(k.web, "Webseite")));
     const dist = entfernung(m.distance_m);
     if (dist) karteEintrag.append(el("p", { class: "quelle", text: dist }));
     const hinweise = el("ul", { class: "hinweise" });
@@ -507,9 +466,15 @@ async function zeige(d) {
     const extra = el("div", { class: "extra" });
     const navi = el("a", { class: "navi", target: "_blank", rel: "noopener", href: navigationsLink(m, null, d.standort),
                            text: "Route in Google Maps" });
-    karteEintrag.append(extra, navi);
-    if (!pvogStellen.length && teile.filter((t) => t.classList && t.classList.contains("behoerde")).length < 3)
-      zusatzinfos(m, extra, hinweise, navi, d.standort, statusMarke, (d.leistung || {}).leistungsschluessel, zeigeOnline, (d.leistung || {}).titel, info, popupKontext);
+    if(pvogStellen.length){
+      // Eine Verwaltungsgebietszuordnung ist keine zweite fachliche Anlaufstelle.
+      if(m.territorial_match_verified===true)karteEintrag.append(el("p",{text:"Ihr Anfrageort liegt innerhalb dieses Gebiets."}));
+      karteEintrag.append(el("p",{class:"quelle",text:"Räumliche Zuordnung; keine Bestätigung der Einzelfallzuständigkeit."}));
+    }else{
+      karteEintrag.append(extra,navi);
+      if(teile.filter(t=>t.classList&&t.classList.contains("behoerde")).length<3)
+        zusatzinfos(m,extra,hinweise,navi,d.standort,statusMarke,(d.leistung||{}).leistungsschluessel,zeigeOnline,(d.leistung||{}).titel,info,popupKontext,detailsCache);
+    }
     hinweise.hidden = !hinweise.childElementCount;
     teile.push(karteEintrag);
 
@@ -650,9 +615,8 @@ function kompakteZeiten(zeiten) {
     ...zeiten.map(t => el("li", {text: t})));
 }
 
-async function zusatzinfos(m, ziel, hinweise, navi, standort, statusMarke, leika, zeigeOnline, leistungName, technischeInfo, popupKontext) {
+async function ladeBehoerdenDetails(m,standort,leika,leistungName) {
   const z = m.zentrum || (standort ? { lat: standort.lat, lon: standort.lon } : null);
-  ziel.append(el("p", { class: "quelle", text: "Öffnungszeiten werden geladen …" }));
   let g;
   try {
     const r = await fetch("/api/behoerde-details", { method: "POST", headers: { "Content-Type": "application/json" },
@@ -662,8 +626,14 @@ async function zusatzinfos(m, ziel, hinweise, navi, standort, statusMarke, leika
                              standort_lat: standort && standort.lat, standort_lon: standort && standort.lon,
                              web: (m.kontakt || {}).web || null,
                              ohne_zeiten: !!(m.amtlich && m.amtlich.oeffnungszeiten) }) });
-    g = await r.json();
+    g = r.ok ? await r.json() : null;
   } catch { g = null; }
+  return g;
+}
+
+async function zusatzinfos(m, ziel, hinweise, navi, standort, statusMarke, leika, zeigeOnline, leistungName, technischeInfo, popupKontext, detailsCache = new Map()) {
+  ziel.append(el("p", { class: "quelle", text: "Öffnungszeiten werden geladen …" }));
+  let g = detailsCache.has(m) ? detailsCache.get(m) : await ladeBehoerdenDetails(m,standort,leika,leistungName);
   ziel.replaceChildren();
   if (g) {
     technischeInfo("LeiKa-Schlüssel", leika);
@@ -808,7 +778,7 @@ async function zusatzinfos(m, ziel, hinweise, navi, standort, statusMarke, leika
   }
   const mehrereFachstellen = (g.fachstellen || []).length > 1;
   if (g.adresse && !k.adresse && !mehrereFachstellen) ziel.append(el("p", {}, el("b", { text: "Anschrift: " }), g.adresse));
-  if (mehrereFachstellen && g.oeffnungszeiten?.length) ziel.append(el("p", { class: "quelle", text: "Öffnungszeiten unterscheiden sich je nach Dienststelle; bitte beim jeweiligen Standort prüfen." }));
+  if (mehrereFachstellen && g.oeffnungszeiten?.length) ziel.append(el("p", { class: "quelle", text: "Bitte die Öffnungszeiten der jeweiligen Organisation beachten." }));
   if (g.oeffnungszeiten && g.oeffnungszeiten.length &&
       !mehrereFachstellen &&
       !(g.fachstellen || []).length &&
