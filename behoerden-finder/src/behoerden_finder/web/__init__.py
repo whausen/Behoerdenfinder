@@ -117,8 +117,14 @@ class App:
         ergaenze(result, self.pvog, self.options.dsn, resolve_fn=self.resolve_fn)
         from ..gemfa_adresse import ergaenze as gemfa_ergaenze
         gemfa_ergaenze(result)
-        result["version"] = "0.4.3"
+        from ..ergebnis_abgleich import online_bereinigen
+        online_bereinigen(result.get("leistung"))
+        result["version"] = "0.4.4"
         return 200, decorate(result)
+
+    def abgleich(self, payload: dict) -> tuple[int, dict]:
+        from ..ergebnis_abgleich import gemfa_abgleich
+        return 200, gemfa_abgleich(payload.get("gemfa_adresse"), payload.get("stellen") or [])
 
     def details(self, payload: dict) -> tuple[int, dict]:
         """Zusatzinfos zu einer gefundenen Behörde aus mehreren öffentlichen Quellen, in dieser Reihenfolge für die
@@ -157,6 +163,7 @@ class App:
             except Exception:
                 pv = {}
             out["pvog_leistung_id"] = pv.get("leistung_id")
+            out["organisationsabfrage"] = pv.get("organisationsabfrage")
             out["ars"] = pv.get("ars")
             if pv.get("online_dienste"):
                 out["online_dienste"] = pv["online_dienste"]
@@ -280,7 +287,7 @@ def make_handler(app: App):
 
         def do_POST(self):
             path = urlparse(self.path).path
-            if path not in ("/api/suche", "/api/behoerde-details"):
+            if path not in ("/api/suche", "/api/behoerde-details", "/api/abgleich"):
                 return self._json(404, {"fehler": "nicht gefunden"})
             length = int(self.headers.get("Content-Length") or 0)
             if not 0 < length <= MAX_BODY:
@@ -291,7 +298,7 @@ def make_handler(app: App):
                 return self._json(400, {"fehler": "Ungültiges JSON."})
             if not isinstance(payload, dict):
                 return self._json(400, {"fehler": "Ungültige Anfrage."})
-            self._json(*(app.search(payload) if path == "/api/suche" else app.details(payload)))
+            self._json(*(app.search(payload) if path == "/api/suche" else app.abgleich(payload) if path == "/api/abgleich" else app.details(payload)))
     return Handler
 
 

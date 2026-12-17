@@ -167,7 +167,7 @@ function popupKontakt(box, label, values, scheme) {
 }
 function popupOnline(d, extra = []) {
   const det=d?.leistung?.details;
-  const links = [...(det?.fallback ? [] : (det?.online?.links || [])), ...(Array.isArray(extra)?extra.filter(o=>o?.leistung_verifiziert===true):[])];
+  const links = [...(det?.fallback ? [] : (det?.online?.links || [])), ...[]];
   const unique = new Map();
   for (const o of links) {
     if (!o || typeof (o.uri||o.url) !== "string") continue;
@@ -431,6 +431,7 @@ async function zeige(d) {
       if (!g) continue;
       info("ARS", g.ars);
       info("PVOG-Leistungs-ID", g.pvog_leistung_id);
+      if(g.organisationsabfrage)info("PVOG-Organisationsabfrage",`${g.organisationsabfrage.abgerufen}/${g.organisationsabfrage.erwartet}${g.organisationsabfrage.vollstaendig?"":" (unvollständig)"}`);
       if (g.hessen_leistung) {
         info("Hessen-Leistungs-ID", g.hessen_leistung.id);
         info("Hessen-Zuordnung", g.hessen_leistung.zuordnung_vorhanden ? "vorhanden" : "nicht vorhanden");
@@ -454,7 +455,17 @@ async function zeige(d) {
     info("GemFA",msgs[gemfa.status]||"Keine eindeutige Zuordnung.");
     technik.append(el("a",{class:"navi",href:gemfa.url,target:"_blank",rel:"noopener",text:"Amtliche Finanzamtsuche"}));
     const names=new Set((gemfa.kandidaten||[]).map(f=>normalName(f.name)));
-    const matched=pvogStellen.filter(f=>names.has(normalName(f.name)));
+    let matched=[];
+    if(names.size){
+      const vorher=pvogStellen;
+      try{
+        const r=await fetch("/api/abgleich",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({gemfa_adresse:gemfa,stellen:vorher})});
+        if(!r.ok)throw Error("Abgleich");
+        const ab=await r.json();matched=ab.stellen||[];
+        info("Abweichende PVOG-Stellen",(ab.abweichende||[]).map(f=>f.name).join(" · "));
+      }catch{info("PVOG-Abgleich","Abgleich nicht verfügbar; keine Fachstellen angezeigt.");}
+      pvogStellen=matched;
+    }
     if(matched.length){info("PVOG-Abgleich","Anzeige auf übereinstimmende GemFA-Adresskandidaten eingegrenzt.");pvogStellen=matched;}
     else if(names.size){info("PVOG-Abgleich","Keine Namensübereinstimmung mit den angezeigten PVOG-Stellen; keine fachliche Bestätigung.");}
     if(names.size||gemfa.status==="adresse_erforderlich"){
@@ -465,6 +476,7 @@ async function zeige(d) {
       teile.push(gb);
     }
   }
+  const gemfaAktiv=Boolean(gemfa?.kandidaten?.length);
   const fachlicheGruppen=gruppiereStandorte(pvogStellen);
   const ergebnisBlock=el("section",{class:"zust-ergebnis"});
   if (pvogStellen.length) {
@@ -549,12 +561,13 @@ async function zeige(d) {
       if(m.match_type==="pvog_ars_boundary")karteEintrag.append(el("p",{class:"quelle",text:"PVOG-Meldegebiet am Anfrageort (BKG VG25) – keine vollständige Fachbezirksabgrenzung."}));
       if(m.territorial_match_verified!==true)karteEintrag.append(el("p",{class:"quelle",text:"Räumlicher Kandidat; Gebietszuordnung nicht bestätigt."}));
       info("Räumliche Zuordnung", "Gebietszuordnung ist keine Bestätigung der Einzelfallzuständigkeit.");
-    }else{
+    }else if(!gemfaAktiv && m.match_type!=="pvog_ars_boundary"){
       karteEintrag.append(extra,navi);
       if(teile.filter(t=>t.classList&&t.classList.contains("behoerde")).length<3)
         zusatzinfos(m,extra,hinweise,navi,d.standort,statusMarke,(d.leistung||{}).leistungsschluessel,zeigeOnline,(d.leistung||{}).titel,info,popupKontext,detailsCache);
     }
     hinweise.hidden = !hinweise.childElementCount;
+    if(!pvogStellen.length&&m.match_type==="pvog_ars_boundary")karteEintrag.append(el("p",{class:"quelle",text:"PVOG-Meldegebiet am Anfrageort (BKG VG25) – keine vollständige Fachbezirksabgrenzung."}));
     if(m.territorial_match_verified===true&&!pvogStellen.length&&d.leistung?.leistungsschluessel)karteEintrag.append(el("p",{class:"quelle",text:"Fachlich zuständige Stelle nicht über PVOG bestätigt."}));
     if(pvogStellen.length)gebietsBlock.append(karteEintrag);else teile.push(karteEintrag);
     technik.append(el("h4",{text:"Geodaten: "+gebietsAnzeige(m)}),hinweise);

@@ -149,23 +149,46 @@ class PvogClient:
             d = self._json(PVOG + "/v3/servicedescriptions/leikaid",
                            {"leikaIds": leika, "ars": ars, "useArsHierarchy": "true", "withOrgIds": "true",
                             "size": 5, "page": 0, "validDate": heute})
-            content = d.get("content") or []
-            if not content:
+            from concurrent.futures import ThreadPoolExecutor
+            beschreibungen = {}
+            vollstaendig = False
+            for page in range(20):
+                if page:
+                    try:
+                        d = self._json(PVOG + "/v3/servicedescriptions/leikaid",
+                                       {"leikaIds": leika, "ars": ars, "useArsHierarchy": "true", "withOrgIds": "true",
+                                        "size": 5, "page": page, "validDate": heute})
+                    except Exception:
+                        break
+                content = d.get("content") or []
+                neu = 0
+                for lb in content:
+                    if lb.get("id") and lb["id"] not in beschreibungen:
+                        beschreibungen[lb["id"]] = lb
+                        neu += 1
+                if not content or d.get("last") is True or (isinstance(d.get("totalPages"), int) and page+1 >= d["totalPages"]):
+                    vollstaendig = True
+                    break
+                if not neu:
+                    break
+            if not beschreibungen:
                 return {}
-            lb = content[0]
-            out: dict = {"ars": ars, "leistung_id": lb.get("id")}
-            online = [{"titel": o.get("title") or "Online-Dienst", "uri": o["uri"]}
-                      for o in lb.get("onlineServiceLinks") or [] if str(o.get("uri", "")).startswith("http")]
-            if online:
-                out["online_dienste"] = online[:3]
-            stellen = []
-            for oe in (lb.get("organisationIds") or [])[:4]:
+            ids = list(dict.fromkeys((lid, oe) for lid, lb in beschreibungen.items()
+                                     for oe in lb.get("organisationIds") or []))
+            def detail(pair):
+                lid, oe = pair
                 try:
-                    stellen.append({**self._json(PVOG + "/v5/organisationunits/detail",
-                                              {"q": oe, "ars": ars, "lbId": lb.get("id"), "validDate": heute}), "organisation_id": oe})
+                    return {**self._json(PVOG + "/v5/organisationunits/detail",
+                                         {"q": oe, "ars": ars, "lbId": lid, "validDate": heute}),
+                            "organisation_id": oe, "leistung_id": lid}
                 except Exception:
-                    continue
-            out["stellen"] = [self._stelle(s) for s in stellen]
+                    return None
+            with ThreadPoolExecutor(max_workers=8) as pool:
+                stellen = [s for s in pool.map(detail, ids[:250]) if s is not None]
+            out = {"ars": ars, "leistung_id": next(iter(beschreibungen)),
+                   "organisationsabfrage": {"erwartet": len(ids), "abgerufen": len(stellen),
+                     "vollstaendig": vollstaendig and len(stellen) == len(ids)}}
+            out["stellen"] = [{**self._stelle(s), "leistung_id": s["leistung_id"]} for s in stellen]
             return out
         data = self._cached(f"pvog|{leika}|{ars}", lookup)
         if not data:

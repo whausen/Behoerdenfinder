@@ -240,3 +240,13 @@ apps.add_html_resource(
     csp=ResourceCsp(resource_domains=["https://sgx.geodatenzentrum.de"], connect_domains=["https://sgx.geodatenzentrum.de"]),
     prefers_border=True,
 )
+
+
+MAP044_RESOURCE_URI = "ui://behoerdenfinder/v044/karte.html"
+apps.add_html_resource(
+    MAP044_RESOURCE_URI,
+    (Path(__file__).parent / "ui" / "karte044.html").read_text(encoding="utf-8"),
+    title="Behördenfinder DEV – konsolidierte Zuständigkeit",
+    csp=ResourceCsp(resource_domains=["https://sgx.geodatenzentrum.de"], connect_domains=["https://sgx.geodatenzentrum.de"]),
+    prefers_border=True,
+)

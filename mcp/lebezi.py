@@ -348,17 +348,23 @@ def finde_verwaltungsleistung(
 
     fachstellen = bereinigen(fachstellen)
     weitere_stellen = bereinigen(weitere_stellen)
-    import re
-    def gemfa_name(n):
-        return " ".join(re.findall(r"\w+", str(n or "").casefold()))
-    gemfa_names = {gemfa_name(f.get("name")) for f in (d.get("gemfa_adresse") or {}).get("kandidaten") or []}
-    if gemfa_names:
-        matched = [f for f in fachstellen if gemfa_name(f.get("name")) in gemfa_names]
-        if matched:
-            fachstellen = matched
-            hinweise.append("PVOG-Anzeige anhand allgemeiner GemFA-Adressregeln eingegrenzt.")
+    abweichende_pvog = []
+    gemfa = d.get("gemfa_adresse") or {}
+    if gemfa.get("kandidaten"):
+        try:
+            ab = _post("/api/abgleich", {"gemfa_adresse": gemfa, "stellen": fachstellen})
+            fachstellen = ab["stellen"]
+            abweichende_pvog = ab["abweichende"]
+            ab2 = _post("/api/abgleich", {"gemfa_adresse": gemfa, "stellen": weitere_stellen})
+            weitere_stellen = ab2["stellen"]
+            abweichende_pvog.extend(ab2["abweichende"])
+        except (requests.RequestException, ValueError, KeyError):
+            abweichende_pvog = fachstellen + weitere_stellen
+            fachstellen, weitere_stellen = [], []
+        if not fachstellen:
+            hinweise.append("Keine mit GemFA übereinstimmende fachliche PVOG-Stelle bestätigt.")
         else:
-            hinweise.append("Keine Namensübereinstimmung zwischen GemFA-Adresskandidaten und PVOG-Stellen.")
+            hinweise.append("PVOG-Anzeige anhand allgemeiner GemFA-Adressregeln eingegrenzt.")
 
     if len(fachstellen) > 1 or weitere_pvog_stellen:
         hinweise.append(
@@ -438,6 +444,7 @@ def finde_verwaltungsleistung(
         "standort": standort,
         "kategorie": kategorie,
         "gemfa_adresse": d.get("gemfa_adresse"),
+        "abweichende_pvog_quellenhinweise": [{"name": f.get("name"), "organisation_id": f.get("organisation_id")} for f in abweichende_pvog],
         "pvog_abfrage": pvog_statistik,
         "entfernungsmethode": "Luftlinie (Haversine), km",
         "fachstellen": fachstellen,
