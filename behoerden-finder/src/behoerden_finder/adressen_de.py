@@ -82,6 +82,18 @@ ST = {**{k:v for k,v in MV.items() if k not in ("service_feed","dataset_feed")},
       "download_method":"manual_portal_zip","license":"dl-de/by-2-0",
       "attribution":"Landesamt für Vermessung und Geoinformation Sachsen-Anhalt",
       "crs":25832,"zone":"32"}
+HH = {"state":"02","source":"ALKIS-Adressen Hamburg (GML-Landesprofil)",
+      "url":"https://daten-hamburg.de/opendata/ALKIS_Adressen/ALKIS_Adressen_HH_2026-04-03.zip",
+      "metadata_url":"https://suche.transparenz.hamburg.de/dataset/alkis-adressen-hamburg26",
+      "license":"dl-de/by-2-0","attribution":"Freie und Hansestadt Hamburg, LGV",
+      "download_method":"dated_zip_from_portal","format":"gml","crs":25832,
+      "feature_namespace":"http://www.safe.com/gml/fme","feature_name":"adressen",
+      "member_name":"featureMember","collection_name":"FeatureCollection",
+      "fields":{"source_id":"id","strassenschluessel":"strasse","strasse":"strname",
+                "hausnummer":"hausnr","hausnummerzusatz":"zusatz","plz":"plz","ort":"portsname"},
+      "constants":{"ags":"02000000","ars":"020000000000","datenstand":"2026-04-03"},
+      "identifier_note":"GML export identifier; persistence across deliveries unverified",
+      "derived_fields":["ags","ars"],"date_note":"delivery filename date"}
 FIELDS = ("source_id","ags","ars","plz","ort","strasse","strassenschluessel",
           "hausnummer","hausnummerzusatz","datenstand")
 
@@ -155,7 +167,47 @@ def nas_records(path, config):
                 stack.pop()
 
 
+def gml_records(path, config):
+    f="{"+config["feature_namespace"]+"}"
+    g="{http://www.opengis.net/gml}"
+    feature=f+config["feature_name"]
+    member=f+config["member_name"]
+    stack=[]
+    for event,elem in ET.iterparse(path,events=("start","end")):
+        if event=="start":
+            stack.append(elem)
+            if len(stack)==1 and elem.tag!=f+config["collection_name"]:
+                raise ValueError("Unerwartete GML-Collection")
+            continue
+        if elem.tag==feature:
+            if len(stack)<2 or stack[-2].tag!=member:
+                raise ValueError("GML-Feature außerhalb featureMember")
+            points=elem.findall(".//"+g+"Point")
+            if len(points)!=1 or elem.find(".//"+g+"MultiPoint") is not None:
+                raise ValueError("Genau eine Point-Geometrie erwartet")
+            point=points[0]
+            if point.get("srsName")!="EPSG:"+str(config["crs"]):
+                raise ValueError("Unerwartetes GML-CRS")
+            xy=(point.findtext(g+"pos") or "").split()
+            if len(xy)!=2:
+                raise ValueError("Genau zwei Koordinaten erwartet")
+            props={k:elem.findtext(f+k) for k in config["fields"].values() if k!="id"}
+            props["id"]=elem.get(g+"id")
+            yield props,xy
+            stack[-2].remove(elem)
+            elem.clear()
+        elif elem.tag==member:
+            if len(elem):
+                raise ValueError("Unerwarteter GML-Featuretyp")
+            stack[-2].remove(elem)
+            elem.clear()
+        stack.pop()
+
+
 def records(path, config):
+    if config["format"]=="gml":
+        yield from gml_records(path,config)
+        return
     if config["format"]=="nas_zip":
         yield from nas_records(path,config)
         return
@@ -365,6 +417,9 @@ def main():
     st=sub.add_parser("st")
     st.add_argument("--file",type=Path,required=True)
     st.add_argument("--expected",type=int,required=True)
+    hh=sub.add_parser("hamburg")
+    hh.add_argument("--file",type=Path,required=True)
+    hh.add_argument("--expected",type=int,required=True)
     i=sub.add_parser("import")
     i.add_argument("--file",type=Path,required=True)
     i.add_argument("--profile",type=Path,required=True)
@@ -374,7 +429,7 @@ def main():
     if args.action=="status":
         print(json.dumps(status(args.dsn),ensure_ascii=False,indent=2))
     else:
-        config=BERLIN if args.action=="berlin" else dict(SAXONY) if args.action=="sachsen" else BRANDENBURG if args.action=="brandenburg" else NRW if args.action=="nrw" else HESSEN if args.action=="hessen" else MV if args.action=="mv" else ST if args.action=="st" else json.loads(args.profile.read_text())
+        config=BERLIN if args.action=="berlin" else dict(SAXONY) if args.action=="sachsen" else BRANDENBURG if args.action=="brandenburg" else NRW if args.action=="nrw" else HESSEN if args.action=="hessen" else MV if args.action=="mv" else ST if args.action=="st" else HH if args.action=="hamburg" else json.loads(args.profile.read_text())
         if args.action=="sachsen":
             match=re.fullmatch(r"hk_sn_adressen_(\d{4})(\d{2})(\d{2})\.txt",args.file.name)
             if match:
