@@ -2,6 +2,8 @@
 import argparse
 import csv
 import gzip
+import zipfile
+import xml.etree.ElementTree as ET
 import hashlib
 import json
 import math
@@ -52,6 +54,14 @@ NRW = {"state":"05","source":"Gebäudereferenzen NRW (ALKIS)",
           "fields":{"source_id":"oid","ags":"_ags","ort":"gmd","strasse":"str",
                     "strassenschluessel":"strschl","hausnummer":"hnr",
                     "hausnummerzusatz":"adz","datenstand":"akt"}}
+HESSEN = {"state":"06","source":"Georeferenzierte Gebäudeadressen Hessen (ALKIS NAS)",
+          "url":"https://gds.hessen.de/INTERSHOP/web/WFS/HLBG-Geodaten-Site/de_DE/-/EUR/ViewDownloadcenter-Start?",
+          "metadata_url":"https://hvbg.hessen.de/liegenschaftskataster/hauskoordinaten",
+          "license":"dl-de/zero-2-0","attribution":"Hessische Verwaltung für Bodenmanagement und Geoinformation",
+          "format":"nas_zip","crs":25832,"nas_namespace":"http://www.adv-online.de/namespaces/adv/gid/7.1",
+          "fields":{"source_id":"oid","ags":"ags","strassenschluessel":"strassenschluessel",
+                    "hausnummer":"hausnummer","hausnummerzusatz":"adressierungszusatz"},
+          "constants":{"datenstand":"2026-12-02"}}
 FIELDS = ("source_id","ags","ars","plz","ort","strasse","strassenschluessel",
           "hausnummer","hausnummerzusatz","datenstand")
 
@@ -79,7 +89,56 @@ def normalize(props, xy, config, project):
     return (*[values[k] for k in FIELDS],x,y)
 
 
+def nas_records(path, config):
+    adv="{"+config["nas_namespace"]+"}"
+    gml="{http://www.opengis.net/gml/3.2}"
+    wfs="{http://www.opengis.net/wfs/2.0}"
+    with zipfile.ZipFile(path) as archive:
+        members=[n for n in archive.namelist() if n.lower().endswith(".xml")]
+        if len(members)!=1:
+            raise ValueError("Genau eine NAS-XML-Lieferung erwartet")
+        with archive.open(members[0]) as stream:
+            stack=[]
+            for event,elem in ET.iterparse(stream,events=("start","end")):
+                if event=="start":
+                    stack.append(elem)
+                    if len(stack)==1 and elem.tag!=adv+"AX_NutzerbezogeneBestandsdatenaktualisierung_NBA":
+                        raise ValueError("Unerwarteter NAS-Dokumenttyp")
+                    if elem.tag in {wfs+"Update",wfs+"Delete",wfs+"Replace"}:
+                        raise ValueError("Keine reine Insert-Lieferung")
+                    continue
+                if elem.tag==adv+"AX_GeoreferenzierteGebaeudeadresse":
+                    if len(stack)<2 or stack[-2].tag!=wfs+"Insert":
+                        raise ValueError("Adressobjekt außerhalb Insert")
+                    p={k:elem.findtext(adv+k) for k in ("land","regierungsbezirk","kreis","gemeinde","strassenschluessel","hausnummer","adressierungszusatz")}
+                    parts=[p[k] for k in ("land","regierungsbezirk","kreis","gemeinde")]
+                    if not all(v and re.fullmatch(r"[0-9]+",v) for v in parts) or [len(v) for v in parts]!=[2,1,2,3]:
+                        raise ValueError("Ungültige AGS-Bestandteile")
+                    p["ags"]="".join(parts)
+                    p["oid"]=elem.get(gml+"id")
+                    if elem.findtext(gml+"identifier")!="urn:adv:oid:"+str(p["oid"]):
+                        raise ValueError("Widersprüchliche NAS-Identifikatoren")
+                    point=elem.find(adv+"position/"+gml+"Point")
+                    if point is None or point.get("srsName")!="urn:adv:crs:ETRS89_UTM32":
+                        raise ValueError("Unerwartetes NAS-Koordinatenreferenzsystem")
+                    xy=(point.findtext(gml+"pos") or "").split()
+                    if len(xy)!=2:
+                        raise ValueError("NAS-Punkt muss zwei Koordinaten enthalten")
+                    yield p,xy
+                    stack[-2].remove(elem)
+                    elem.clear()
+                elif elem.tag==wfs+"Insert":
+                    if len(elem):
+                        raise ValueError("Unerwartete Objektart im NAS-Insert")
+                    stack[-2].remove(elem)
+                    elem.clear()
+                stack.pop()
+
+
 def records(path, config):
+    if config["format"]=="nas_zip":
+        yield from nas_records(path,config)
+        return
     opener = gzip.open if path.suffix==".gz" else open
     if config["format"]=="geojson":
         import ijson
@@ -277,6 +336,9 @@ def main():
     nw.add_argument("--file",type=Path,required=True)
     nw.add_argument("--reference",type=Path,required=True)
     nw.add_argument("--expected",type=int,required=True)
+    he=sub.add_parser("hessen")
+    he.add_argument("--file",type=Path,required=True)
+    he.add_argument("--expected",type=int,required=True)
     i=sub.add_parser("import")
     i.add_argument("--file",type=Path,required=True)
     i.add_argument("--profile",type=Path,required=True)
@@ -286,7 +348,7 @@ def main():
     if args.action=="status":
         print(json.dumps(status(args.dsn),ensure_ascii=False,indent=2))
     else:
-        config=BERLIN if args.action=="berlin" else dict(SAXONY) if args.action=="sachsen" else BRANDENBURG if args.action=="brandenburg" else NRW if args.action=="nrw" else json.loads(args.profile.read_text())
+        config=BERLIN if args.action=="berlin" else dict(SAXONY) if args.action=="sachsen" else BRANDENBURG if args.action=="brandenburg" else NRW if args.action=="nrw" else HESSEN if args.action=="hessen" else json.loads(args.profile.read_text())
         if args.action=="sachsen":
             match=re.fullmatch(r"hk_sn_adressen_(\d{4})(\d{2})(\d{2})\.txt",args.file.name)
             if match:
