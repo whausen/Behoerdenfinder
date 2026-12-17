@@ -1,0 +1,2 @@
+# DEV 0.4.2
+Reads existing local GemFA raw export (GEMFA_EXPORT overrides discovery). Adds postal-code/street candidate lookup, never claims an exclusive assignment or creates polygons. House-number/parity/task rule schema remains to be verified against actual export. Existing specialist polygons retain priority. No new registry or source. Shared web result consumed by MCP. Live XML/XSD and server tests required.

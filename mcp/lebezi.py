@@ -426,6 +426,7 @@ def finde_verwaltungsleistung(
         "pvog_leistung_id": pvog_id,
         "standort": standort,
         "kategorie": kategorie,
+        "gemfa_adresse": d.get("gemfa_adresse"),
         "pvog_abfrage": pvog_statistik,
         "entfernungsmethode": "Luftlinie (Haversine), km",
         "fachstellen": fachstellen,

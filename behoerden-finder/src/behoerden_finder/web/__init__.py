@@ -112,7 +112,9 @@ class App:
                 leistung["details"] = {"gefunden": False, "fehler": str(exc)}
         from ..ars_gebiete import ergaenze
         ergaenze(result, self.pvog, self.options.dsn, resolve_fn=self.resolve_fn)
-        result["version"] = "0.4.1"
+        from ..gemfa_adresse import ergaenze as gemfa_ergaenze
+        gemfa_ergaenze(result)
+        result["version"] = "0.4.2"
         return 200, decorate(result)
 
     def details(self, payload: dict) -> tuple[int, dict]:

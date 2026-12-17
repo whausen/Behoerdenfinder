@@ -448,6 +448,16 @@ async function zeige(d) {
     if(popupKontext.onlinedienste.length)zeigeOnline?.();
   }
 
+  const gemfa=d.gemfa_adresse;
+  if(gemfa){
+    const gb=el("div",{class:"meta"});
+    gb.append(el("b",{text:"Adressbezogene Finanzamtszuordnung: "}),quellenBadge("GemFA"));
+    const msgs={adresse_erforderlich:"Bitte Straße, Hausnummer und PLZ ergänzen.",rohexport_fehlt:"GEMFA-Rohexport lokal nicht verfügbar.",rohexport_nicht_lesbar:"GEMFA-Rohexport nicht lesbar.",keine_adressregel:"Keine passende Adressregel gefunden.",adresskandidaten:"Mögliche Finanzämter laut Adressregeln; Hausnummern- und Sonderzuständigkeiten nicht abschließend geprüft."};
+    gb.append(el("p",{text:msgs[gemfa.status]||"Keine eindeutige Zuordnung."}));
+    for(const f of gemfa.kandidaten||[])gb.append(el("p",{text:f.name}));
+    gb.append(link(gemfa.url,"Amtliche Finanzamtsuche"));
+    teile.push(gb);
+  }
   const fachlicheGruppen=gruppiereStandorte(pvogStellen);
   const ergebnisBlock=el("section",{class:"zust-ergebnis"});
   if (pvogStellen.length) {

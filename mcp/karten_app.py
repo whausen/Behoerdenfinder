@@ -220,3 +220,13 @@ apps.add_html_resource(
     csp=ResourceCsp(resource_domains=["https://sgx.geodatenzentrum.de"], connect_domains=["https://sgx.geodatenzentrum.de"]),
     prefers_border=True,
 )
+
+
+MAP042_RESOURCE_URI = "ui://behoerdenfinder/v042/karte.html"
+apps.add_html_resource(
+    MAP042_RESOURCE_URI,
+    (Path(__file__).parent / "ui" / "karte042.html").read_text(encoding="utf-8"),
+    title="Behördenfinder DEV – GemFA-Adresskandidaten",
+    csp=ResourceCsp(resource_domains=["https://sgx.geodatenzentrum.de"], connect_domains=["https://sgx.geodatenzentrum.de"]),
+    prefers_border=True,
+)
