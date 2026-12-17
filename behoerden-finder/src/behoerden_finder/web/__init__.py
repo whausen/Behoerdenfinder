@@ -110,6 +110,9 @@ class App:
                 leistung["details"] = leistung_details.lookup(leistung["leistungsschluessel"], land)
             except Exception as exc:   # Beschreibung ist ein Zusatz
                 leistung["details"] = {"gefunden": False, "fehler": str(exc)}
+        from ..ars_gebiete import ergaenze
+        ergaenze(result, self.pvog, self.options.dsn)
+        result["version"] = "0.4.0"
         return 200, decorate(result)
 
     def details(self, payload: dict) -> tuple[int, dict]:

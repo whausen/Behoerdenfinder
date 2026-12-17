@@ -1,0 +1,4 @@
+# DEV 0.4.0 – Geodatenzentrierte ARS-Verknüpfung
+Archiv: archive/v0.3.17 (0850258).
+Vorhandene Fachflächen haben Vorrang. Nur bei fehlenden Flächen werden explizite leistungsbezogene PVOG-ARS je Organisation über die dokumentierte FITKO-API abgefragt und mit lokalen VG25-Grenzreferenzen (GEM, KRS, RBZ) am Anfrageort exakt verknüpft. Keine Ableitung allein aus Anfrage-ARS oder Standortnähe. Mehrdeutige Geometrien werden verworfen. Die Ausgabe ist keine vollständige Fachbezirksabgrenzung; Gemeindeverbände und weitere fehlende Layer sind offen. Keine neuen Codelisten. Webapp und MCP verwenden dieselbe Suchantwort. Bestehende direkte MCP-PVOG-Abfragen bleiben erhalten. PROD unverändert.
+Abnahme: Berlin Hund anmelden, Mainz Eheschließung anmelden, Bodenheim, Frankfurt Hund anmelden, Mainz Scheidung und Finanzamt. Live-API und lokale Datenabdeckung vor Freigabe prüfen.

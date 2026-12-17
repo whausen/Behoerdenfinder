@@ -17,7 +17,7 @@ import threading
 import time
 import xml.etree.ElementTree as ET
 from datetime import date
-from urllib.parse import urljoin, urlparse
+from urllib.parse import urljoin, urlparse, quote
 
 import requests
 
@@ -125,6 +125,17 @@ class PvogClient:
                     return {"ars": rs, "name": d.get("name"), "web": x.get("website") or x.get("contact:website")}
             return None
         return self._cached(f"gemeinde|{round(lat, 4)}|{round(lon, 4)}", lookup)
+
+    def zustaendigkeits_ars(self, organisation_id: str, leika: str) -> list[str]:
+        if not organisation_id or not re.fullmatch(r"[0-9]{14}", leika or ""):
+            return []
+        def lookup():
+            data = self._json(PVOG + "/v1/organisationunits/" + quote(organisation_id, safe="") + "/ars",
+                              {"leikaId": leika})
+            if not isinstance(data, list):
+                raise ValueError("Unerwartete PVOG-ARS-Antwort")
+            return sorted({x for x in data if isinstance(x, str) and re.fullmatch(r"[0-9]{12}", x)})
+        return self._cached(f"zust-ars|{organisation_id}|{leika}", lookup)
 
     def zustaendig(self, leika: str, lat: float, lon: float, name: str | None = None) -> dict:
         if not re.fullmatch(r"\d{14}", leika or ""):

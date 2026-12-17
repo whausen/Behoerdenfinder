@@ -365,7 +365,8 @@ async function zeige(d) {
 
 
   }
-  const fallBadge = kat.quelle === "fallkatalog" ? el("span", {class:"badge", text:"Fall-Katalog", title:QUELLE_TEXT.fallkatalog[0]}) : null;
+  const sourceLabel = {fallkatalog:"Fall-Katalog",matcher:"FIM/PVOG (abgeleitet)",vorgegeben:"Ausgewählt",themenhinweis:"Stichwortzuordnung"}[kat.quelle];
+  const fallBadge = sourceLabel ? el("span", {class:"badge",text:sourceLabel,title:QUELLE_TEXT[kat.quelle][0]}) : null;
   teile.push(el("p",{class:"meta behoerdenart"},el("b",{text:"Behördenart: "}),kat.label||kat.id||(d.status==="kategorie_mehrdeutig"?"Mehrdeutig – bitte auswählen":"Nicht ermittelt"), fallBadge));
   if (d.standort) {
     const s = d.standort;
@@ -421,7 +422,7 @@ async function zeige(d) {
     // Dieselbe amtliche Detailabfrage wie bisher, jedoch vor dem Rendern der
     // räumlichen Treffer. Kein zweiter Abruf für die Fallback-Darstellung.
     const kandidaten = treffer.slice(0, 3);
-    if (!kandidaten.length && z.fallback_used) kandidaten.push({authority_name:kat.label || kat.id || ""});
+    if (!kandidaten.length) kandidaten.push({authority_name:kat.label || kat.id || ""});
     const alle = new Map(), online = [];
     for (const m of kandidaten) {
       const g = await ladeBehoerdenDetails(m,d.standort,d.leistung.leistungsschluessel,d.leistung.titel);
@@ -474,7 +475,7 @@ async function zeige(d) {
   for (const m of treffer.slice(0, 5)) {
     const k = m.kontakt || {};
     const statusMarke = el("span", { class: "status" });
-    const karteEintrag = el("div", { class: pvogStellen.length ? "gebiet-eintrag" : "behoerde" }, el("div",{class:"quellen-zeile"},el(pvogStellen.length?"strong":"h3", { text: gebietsAnzeige(m) }),m.territorial_match_verified===true?quellenBadge("Geodaten"):null,statusMarke));
+    const karteEintrag = el("div", { class: pvogStellen.length ? "gebiet-eintrag" : "behoerde" }, el("div",{class:"quellen-zeile"},el(pvogStellen.length?"strong":"h3", { text: gebietsAnzeige(m) }),m.territorial_match_verified===true?quellenBadge("Geodaten"):null,m.match_type==="pvog_ars_boundary"?quellenBadge("PVOG-ARS"):null,statusMarke));
     if (!pvogStellen.length && k.adresse) karteEintrag.append(el("p", {
       class: "verwaltungsanschrift",
       text: k.adresse
@@ -527,6 +528,7 @@ async function zeige(d) {
                            text: "Route in Google Maps" });
     if(pvogStellen.length){
       // Eine Verwaltungsgebietszuordnung ist keine zweite fachliche Anlaufstelle.
+      if(m.match_type==="pvog_ars_boundary")karteEintrag.append(el("p",{class:"quelle",text:"PVOG-Meldegebiet am Anfrageort (BKG VG25) – keine vollständige Fachbezirksabgrenzung."}));
       if(m.territorial_match_verified!==true)karteEintrag.append(el("p",{class:"quelle",text:"Räumlicher Kandidat; Gebietszuordnung nicht bestätigt."}));
       info("Räumliche Zuordnung", "Gebietszuordnung ist keine Bestätigung der Einzelfallzuständigkeit.");
     }else{
