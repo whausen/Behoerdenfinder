@@ -4,8 +4,9 @@ import math
 
 
 KARTENHINWEIS = (
-    "Zeige alle gelieferten Point-, Polygon- und MultiPolygon-Features aus karten_geojson "
-    "in einer interaktiven Karte an, sofern der Client dies unterstützt. "
+    "Nutze primär die eigene eingebettete Behördenfinder-MCP-App mit BKG TopPlusOpen. "
+    "Sie zeichnet die gelieferten Point-, Polygon- und MultiPolygon-Features aus karten_geojson. "
+    "Erzeuge keine zusätzliche reine Punktkarte als Ersatz für Zuständigkeitsflächen. "
     "Zuständigkeitsflächen als Flächen und nicht als Mittelpunkt darstellen. "
     "Nenne Anzahl, Geodatenquelle und Lizenz der Flächen getrennt von der Hintergrundkarte. "
     "Falls Flächen nicht visualisiert werden können, sage dies ausdrücklich. "
@@ -13,8 +14,9 @@ KARTENHINWEIS = (
     "und räumliche Gebietszuordnungen. "
     "Erfinde keine Standorte oder Zuständigkeitsflächen. "
     "Räumliche Nähe belegt keine rechtliche Zuständigkeit. "
-    "Falls keine interaktive Karte unterstützt wird, "
-    "verwende die gelieferten Kartenlinks."
+    "Falls die MCP-App nicht unterstützt wird, verlinke die DEV-Webanwendung "
+    "und bitte darum, Anliegen und Adresse dort erneut einzugeben. "
+    "Standort-Kartenlinks sind kein Ersatz für die Fläche."
 )
 
 
@@ -211,6 +213,8 @@ def ergaenze_karte(ergebnis):
         "informationsdienst": (
             "https://behoerdenfinder-dev.hack4gdi.de"
         ),
+        "kartenanwendung": "Behördenfinder MCP-App / Leaflet / BKG TopPlusOpen",
+        "web_fallback": "https://behoerdenfinder-dev.hack4gdi.de/",
         "hinweis": KARTENHINWEIS,
     }
 

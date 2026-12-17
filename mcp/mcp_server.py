@@ -49,7 +49,7 @@ _kategorien_text = ", ".join(f"{k.key} ({k.label})" for k in bf.KATEGORIEN.value
 
 DIENST_NAME = "Behördenfinder DEV"
 DIENST_URL = "https://behoerdenfinder-dev.hack4gdi.de"
-DIENST_VERSION = "0.3.7"
+DIENST_VERSION = "0.3.8"
 
 QUELLENHINWEIS = (
     "Nenne den Behördenfinder DEV bei jeder Antwort "
@@ -79,6 +79,7 @@ def _mit_dienstquelle(ergebnis, werkzeug):
         ergebnis["darstellungshinweise"] = {
             "fachstellen": "Fachlich zuständige Stelle (PVOG)",
             "raeumliche_zustaendigkeit": "Räumlicher Zuständigkeitsbereich (Geodaten)",
+            "karte": "Primär die eingebettete Behördenfinder-MCP-App mit BKG-Karte nutzen; keine zusätzliche reine Punktkarte als Ersatz für Flächen.",
             "hinweis": "Nur PVOG-Fachstellen mit zuständiger Rolle unter der PVOG-Überschrift nennen; räumliche Treffer sind keine Bestätigung der Einzelfallzuständigkeit.",
         }
 
@@ -299,17 +300,18 @@ def behoerde_finden(
 @server.tool(
     meta={
         "ui": {
-            "resourceUri": karten_app.MAP037_RESOURCE_URI,
+            "resourceUri": karten_app.MAP038_RESOURCE_URI,
             "visibility": ["model", "app"],
         },
         "openai/outputTemplate":
-            karten_app.MAP037_RESOURCE_URI,
+            karten_app.MAP038_RESOURCE_URI,
         "openai/toolInvocation/invoking":
             "Ermittle Behörden und Standorte …",
         "openai/toolInvocation/invoked":
             "Behörden und Karte ermittelt",
     },
     name="verwaltungsleistung_finden",
+    structured_output=True,
     title="Verwaltungsleistung und zuständige Stelle finden",
     description="""Ermittelt aus einem Freitextanliegen und einer
 Adresse die Verwaltungsleistung, LeiKa-Kennung und zuständigen

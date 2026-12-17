@@ -64,3 +64,10 @@ Die MCP-Komponente befindet sich im Verzeichnis `mcp/`.
 - Die interaktive Karte zeigt belegte Flächen mit eigener Legende, Anzahl und Geodatenquellen. Keine Flächen aus bloßen Näherungstreffern konstruieren.
 - Manuelle Abnahme: Hund anmelden, Mainz (PVOG + räumliches Gebiet); Scheidung beantragen, Mainz (BZB Open; fehlende PVOG-Zuordnung deutlich nennen). Beide auch mit vollständiger Adresse testen. Hintergrundkarte ist keine Quelle der Zuständigkeit.
 - DEV-Endpunkte: https://behoerdenfinder-dev.hack4gdi.de/ und https://behoerdenfinder-dev.hack4gdi.de/mcp .
+
+
+## DEV 0.3.8 – Flächenkarte
+
+Eigene MCP-App (`ui://behoerdenfinder/v038/karte.html`) mit getrennten Leaflet-Ebenen für verifizierte Polygon-/MultiPolygon-Flächen und Punktstandorte. Anzeige zählt tatsächlich hinzugefügte Flächen; Datenquellen stehen unter der Karte. Keine zusätzliche reine Punktkarte als Flächenersatz. Bei fehlender App-Unterstützung DEV-Webanwendung öffnen und Anliegen/Adresse erneut eingeben. Die Webanwendung selbst bleibt auf 0.1.1.
+
+Syntax- und Parser-Regressionstest: `node --test mcp/test_karte038.cjs`. Manuelle Abnahme im aktualisierten MCP-Connector: Hund anmelden Mainz (PVOG + VG25/GEMFA) und Scheidung beantragen Mainz (BZB Open); in der eigenen App muss jeweils „1 von 1 belegten Zuständigkeitsflächen gezeichnet“ erscheinen und die Fläche sichtbar sein. Ein erfolgreicher Healthcheck oder GeoJSON-Transfer allein ist keine visuelle Abnahme.

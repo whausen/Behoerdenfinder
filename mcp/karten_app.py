@@ -59,3 +59,17 @@ apps.add_html_resource(
     ),
     prefers_border=True,
 )
+
+
+MAP038_RESOURCE_URI = "ui://behoerdenfinder/v038/karte.html"
+
+apps.add_html_resource(
+    MAP038_RESOURCE_URI,
+    (Path(__file__).parent / "ui" / "karte038.html").read_text(encoding="utf-8"),
+    title="Behördenfinder DEV – Amtliche Zuständigkeitsflächen (BKG-Karte)",
+    csp=ResourceCsp(
+        resource_domains=["https://sgx.geodatenzentrum.de"],
+        connect_domains=["https://sgx.geodatenzentrum.de"],
+    ),
+    prefers_border=True,
+)
