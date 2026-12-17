@@ -2,6 +2,9 @@
 import argparse
 import hashlib
 import json
+import time
+import threading
+import resource
 from collections import defaultdict, Counter
 from pathlib import Path
 from datetime import datetime, timezone
@@ -40,13 +43,55 @@ def assign(index, offices, plz, street, number):
     return office.get("BuFaNr"), office.get("Name")
 
 
+class BuildProgress:
+    def __init__(self):
+        self.started = time.monotonic()
+        self.phase = "Initialisierung"
+        self.phase_started = self.started
+        self.detail = ""
+        self.stop = threading.Event()
+        self.worker = threading.Thread(target=self.heartbeat, daemon=True)
+
+    def report(self):
+        elapsed = time.monotonic() - self.started
+        phase_elapsed = time.monotonic() - self.phase_started
+        rss = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024
+        print(f"[{elapsed:.0f}s] {self.phase}: {self.detail or 'aktiv'} "
+              f"(Phase {phase_elapsed:.0f}s, RAM-Spitze {rss:.0f} MiB)", flush=True)
+
+    def heartbeat(self):
+        while not self.stop.wait(15):
+            self.report()
+
+    def stage(self, name):
+        self.phase = name
+        self.phase_started = time.monotonic()
+        self.detail = ""
+        self.report()
+
+    def update(self, n, total, extra=""):
+        self.detail = f"{n:,}/{total:,} ({100*n/total:.1f}%) {extra}"
+        if n == total or n % 10000 == 0:
+            self.report()
+
+
 def build(args):
-    from shapely import voronoi_polygons, union_all
+    progress = BuildProgress()
+    progress.worker.start()
+    try:
+        _build(args, progress)
+    finally:
+        progress.stop.set()
+        progress.worker.join()
+
+
+def _build(args, progress):
+    from shapely import voronoi_polygons, union_all, prepare, transform
     from shapely.geometry import shape, mapping, MultiPoint, Point
-    from shapely.ops import transform
     from pyproj import Transformer
     from behoerden_resolver.db import connect
     from psycopg.types.json import Jsonb
+    progress.stage('[1/7] Quelldaten laden')
     root = load_export(str(args.gemfa), args.gemfa.stat().st_mtime_ns)
     index, offices = index_rules(root)
     data = json.loads(args.addresses.read_text())
@@ -60,16 +105,20 @@ def build(args):
             (args.ags,)).fetchone()
         if not row or not row["geometry"]:
             raise ValueError("VG25 Gemeindegrenze fehlt")
-        boundary = transform(project, shape(row["geometry"]))
+        boundary = transform(shape(row["geometry"]), project, interleaved=False)
+        prepare(boundary)
+        progress.stage("[2/7] Adressen projizieren und zuordnen")
         points = defaultdict(set)
         counts = Counter()
-        for f in data["features"]:
+        total = len(data["features"])
+        for i, f in enumerate(data["features"], 1):
+            progress.update(i-1, total, f"zugeordnet: {counts['matched']:,}")
             p = f.get("properties") or {}
             g = f.get("geometry") or {}
             if g.get("type") != "Point":
                 counts["not_point"] += 1
                 continue
-            pt = transform(project, shape(g))
+            pt = Point(*project(*g["coordinates"][:2]))
             if not boundary.covers(pt):
                 counts["outside"] += 1
                 continue
@@ -79,24 +128,33 @@ def build(args):
             # Retain unmatched points as unknown seeds, so their cells are not attributed.
             points[(pt.x, pt.y)].add(label)
             counts["matched" if label else "unmatched"] += 1
+        progress.update(total, total, f"zugeordnet: {counts['matched']:,}")
+        print("Adressstatistik:", dict(counts), flush=True)
         if counts["inside"] < 100 or counts["matched"] / counts["inside"] < args.min_coverage:
             raise ValueError("Zu geringe Adressabdeckung: " + str(dict(counts)))
         coords = list(points)
         if len(coords) < 3:
             raise ValueError("Zu wenige eindeutige Koordinaten")
+        progress.stage(f"[3/7] Voronoi ({len(coords):,} eindeutige Koordinaten; kein Prozentwert verfügbar)")
         cells = voronoi_polygons(MultiPoint(coords), extend_to=boundary.envelope, ordered=True)
         if len(cells.geoms) != len(coords):
             raise ValueError("Voronoi-Zuordnung fehlgeschlagen")
         groups = defaultdict(list)
-        for xy, cell in zip(coords, cells.geoms, strict=True):
+        progress.stage("[4/7] Voronoi-Zellen zuschneiden")
+        for i, (xy, cell) in enumerate(zip(coords, cells.geoms, strict=True), 1):
+            progress.update(i-1, len(coords))
             labels = points[xy]
             if len(labels) != 1 or None in labels:
                 continue
             label = next(iter(labels))
             # Restrict extrapolation in uninhabited areas.
-            clipped = cell.intersection(boundary).intersection(Point(xy).buffer(args.max_distance))
+            clipped = cell.intersection(Point(xy).buffer(args.max_distance))
+            if not boundary.covers(clipped):
+                clipped = clipped.intersection(boundary)
             if not clipped.is_empty:
                 groups[label].append(clipped)
+        progress.update(len(coords), len(coords))
+        progress.stage("[5/7] Metadaten und PostGIS-Transaktion vorbereiten")
         features = []
         meta = {"method": "Voronoi / Clip / Dissolve", "geometry_status": "derived",
                 "address_source": args.address_source, "address_license": args.address_license,
@@ -114,16 +172,23 @@ def build(args):
         conn.execute("DELETE FROM behoerden.gemfa_derived_dev WHERE ags=%s", (args.ags,))
         if not groups:
             raise ValueError("Keine Flächen ableitbar")
-        for (bufa, name), parts in sorted(groups.items()):
-            geom = transform(inverse, union_all(parts))
+        progress.stage("[6/7] Finanzamtsflächen vereinigen und speichern")
+        for i, ((bufa, name), parts) in enumerate(sorted(groups.items()), 1):
+            progress.detail = f"{i-1}/{len(groups)} fertig; aktuell {bufa} {name} ({len(parts):,} Zellen)"
+            progress.report()
+            geom = transform(union_all(parts), inverse, interleaved=False)
             geo = mapping(geom)
             conn.execute("""INSERT INTO behoerden.gemfa_derived_dev VALUES
                 (%s,%s,%s,ST_Multi(ST_CollectionExtract(ST_SetSRID(ST_GeomFromGeoJSON(%s),4326),3)),%s)""",
                 (args.ags, bufa, "Finanzamt "+name.removeprefix("Finanzamt "), json.dumps(geo), Jsonb(meta)))
             features.append({"type":"Feature","geometry":geo,"properties":{"bufa_nr":bufa,"name":name,**meta}})
+        progress.update(len(groups), len(groups))
         # Commit only after every geometry passed the table constraints.
+    progress.stage("[7/7] GeoJSON exportieren (PostGIS committed)")
     args.output.write_text(json.dumps({"type":"FeatureCollection","features":features}, ensure_ascii=False))
     print(json.dumps({"areas":len(features),**meta}, ensure_ascii=False,indent=2))
+    progress.detail = "Fertig"
+    progress.report()
 
 
 def lookup(result, dsn=None):
