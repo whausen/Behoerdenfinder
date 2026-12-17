@@ -364,7 +364,8 @@ async function zeige(d) {
 
 
   }
-  teile.push(el("p",{class:"meta behoerdenart"},el("b",{text:"Behördenart: "}),kat.label||kat.id||(d.status==="kategorie_mehrdeutig"?"Mehrdeutig – bitte auswählen":"Nicht ermittelt")));
+  const fallBadge = kat.quelle === "fallkatalog" ? el("span", {class:"badge", text:"Fall-Katalog", title:QUELLE_TEXT.fallkatalog[0]}) : null;
+  teile.push(el("p",{class:"meta behoerdenart"},el("b",{text:"Behördenart: "}),kat.label||kat.id||(d.status==="kategorie_mehrdeutig"?"Mehrdeutig – bitte auswählen":"Nicht ermittelt"), fallBadge));
   if (d.standort) {
     const s = d.standort;
     const geoLabel=geocoderLabel(s.quelle);
