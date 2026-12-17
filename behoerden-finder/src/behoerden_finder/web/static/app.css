@@ -279,3 +279,6 @@ a[href*="google.com/maps"]:focus {
 .zust-fach > h3 { font-size:1rem; margin:.2rem 0 .6rem; }
 .zust-fach > .behoerde { margin:0 0 .6rem; padding:.3rem 0 .6rem; border:0; }
 .zust-fach > .behoerde + .behoerde { border-top:1px solid var(--linie); padding-top:.7rem; }
+
+.standort-organisation { margin:.5rem 0; padding:.4rem 0; }
+.standort-organisation > strong { display:block; }

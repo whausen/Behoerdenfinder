@@ -100,3 +100,13 @@ test("area block precedes PVOG block in the common result",()=>{
  assert.match(script,/ergebnisBlock\.append\(fachBlock\)/);
  assert.match(script,/ergebnisBlock\.prepend\(gebietsBlock\)/);
 });
+
+test("grouped organisations do not render nested office cards or repeated hours",()=>{
+ const a={name:"Amt Hundesteuer",adresse:"Stephanstraße 15",quelle:"Portalverbund (PVOG)",rolle:"Zuständige Stelle",oeffnungszeiten:["Mo–Fr 8–12"],telefon:"069 123"};
+ const p=kartenPopup({...a,organisationen:[a,{...a,name:"Amt",telefon:"069 456"}]},data,"office");
+ const str=flatten(p);
+ assert.equal((str.match(/Stephanstraße 15/g)||[]).length,1);
+ assert.equal((str.match(/Mo–Fr 8–12/g)||[]).length,1);
+ assert.match(str,/069 456/);
+ assert.equal(p.children.filter(x=>x.tagName==="details").length,1);
+});

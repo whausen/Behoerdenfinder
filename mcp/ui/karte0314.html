@@ -349,7 +349,15 @@ var QA=Nb(()=>{
     const orgs=p.organisationen||[];
     if(orgs.length>1){
       const d=node("details");d.append(node("summary","Weitere Organisationseinheiten am selben Standort ("+(orgs.length-1)+")"));
-      for(const org of orgs.slice(1))d.append(popup(org,data,"office",{ohneKicker:true,gemeinsamerStandort:true}));
+      for(const org of orgs.slice(1)){
+        const einheit=node("div");einheit.className="standort-organisation";einheit.append(node("strong",name(org)));
+        appendContact(einheit,"Telefon",org.telefon,"tel");appendContact(einheit,"E-Mail",org.email,"mailto");
+        const hours=openingText(org.oeffnungszeiten);
+        if(hours&&hours!==openingText(p.oeffnungszeiten))addText(einheit,"Öffnungszeiten: "+hours);
+        for(const url of list(org.web).filter(u=>!list(p.web).includes(u)))action(einheit,url,"Webseite der Organisation");
+        if(org.quelle&&org.quelle!==p.quelle)addText(einheit,"Quelle: "+org.quelle);
+        d.append(einheit);
+      }
       box.append(d);addText(box,orgs.length+" Organisationen · 1 Standort");
     }
     return box;

@@ -203,7 +203,15 @@ function kartenPopup(p, kontext, typ, geoDetails = null) {
   const orgs=p.organisationen||[];
   if(orgs.length>1){
     const details=el("details",{},el("summary",{text:"Weitere Organisationseinheiten am selben Standort ("+(orgs.length-1)+")"}));
-    for(const org of orgs.slice(1))details.append(kartenPopup(org,{...kontext,gemeinsamerStandort:true,ohneKicker:true},"office"));
+    for(const org of orgs.slice(1)){
+      const einheit=el("div",{class:"standort-organisation"},el("strong",{text:org.name||"Organisationseinheit"}));
+      popupKontakt(einheit,"Telefon",org.telefon,"tel");popupKontakt(einheit,"E-Mail",org.email,"mailto");
+      const zeiten=popupListe(org.oeffnungszeiten);
+      if(zeiten.length&&JSON.stringify(zeiten)!==JSON.stringify(popupListe(p.oeffnungszeiten)))einheit.append(el("p",{text:"Öffnungszeiten: "+zeiten.join(" · ")}));
+      for(const url of popupListe(org.web).filter(u=>!popupListe(p.web).includes(u))){const a=popupWebLink(url,"Webseite der Organisation");if(a)einheit.append(a);}
+      if(org.quelle!==p.quelle&&org.quelle)einheit.append(el("p",{class:"popup-note",text:"Quelle: "+popupListe(org.quelle).join(", ")}));
+      details.append(einheit);
+    }
     box.append(details,el("p",{class:"popup-note",text:orgs.length+" Organisationen · 1 Standort"}));
   }
   return box;

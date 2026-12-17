@@ -124,3 +124,12 @@ test("area before PVOG, full authority name retained",()=>{
  assert.ok(block.indexOf('id="flaechen"')<block.indexOf('id="fachstellen"'));
  assert.ok(!app.includes('compactAreaName(p).replace(/^Stadtverwaltung'));
 });
+
+test("grouped organisations do not render a second office card",()=>{
+ const a={name:"Amt Hundesteuer",adresse:"Stephanstraße 15",quelle:"Portalverbund (PVOG)",rolle:"Zuständige Stelle",oeffnungszeiten:"Mo–Fr 8–12",telefon:"069 123"};
+ const p=popup({...a,organisationen:[a,{...a,name:"Amt",telefon:"069 456"}]},result,"office");
+ const str=flatten(p);
+ assert.equal((str.match(/Stephanstraße 15/g)||[]).length,1);
+ assert.equal((str.match(/Mo–Fr 8–12/g)||[]).length,1);
+ assert.match(str,/069 456/);
+});
