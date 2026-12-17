@@ -22,6 +22,16 @@ BERLIN = {"state":"11","source":"Adressen Berlin (Amt für Statistik Berlin-Bran
                     "hausnummer":"hnr","hausnummerzusatz":"hnr_zusatz",
                     "strassenschluessel":"str_nr","datenstand":"adr_datum"},
           "constants":{"ags":"11000000","ars":"110000000000","ort":"Berlin"}}
+SAXONY = {"state":"14","source":"Amtliche Hauskoordinaten Sachsen",
+          "url":"https://geocloud.landesvermessung.sachsen.de/public.php/dav/files/B3HnXbDDgAkw69a/hk_sn_ascii.zip",
+          "metadata_url":"https://www.geodaten.sachsen.de/downloadbereich-hauskoordinaten-4172.html",
+          "license":"dl-de/by-2-0","attribution":"Landesamt für Geobasisinformation Sachsen (GeoSN)",
+          "format":"csv","crs":25833,"delimiter":";","encoding":"utf-8-sig",
+          "x":"ostwert","y":"nordwert","zone_field":"zone","zone":"33",
+          "concat_fields":{"_ags":["landschl","regbezschl","kreisschl","gmdschl"]},
+          "fields":{"source_id":"oid","ags":"_ags","plz":"postplz","ort":"postonm",
+                    "strasse":"str","strassenschluessel":"strschl","hausnummer":"hnr",
+                    "hausnummerzusatz":"adz"}}
 FIELDS = ("source_id","ags","ars","plz","ort","strasse","strassenschluessel",
           "hausnummer","hausnummerzusatz","datenstand")
 
@@ -61,10 +71,18 @@ def records(path, config):
                 yield f.get("properties") or {},g.get("coordinates") if g.get("type")=="Point" else None
         elif config["format"]=="csv":
             reader=csv.DictReader(stream,delimiter=config.get("delimiter",";"))
-            required=set(config["fields"].values())|{config["x"],config["y"]}
+            required=(set(config["fields"].values())-set(config.get("concat_fields",{})))|{config["x"],config["y"]}
+            required.update(c for cols in config.get("concat_fields",{}).values() for c in cols)
+            if config.get("zone_field"):
+                required.add(config["zone_field"])
             if not required.issubset(reader.fieldnames or []):
                 raise ValueError("CSV-Spalten fehlen: "+str(required-set(reader.fieldnames or [])))
             for row in reader:
+                for target, columns in config.get("concat_fields",{}).items():
+                    parts=[row.get(c) for c in columns]
+                    row[target]="".join(parts) if all(p is not None and p.isdigit() for p in parts) else None
+                if config.get("zone_field") and row.get(config["zone_field"])!=config["zone"]:
+                    raise ValueError("Unerwartete UTM-Zone: "+str(row.get(config["zone_field"])))
                 yield row,(row[config["x"]],row[config["y"]])
         else:
             raise ValueError("Unbekanntes Format")
@@ -186,6 +204,9 @@ def main():
     b=sub.add_parser("berlin")
     b.add_argument("--file",type=Path,default=Path("/opt/behoerdenfinder-dev/geodaten/berlin/adressen-berlin.geojson"))
     b.add_argument("--expected",type=int,default=403303)
+    sn=sub.add_parser("sachsen")
+    sn.add_argument("--file",type=Path,required=True)
+    sn.add_argument("--expected",type=int)
     i=sub.add_parser("import")
     i.add_argument("--file",type=Path,required=True)
     i.add_argument("--profile",type=Path,required=True)
@@ -195,7 +216,11 @@ def main():
     if args.action=="status":
         print(json.dumps(status(args.dsn),ensure_ascii=False,indent=2))
     else:
-        config=BERLIN if args.action=="berlin" else json.loads(args.profile.read_text())
+        config=BERLIN if args.action=="berlin" else dict(SAXONY) if args.action=="sachsen" else json.loads(args.profile.read_text())
+        if args.action=="sachsen":
+            match=re.fullmatch(r"hk_sn_adressen_(\d{4})(\d{2})(\d{2})\.txt",args.file.name)
+            if match:
+                config["constants"]={"datenstand":"-".join(match.groups())}
         import_file(args.file,config,args.dsn,args.expected)
 
 
