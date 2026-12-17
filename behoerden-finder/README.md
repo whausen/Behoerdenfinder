@@ -114,3 +114,7 @@ Fachstellen und ergänzende Gebietszuordnung in einer Ergebnisgruppe; keine dopp
 Im gemeinsamen Ergebnis zuerst räumlicher Zuständigkeitsbereich mit vollständigem Behördennamen, danach fachlich zuständige Stelle (PVOG). Gruppierung, Kontaktdaten, Popups und Quellenbereich unverändert.
 
 Reihenfolge der sichtbaren Web-Ergebnisse: räumlicher Zuständigkeitsbereich mit amtlichem Quellenvermerk, dann die tatsächliche interaktive Karte, anschließend PVOG-Fachstelle(n) am Standort. Karte wird bei erneuter Suche wieder in den Ausgangscontainer verschoben und nach dem Rendern in der neuen Position in Leaflet neu vermessen.
+
+## DEV 0.1.8 – Webapp wieder als Kartenanwendung
+
+Desktop: links Suche und Ergebnis (räumlicher Zuständigkeitsbereich, sichtbarer Quellenvermerk, danach gruppierte PVOG-Fachstellen), rechts dauerhaft die interaktive Karte. Der Leaflet-Container bleibt bei jeder Suche an seiner festen Position. Auf schmalen Bildschirmen wird die bisherige einspaltige Ansicht verwendet. MCP 0.3.14 bleibt unverändert.

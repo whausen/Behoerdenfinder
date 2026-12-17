@@ -111,10 +111,14 @@ test("grouped organisations do not render nested office cards or repeated hours"
  assert.equal(p.children.filter(x=>x.tagName==="details").length,1);
 });
 
-test("real map is inserted between spatial and PVOG results",()=>{
+test("web map stays in separate right-hand pane",()=>{
+ const html=fs.readFileSync(path.join(__dirname,"../src/behoerden_finder/web/static/index.html"),"utf8");
+ const css=fs.readFileSync(path.join(__dirname,"../src/behoerden_finder/web/static/app.css"),"utf8");
+ assert.match(html,/<\/section>\s*<div id="karte"/);
+ assert.match(css,/grid-template-columns:minmax\(320px,420px\) minmax\(0,1fr\)/);
+ assert.ok(!script.includes("kartenPark"));
+ assert.ok(!script.includes("insertBefore(kartenElement"));
  assert.match(script,/ergebnisBlock\.prepend\(gebietsBlock\)/);
- assert.match(script,/ergebnisBlock\.insertBefore\(kartenElement,gebietsBlock\.nextSibling\)/);
- assert.match(script,/kartenPark\.append\(kartenElement\)/);
  assert.match(script,/karte\.invalidateSize\(\{pan:false\}\)/);
  assert.match(script,/karteEintrag\.append\(sichtbarerQuellenvermerk/);
 });

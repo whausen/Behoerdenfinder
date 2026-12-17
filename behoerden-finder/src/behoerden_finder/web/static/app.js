@@ -16,7 +16,6 @@ let gewaehlt = null;            // {lat, lon, text} aus der Vorschlagsliste
 let auswahl = -1;
 
 // --- Karte -------------------------------------------------------------------------------------------------
-const kartenElement = $("karte"), kartenPark = $("karten-park");
 const karte = L.map("karte", { zoomControl: true }).setView([51.1, 10.4], 6);
 L.tileLayer(TOPPLUS_GRAU, {
   maxZoom: 18,
@@ -305,8 +304,6 @@ async function suche(kategorie) {
   if (kategorie) body.kategorie = kategorie;
   if (gewaehlt && gewaehlt.text === body.adresse) { body.lat = gewaehlt.lat; body.lon = gewaehlt.lon; }
   los.disabled = true; los.textContent = "Suche läuft …";
-  kartenPark.append(kartenElement);
-  karte.invalidateSize();
   const stoppen = ladeAnimation();
   try {
     const r = await fetch("/api/suche", { method: "POST", headers: { "Content-Type": "application/json" },
@@ -554,8 +551,6 @@ async function zeige(d) {
       el("p", {text: h}))));
   }
 
-  if(pvogStellen.length)ergebnisBlock.insertBefore(kartenElement,gebietsBlock.nextSibling);
-  else teile.push(kartenElement);
   teile.push(technik);
   out.replaceChildren(...teile, ...ergaenzungen);
   karte.invalidateSize({pan:false});

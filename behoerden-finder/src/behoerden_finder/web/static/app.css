@@ -283,12 +283,15 @@ a[href*="google.com/maps"]:focus {
 .standort-organisation { margin:.5rem 0; padding:.4rem 0; }
 .standort-organisation > strong { display:block; }
 
-/* Ergebnis-Reihenfolge: Gebiet und Quellenvermerk, Karte, PVOG. */
-.layout { display:block; min-height:0; width:100%; }
-.panel { width:100%; max-width:1000px; margin:0 auto; overflow:visible; border-right:0; }
-html,body { height:auto; min-height:100%; }
-#karte { width:100%; height:clamp(320px,52vh,540px); min-height:300px; margin:.6rem 0 1rem; border:1px solid var(--linie); border-radius:4px; }
-#karten-park:empty { display:none; }
+/* DEV 0.1.8: Kartenanwendung mit fester rechter Karte, Ergebnis links. */
+.layout { flex:1; display:grid; grid-template-columns:minmax(320px,420px) minmax(0,1fr); min-height:0; }
+.panel { min-width:0; overflow-y:auto; border-right:1px solid var(--linie); }
+#karte { min-width:0; min-height:300px; }
 .zust-gebiet { border-bottom:0; padding-bottom:.25rem; margin-bottom:0; }
 .gebiet-quellenvermerk { font-size:.78rem !important; color:var(--grau); overflow-wrap:anywhere; }
 .zust-fach { border-top:1px solid var(--linie); padding-top:.7rem; }
+@media (max-width:760px) {
+  .layout { display:block; }
+  .panel { overflow:visible; border-right:0; }
+  #karte { height:60vh; }
+}
