@@ -263,3 +263,6 @@ apps.add_html_resource(MAP052_RESOURCE_URI,(Path(__file__).parent / "ui" / "kart
 
 MAP060_RESOURCE_URI = "ui://behoerdenfinder/v060/karte.html"
 apps.add_html_resource(MAP060_RESOURCE_URI,(Path(__file__).parent / "ui" / "karte060.html").read_text(encoding="utf-8"),title="Behördenfinder DEV – bundesweite Geodaten",csp=ResourceCsp(resource_domains=["https://sgx.geodatenzentrum.de"],connect_domains=["https://sgx.geodatenzentrum.de"]),prefers_border=True)
+
+MAP061_RESOURCE_URI = "ui://behoerdenfinder/v061/karte.html"
+apps.add_html_resource(MAP061_RESOURCE_URI,(Path(__file__).parent / "ui" / "karte061.html").read_text(encoding="utf-8"),title="Behördenfinder DEV – Adressdatenbestand",csp=ResourceCsp(resource_domains=["https://sgx.geodatenzentrum.de"],connect_domains=["https://sgx.geodatenzentrum.de"]),prefers_border=True)

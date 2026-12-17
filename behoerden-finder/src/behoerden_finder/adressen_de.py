@@ -1,0 +1,189 @@
+"""Internal DEV address inventory, independent of jurisdiction geometries."""
+import argparse
+import csv
+import gzip
+import hashlib
+import json
+import math
+import re
+from collections import Counter
+from pathlib import Path
+from datetime import datetime, timezone
+
+ROOT = Path("/opt/behoerdenfinder-dev/geodaten/adressen")
+STATES = dict(zip(("01","02","03","04","05","06","07","08","09","10","11","12","13","14","15","16"),
+                  ("sh","hh","ni","hb","nw","he","rp","bw","by","sl","be","bb","mv","sn","st","th")))
+BERLIN = {"state":"11","source":"Adressen Berlin (Amt für Statistik Berlin-Brandenburg)",
+          "url":"https://gdi.berlin.de/services/wfs/adressen_berlin",
+          "metadata_url":"https://daten.berlin.de/datensaetze/adressen-berlin-wfs-634ab8ba",
+          "license":"dl-de/zero-2-0","attribution":"Amt für Statistik Berlin-Brandenburg",
+          "format":"geojson","crs":4326,
+          "fields":{"source_id":"adressid","plz":"plz","strasse":"str_name",
+                    "hausnummer":"hnr","hausnummerzusatz":"hnr_zusatz",
+                    "strassenschluessel":"str_nr","datenstand":"adr_datum"},
+          "constants":{"ags":"11000000","ars":"110000000000","ort":"Berlin"}}
+FIELDS = ("source_id","ags","ars","plz","ort","strasse","strassenschluessel",
+          "hausnummer","hausnummerzusatz","datenstand")
+
+
+def text(value):
+    return str(value).strip() if value is not None and str(value).strip() else None
+
+
+def normalize(props, xy, config, project):
+    fields = config["fields"]
+    values = {k:text(props.get(fields[k])) if k in fields else
+              text(config.get("constants",{}).get(k)) for k in FIELDS}
+    if not values["source_id"] or not values["strasse"] or not values["hausnummer"]:
+        raise ValueError("ID, Straße oder Hausnummer fehlt")
+    if values["plz"] and not re.fullmatch(r"[0-9]{5}",values["plz"]):
+        raise ValueError("Ungültige PLZ")
+    for k,n in (("ags",8),("ars",12)):
+        v=values[k]
+        if v and (not re.fullmatch(r"[0-9]{"+str(n)+r"}",v) or not v.startswith(config["state"])):
+            raise ValueError("Ungültiger "+k)
+    x,y=project(float(xy[0]),float(xy[1]))
+    if not (math.isfinite(x) and math.isfinite(y) and 5<x<16 and 47<y<56):
+        raise ValueError("Koordinate außerhalb plausibler Deutschlandgrenzen")
+    return (*[values[k] for k in FIELDS],x,y)
+
+
+def records(path, config):
+    opener = gzip.open if path.suffix==".gz" else open
+    with opener(path,"rt",encoding=config.get("encoding","utf-8-sig"),newline="") as stream:
+        if config["format"]=="geojson":
+            data=json.load(stream)
+            if data.get("type")!="FeatureCollection":
+                raise ValueError("FeatureCollection erwartet")
+            for f in data["features"]:
+                g=f.get("geometry") or {}
+                yield f.get("properties") or {},g.get("coordinates") if g.get("type")=="Point" else None
+        elif config["format"]=="csv":
+            reader=csv.DictReader(stream,delimiter=config.get("delimiter",";"))
+            required=set(config["fields"].values())|{config["x"],config["y"]}
+            if not required.issubset(reader.fieldnames or []):
+                raise ValueError("CSV-Spalten fehlen: "+str(required-set(reader.fieldnames or [])))
+            for row in reader:
+                yield row,(row[config["x"]],row[config["y"]])
+        else:
+            raise ValueError("Unbekanntes Format")
+
+
+def schema(conn):
+    conn.execute("""CREATE TABLE IF NOT EXISTS behoerden.adressen_de (
+      bundesland text NOT NULL, source_id text NOT NULL, ags text, ars text, plz text,
+      ort text, strasse text NOT NULL, strassenschluessel text, hausnummer text NOT NULL,
+      hausnummerzusatz text, datenstand text, geom geometry(Point,4326) NOT NULL,
+      quelle text NOT NULL, lizenz text NOT NULL, PRIMARY KEY(bundesland,source_id))""")
+    conn.execute("""CREATE TABLE IF NOT EXISTS behoerden.adressen_de_import (
+      bundesland text PRIMARY KEY, metadata jsonb NOT NULL)""")
+    conn.execute("CREATE INDEX IF NOT EXISTS adressen_de_geom_idx ON behoerden.adressen_de USING gist(geom)")
+    conn.execute("CREATE INDEX IF NOT EXISTS adressen_de_ags_idx ON behoerden.adressen_de(ags)")
+    conn.execute("CREATE INDEX IF NOT EXISTS adressen_de_plz_idx ON behoerden.adressen_de(plz)")
+
+
+def import_file(path, config, dsn=None, expected=None):
+    from behoerden_resolver.db import connect
+    from psycopg.types.json import Jsonb
+    from pyproj import Transformer
+    state=config["state"]
+    if state not in STATES or not all(config.get(k) for k in ("source","url","license","attribution","format","crs","fields")):
+        raise ValueError("Vollständiges Quellenprofil erforderlich")
+    if config["license"] not in ("dl-de/zero-2-0","dl-de/by-2-0","CC-BY-4.0","CC0-1.0"):
+        raise ValueError("Nur dokumentierte offene Lizenzen zugelassen")
+    folder=ROOT/("de."+STATES[state])
+    folder.mkdir(parents=True,exist_ok=True)
+    sha=hashlib.sha256()
+    with path.open("rb") as f:
+        for chunk in iter(lambda:f.read(1024*1024),b""):
+            sha.update(chunk)
+    project=Transformer.from_crs(config["crs"],4326,always_xy=True).transform
+    counts=Counter()
+    errors=Counter()
+    print("Import:",state,path,flush=True)
+    with connect(dsn) as conn:
+        schema(conn)
+        conn.execute("SELECT pg_advisory_xact_lock(hashtext(%s))",("adressen_de:"+state,))
+        conn.execute("""CREATE TEMP TABLE adr_stage (
+          source_id text PRIMARY KEY, ags text, ars text, plz text, ort text,
+          strasse text, strassenschluessel text, hausnummer text, hausnummerzusatz text,
+          datenstand text, x double precision, y double precision) ON COMMIT DROP""")
+        with conn.cursor().copy("COPY adr_stage FROM STDIN") as copy:
+            for props,xy in records(path,config):
+                counts["read"]+=1
+                try:
+                    row=normalize(props,xy,config,project)
+                except (ValueError,TypeError,IndexError) as exc:
+                    errors[str(exc)[:150]]+=1
+                    continue
+                copy.write_row(row)
+                counts["accepted"]+=1
+                counts["without_plz"]+=int(row[3] is None)
+                counts["without_ags"]+=int(row[1] is None)
+                counts["without_ars"]+=int(row[2] is None)
+                if counts["read"]%50000==0:
+                    print("Gelesen:",counts["read"],"akzeptiert:",counts["accepted"],flush=True)
+        if expected is not None and counts["read"]!=expected:
+            raise ValueError("Quellanzahl stimmt nicht: "+str(dict(counts)))
+        if not counts["accepted"] or counts["accepted"]!=counts["read"]:
+            raise ValueError("Import abgebrochen, keine Bestandsänderung: "+str(dict(counts))+" "+str(dict(errors)))
+        # Reject cross-state coordinates rather than silently assigning them.
+        # AGS from source stays nullable; no fabricated administrative identifiers.
+        conn.execute("""CREATE TEMP TABLE adr_state ON COMMIT DROP AS
+          SELECT ST_UnaryUnion(ST_Collect(geom)) AS g FROM behoerden.boundaries
+          WHERE source_id='vg25_gem' AND left(properties->>'ags',2)=%s""",(state,))
+        outside=conn.execute("""SELECT count(*) AS n FROM adr_stage a CROSS JOIN adr_state s
+          WHERE s.g IS NULL OR NOT ST_Covers(s.g,ST_SetSRID(ST_Point(a.x,a.y),4326))""").fetchone()["n"]
+        counts["outside_vg25"]=outside
+        # Preserve source points (boundary vintages may differ); report, not silently discard.
+        if outside/max(1,counts["accepted"])>.01:
+            raise ValueError("Mehr als 1 % außerhalb VG25-Landesgrenze; Profil prüfen")
+        conn.execute("DELETE FROM behoerden.adressen_de WHERE bundesland=%s",(state,))
+        conn.execute("""INSERT INTO behoerden.adressen_de
+          SELECT %s,source_id,ags,ars,plz,ort,strasse,strassenschluessel,hausnummer,
+            hausnummerzusatz,datenstand,ST_SetSRID(ST_Point(x,y),4326),%s,%s FROM adr_stage""",
+          (state,config["source"],config["license"]))
+        meta={"state":state,"source":config,"sha256":sha.hexdigest(),"file":str(path),
+              "imported_at":datetime.now(timezone.utc).isoformat(),"counts":dict(counts),
+              "complete":None,"expected_source_count":expected}
+        conn.execute("""INSERT INTO behoerden.adressen_de_import VALUES (%s,%s)
+          ON CONFLICT(bundesland) DO UPDATE SET metadata=excluded.metadata""",(state,Jsonb(meta)))
+    (folder/"import.json").write_text(json.dumps(meta,ensure_ascii=False,indent=2),encoding="utf-8")
+    print(json.dumps(meta,ensure_ascii=False,indent=2),flush=True)
+
+
+def status(dsn=None):
+    from behoerden_resolver.db import connect
+    with connect(dsn) as conn:
+        if not conn.execute("SELECT to_regclass('behoerden.adressen_de_import') AS t").fetchone()["t"]:
+            rows=[]
+        else:
+            rows=conn.execute("SELECT bundesland,metadata FROM behoerden.adressen_de_import ORDER BY bundesland").fetchall()
+    known={r["bundesland"]:r["metadata"] for r in rows}
+    return {"states":[{"state":k,"code":"de."+v,"import":known.get(k)} for k,v in STATES.items()],
+            "imported_states":len(known),"total_addresses":sum(m["counts"]["accepted"] for m in known.values()),
+            "national_complete":False}
+
+
+def main():
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--dsn")
+    sub=parser.add_subparsers(dest="action",required=True)
+    b=sub.add_parser("berlin")
+    b.add_argument("--file",type=Path,default=Path("/opt/behoerdenfinder-dev/geodaten/berlin/adressen-berlin.geojson"))
+    b.add_argument("--expected",type=int,default=403303)
+    i=sub.add_parser("import")
+    i.add_argument("--file",type=Path,required=True)
+    i.add_argument("--profile",type=Path,required=True)
+    i.add_argument("--expected",type=int)
+    sub.add_parser("status")
+    args=parser.parse_args()
+    if args.action=="status":
+        print(json.dumps(status(args.dsn),ensure_ascii=False,indent=2))
+    else:
+        config=BERLIN if args.action=="berlin" else json.loads(args.profile.read_text())
+        import_file(args.file,config,args.dsn,args.expected)
+
+
+if __name__=="__main__":
+    main()
