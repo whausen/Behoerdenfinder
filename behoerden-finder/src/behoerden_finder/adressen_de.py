@@ -94,6 +94,20 @@ HH = {"state":"02","source":"ALKIS-Adressen Hamburg (GML-Landesprofil)",
       "constants":{"ags":"02000000","ars":"020000000000","datenstand":"2026-04-03"},
       "identifier_note":"GML export identifier; persistence across deliveries unverified",
       "derived_fields":["ags","ars"],"date_note":"delivery filename date"}
+SH = {"state":"01","source":"Hauskoordinaten aus ALKIS ohne PLZ-Abgleich Schleswig-Holstein",
+      "url":"https://geodaten.schleswig-holstein.de/gaialight-sh/_apps/dladownload/dl-hk_alkis.html",
+      "metadata_url":"https://www.schleswig-holstein.de/DE/landesregierung/ministerien-behoerden/LVERMGEOSH/Service/serviceGeobasisdaten/geodatenService_Geobasisdaten_sonstigeDaten",
+      "license":"CC-BY-4.0","attribution":"©GeoBasis-DE/LVermGeo SH/CC BY 4.0 (Quelle verändert)",
+      "license_url":"https://geodaten.schleswig-holstein.de/gaialight-sh/_apps/dladownload/lizenz.html",
+      "download_method":"manual_portal_nested_zip","format":"csv","crs":25832,
+      "delimiter":";","encoding":"utf-8-sig",
+      "fieldnames":"nba oid qua landschl land regbezschl regbez kreisschl kreis gmdschl gmd ottschl ott strschl str hnr adz zone ostwert nordwert postplz postonm postonmzus postott".split(),
+      "x":"ostwert","y":"nordwert","zone_field":"zone","zone":"32",
+      "concat_fields":{"_ags":["landschl","regbezschl","kreisschl","gmdschl"]},
+      "fields":{"source_id":"oid","ags":"_ags","ort":"gmd","strasse":"str",
+                "strassenschluessel":"strschl","hausnummer":"hnr","hausnummerzusatz":"adz","plz":"postplz"},
+      "plz_note":"ALKIS-Information, nicht mit Deutsche Post AG abgeglichen",
+      "format_description":"Datenformat_HK_aus_ALKIS_ohne_PLZ_Abgleich_04_2023.pdf"}
 FIELDS = ("source_id","ags","ars","plz","ort","strasse","strassenschluessel",
           "hausnummer","hausnummerzusatz","datenstand")
 
@@ -420,6 +434,10 @@ def main():
     hh=sub.add_parser("hamburg")
     hh.add_argument("--file",type=Path,required=True)
     hh.add_argument("--expected",type=int,required=True)
+    sh=sub.add_parser("sh")
+    sh.add_argument("--file",type=Path,required=True)
+    sh.add_argument("--info",type=Path,required=True)
+    sh.add_argument("--expected",type=int)
     i=sub.add_parser("import")
     i.add_argument("--file",type=Path,required=True)
     i.add_argument("--profile",type=Path,required=True)
@@ -429,11 +447,25 @@ def main():
     if args.action=="status":
         print(json.dumps(status(args.dsn),ensure_ascii=False,indent=2))
     else:
-        config=BERLIN if args.action=="berlin" else dict(SAXONY) if args.action=="sachsen" else BRANDENBURG if args.action=="brandenburg" else NRW if args.action=="nrw" else HESSEN if args.action=="hessen" else MV if args.action=="mv" else ST if args.action=="st" else HH if args.action=="hamburg" else json.loads(args.profile.read_text())
+        config=BERLIN if args.action=="berlin" else dict(SAXONY) if args.action=="sachsen" else BRANDENBURG if args.action=="brandenburg" else NRW if args.action=="nrw" else HESSEN if args.action=="hessen" else MV if args.action=="mv" else ST if args.action=="st" else HH if args.action=="hamburg" else SH if args.action=="sh" else json.loads(args.profile.read_text())
         if args.action=="sachsen":
             match=re.fullmatch(r"hk_sn_adressen_(\d{4})(\d{2})(\d{2})\.txt",args.file.name)
             if match:
                 config["constants"]={"datenstand":"-".join(match.groups())}
+        if args.action=="sh":
+            info=args.info.read_text(encoding="utf-8-sig")
+            count=re.search(r"^Anzahl der HK:\s*(\d+)\s*$",info,re.M)
+            date=re.search(r"^Auslesedatum:\s*(\d{4}-\d{2}-\d{2})\s*$",info,re.M)
+            if not count or not date or not re.search(r"^Land:\s*SH\s*$",info,re.M) or not re.search(r"EPSG-Code\s+25832\b",info):
+                raise ValueError("Ungültige SH-Bestandsinformation")
+            if args.expected is not None and args.expected!=int(count.group(1)):
+                raise ValueError("SH-Referenzanzahl widerspricht --expected")
+            args.expected=int(count.group(1))
+            config=dict(config)
+            config["constants"]={"datenstand":date.group(1)}
+            config["date_note"]="Auslesedatum laut amtlicher Begleitdatei"
+            config["reference_file"]=str(args.info)
+            config["reference_sha256"]=hashlib.sha256(args.info.read_bytes()).hexdigest()
         reference=None
         if args.action=="nrw":
             reference=read_nrw_reference(args.reference)
