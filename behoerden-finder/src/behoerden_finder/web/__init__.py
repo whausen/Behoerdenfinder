@@ -125,7 +125,7 @@ class App:
         berlin_hund_online(result)
         from ..gemfa_flaechen import lookup as derived_lookup
         derived_lookup(result, self.options.dsn)
-        result["version"] = "0.5.1"
+        result["version"] = "0.5.2"
         return 200, decorate(result)
 
     def abgleich(self, payload: dict) -> tuple[int, dict]:

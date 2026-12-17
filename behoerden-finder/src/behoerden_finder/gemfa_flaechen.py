@@ -132,7 +132,12 @@ def _build(args, progress):
         print("Adressstatistik:", dict(counts), flush=True)
         if counts["inside"] < 100 or counts["matched"] / counts["inside"] < args.min_coverage:
             raise ValueError("Zu geringe Adressabdeckung: " + str(dict(counts)))
-        coords = list(points)
+        # Unknown/conflicting addresses are not evidence for a specific office.
+        # Only the unambiguous seeds define the interpolated partition.
+        coords = [xy for xy, labels in points.items() if len(labels) == 1 and None not in labels]
+        counts["excluded_seed_coordinates"] = len(points) - len(coords)
+        counts["interpolation_seed_coordinates"] = len(coords)
+        print("Interpolationsstützpunkte:", len(coords), "ausgeschlossen:", counts["excluded_seed_coordinates"], flush=True)
         if len(coords) < 3:
             raise ValueError("Zu wenige eindeutige Koordinaten")
         progress.stage(f"[3/7] Voronoi ({len(coords):,} eindeutige Koordinaten; kein Prozentwert verfügbar)")
@@ -147,8 +152,8 @@ def _build(args, progress):
             if len(labels) != 1 or None in labels:
                 continue
             label = next(iter(labels))
-            # Restrict extrapolation in uninhabited areas.
-            clipped = cell.intersection(Point(xy).buffer(args.max_distance))
+            # Full coverage: clip only at the official municipal boundary.
+            clipped = cell
             if not boundary.covers(clipped):
                 clipped = clipped.intersection(boundary)
             if not clipped.is_empty:
@@ -161,7 +166,9 @@ def _build(args, progress):
                 "boundary_source": "BKG VG25", "gemfa_sha256": hashlib.sha256(args.gemfa.read_bytes()).hexdigest(),
                 "addresses_sha256": hashlib.sha256(args.addresses.read_bytes()).hexdigest(),
                 "built_at": datetime.now(timezone.utc).isoformat(), "counts": dict(counts),
-                "max_distance_m": args.max_distance, "disclaimer": DISCLAIMER,
+                "max_distance_m": None, "coverage_mode": "full_municipality",
+                "unknown_seed_policy": "exclude_from_seeds_interpolate_from_nearest_unambiguous_seed",
+                "disclaimer": DISCLAIMER,
                 "gdk_metadata_id": None}
         conn.execute("""CREATE TABLE IF NOT EXISTS behoerden.gemfa_derived_dev (
             ags text NOT NULL, bufa_nr text NOT NULL, name text NOT NULL,
@@ -169,6 +176,12 @@ def _build(args, progress):
             PRIMARY KEY(ags,bufa_nr), CHECK(ST_IsValid(geom) AND NOT ST_IsEmpty(geom)))""")
         conn.execute("CREATE INDEX IF NOT EXISTS gemfa_derived_dev_geom_idx ON behoerden.gemfa_derived_dev USING gist(geom)")
         conn.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", ("gemfa_derived_dev:"+args.ags,))
+        # Preserve the last working dataset once per build, transactionally.
+        conn.execute("""CREATE TABLE IF NOT EXISTS behoerden.gemfa_derived_dev_backup
+            (LIKE behoerden.gemfa_derived_dev INCLUDING ALL)""")
+        conn.execute("DELETE FROM behoerden.gemfa_derived_dev_backup WHERE ags=%s", (args.ags,))
+        conn.execute("""INSERT INTO behoerden.gemfa_derived_dev_backup
+            SELECT * FROM behoerden.gemfa_derived_dev WHERE ags=%s""", (args.ags,))
         conn.execute("DELETE FROM behoerden.gemfa_derived_dev WHERE ags=%s", (args.ags,))
         if not groups:
             raise ValueError("Keine Flächen ableitbar")
@@ -214,7 +227,39 @@ def _build(args, progress):
                 (args.ags, bufa, "Finanzamt "+name.removeprefix("Finanzamt "), bytes(checked["ewkb"]), Jsonb(area_meta)))
             features.append({"type":"Feature","geometry":checked["geo"],"properties":{"bufa_nr":bufa,"name":name,**area_meta}})
         progress.update(len(groups), len(groups))
-        # Commit only after every geometry passed the table constraints.
+        progress.stage("[6/7] Topologie und Flächendeckung prüfen")
+        # Work in metric CRS; snap to 1 mm for robust overlay diagnostics.
+        quality = conn.execute("""WITH districts AS (
+            SELECT bufa_nr, ST_ReducePrecision(ST_Transform(geom,25833),0.001) AS g
+            FROM behoerden.gemfa_derived_dev WHERE ags=%s
+        ), city AS (
+            SELECT ST_ReducePrecision(ST_Transform(ST_UnaryUnion(ST_Collect(geom)),25833),0.001) AS g
+            FROM behoerden.boundaries WHERE source_id='vg25_gem' AND properties->>'ags'=%s
+        ), merged AS (
+            SELECT count(*) AS n, sum(ST_Area(g)) AS sum_area, ST_Union(g,0.001) AS g FROM districts
+        )
+        SELECT n, ST_Area(city.g) AS city_m2, ST_Area(merged.g) AS union_m2,
+            ST_Area(ST_Difference(city.g,merged.g,0.001)) AS gap_m2,
+            ST_Area(ST_Difference(merged.g,city.g,0.001)) AS outside_m2,
+            greatest(0,sum_area-ST_Area(merged.g)) AS overlap_m2
+        FROM city CROSS JOIN merged""", (args.ags,args.ags)).fetchone()
+        quality = dict(quality)
+        if quality["city_m2"] <= 0:
+            raise ValueError("Ungültige Referenzfläche")
+        quality["coverage_percent"] = 100*(1-quality["gap_m2"]/quality["city_m2"])
+        print("Topologie:", json.dumps(quality, ensure_ascii=False), flush=True)
+        # Numerical tolerance only: 0.0001% of reference area, max 100 m².
+        tolerance = min(100.0, quality["city_m2"]*0.000001)
+        quality["tolerance_m2"] = tolerance
+        if (quality["n"] != len(groups) or
+                max(quality["gap_m2"],quality["outside_m2"],quality["overlap_m2"]) > tolerance):
+            raise ValueError("Topologieprüfung fehlgeschlagen; bisheriger Datensatz bleibt erhalten")
+        meta["topology"] = quality
+        conn.execute("""UPDATE behoerden.gemfa_derived_dev SET metadata=metadata || %s
+            WHERE ags=%s""", (Jsonb({"topology":quality}),args.ags))
+        for feature in features:
+            feature["properties"]["topology"] = quality
+        # Commit only after every geometry and the full partition passed validation.
     progress.stage("[7/7] GeoJSON exportieren (PostGIS committed)")
     args.output.write_text(json.dumps({"type":"FeatureCollection","features":features}, ensure_ascii=False))
     print(json.dumps({"areas":len(features),**meta}, ensure_ascii=False,indent=2))
@@ -308,9 +353,8 @@ def main():
     parser.add_argument("--output",type=Path,required=True)
     parser.add_argument("--dsn")
     parser.add_argument("--min-coverage",type=float,default=.85)
-    parser.add_argument("--max-distance",type=float,default=200)
     args=parser.parse_args()
-    if not 0 < args.min_coverage <= 1 or not 0 < args.max_distance <= 1000:
+    if not 0 < args.min_coverage <= 1:
         parser.error("Ungültige Qualitätsparameter")
     build(args)
 
