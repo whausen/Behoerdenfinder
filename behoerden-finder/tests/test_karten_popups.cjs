@@ -13,7 +13,7 @@ class Element {
 }
 const el=(...args)=>new Element(...args);
 const helper=script.slice(script.indexOf("function normalAdresse("),script.indexOf("// --- Ende Karten-Popups ---"));
-const {kartenPopup,popupOnline,gruppiereStandorte}=vm.runInNewContext(helper+"\n({kartenPopup,popupOnline,gruppiereStandorte})",{el,URL,URLSearchParams});
+const {kartenPopup,popupOnline,gruppiereStandorte,gebietsAnzeige,ortsHinweis}=vm.runInNewContext(helper+"\n({kartenPopup,popupOnline,gruppiereStandorte,gebietsAnzeige,ortsHinweis})",{el,URL,URLSearchParams});
 function flatten(e){return typeof e==="string"?e:[e.textContent,...e.children.map(flatten)].join(" ")}
 function links(e){return typeof e==="string"?[]:[...(e.attrs.href?[e.attrs.href]:[]),...e.children.flatMap(links)]}
 const data={anliegen:"Hund anmelden",leistung:{titel:"Hund anmelden",details:{online:{links:[{uri:"https://example.org/hund",titel:"Hund online anmelden"}]}}},standort:{lat:50,lon:8}};
@@ -57,7 +57,7 @@ test("Frankfurt: two PVOG organisations, one address and marker",()=>{
  assert.equal(groups.length,1);assert.equal(groups[0].organisation_id,"B");
  assert.equal(groups[0].organisationen.length,2);
  const popup=kartenPopup(groups[0],data,"office");
- assert.match(flatten(popup),/Weitere zugeordnete Organisationen \(1\)/);
+ assert.match(flatten(popup),/Weitere Organisationseinheiten am selben Standort \(1\)/);
  assert.match(flatten(popup),/2 Organisationen · 1 Standort/);
 });
 test("no merge for different addresses, far coordinates, missing address or postal address",()=>{
@@ -72,8 +72,8 @@ test("no merge for different addresses, far coordinates, missing address or post
 
 test("PVOG fetched before spatial results; cached fallback",()=>{
  const render=script.slice(script.indexOf("async function zeige("),script.indexOf("async function ladeBehoerdenDetails("));
- assert.ok(render.indexOf("await ladeBehoerdenDetails(")<render.indexOf('h.textContent = "Fachlich zuständige Stelle (PVOG)"'));
- assert.ok(render.indexOf('h.textContent = "Fachlich zuständige Stelle (PVOG)"')<render.indexOf('text: "Räumlicher Zuständigkeitsbereich (Geodaten)"'));
+ assert.ok(render.indexOf("await ladeBehoerdenDetails(")<render.indexOf('ergebnisTitel.textContent = "Fachlich zuständige Stelle (PVOG)"'));
+ assert.ok(render.indexOf('ergebnisTitel.textContent = "Fachlich zuständige Stelle (PVOG)"')<render.indexOf('class:"zust-gebiet"'));
  assert.match(script,/detailsCache\.has\(m\) \? detailsCache\.get\(m\)/);
  assert.ok(!script.includes("Öffnungszeiten unterscheiden sich je nach Dienststelle"));
 });
@@ -82,4 +82,16 @@ test("shared location popup does not duplicate route or online service",()=>{
  const p=kartenPopup({...a,organisationen:[a,{...a,name:"Amt 2"}]},data,"office");
  assert.equal(links(p).filter(x=>x.startsWith("https://www.google.com/maps/dir/")).length,1);
  assert.equal(links(p).filter(x=>x==="https://example.org/hund").length,1);
+});
+
+test("single citizen result, details at end, no duplicate kicker",()=>{
+ const a={name:"Amt",quelle:"Portalverbund (PVOG)",rolle:"Zuständige Stelle",adresse:"Straße 1"};
+ const p=kartenPopup({...a,organisationen:[a,{...a,name:"Amt 2"}]},{...data,ohneKicker:true},"office");
+ assert.doesNotMatch(flatten(p),/Fachlich zuständige Stelle \(PVOG\)/);
+ assert.match(flatten(p),/Weitere Organisationseinheiten am selben Standort/);
+ assert.equal(gebietsAnzeige({authority_name:"Stadtverwaltung Frankfurt am Main, Stadt",source_id:"gemfa_vg25",territorial_match_verified:true}),"Frankfurt am Main");
+ assert.match(ortsHinweis("Die Adresse ist nicht eindeutig (Treffer an weit entfernten Orten)",{genauigkeit:"ort",anzeige_name:"Frankfurt am Main"}),/Verwendet wurde: Frankfurt am Main/);
+ assert.match(script,/ergebnisBlock\.append\(gebietsBlock\)/);
+ assert.match(script,/geoDetails\.set\(m,technik\)/);
+ assert.match(script,/teile\.push\(technik\);\s*out\.replaceChildren/);
 });

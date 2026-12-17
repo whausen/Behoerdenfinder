@@ -93,3 +93,8 @@ Die zwei globalen Zoom-Schaltflächen entfallen. Der automatische Kartenzoom ble
 ## DEV 0.3.12 – Organisationen und physische Standorte
 
 Gleiche normalisierte konkrete Anschrift plus maximal 25 m Abstand (für alle Gruppenmitglieder): ein Kartenmarker pro Standort. Alle PVOG-Organisationen bleiben in fachstellen und zusätzlich in behoerdenstandorte[].organisationen erhalten. Sprachlich erkennbare spezifischere PVOG-Untereinheit zuerst, ohne amtliche Rangfolge. Keine Zusammenfassung allein nach Nähe. Test: `python3 -m unittest discover -s mcp -p test_standorte.py` und `node --test mcp/test_karte0312.cjs`.
+
+
+## DEV 0.3.13 – Ein zusammengehöriges Suchergebnis
+
+Fachstelle und ergänzende räumliche Gebietszuordnung in einer Ergebnisgruppe unter der Karte. PVOG-Standorte nicht noch einmal als separate Marker-Schaltfläche auflisten; Kartenmarker und Popups bleiben interaktiv. Weitere Organisationen am Standort aufklappbar; gemeinsame Route und Online-Dienst nicht wiederholen. Technische Daten und Kennungen gemeinsam einklappen. Keine technische Abnahme im normalen Bürgerdialog. Test: node --test mcp/test_karte0313.cjs.

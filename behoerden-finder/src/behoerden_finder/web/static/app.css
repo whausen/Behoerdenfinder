@@ -260,3 +260,16 @@ a[href*="google.com/maps"]:focus {
 .citizen-popup details { margin-top: 8px; border-top: 1px solid #d9dcde; padding-top: 6px; }
 .citizen-popup details summary { cursor:pointer; font-weight:600; }
 .behoerde > .citizen-popup, .fachstelle > .citizen-popup { max-width: none; }
+
+/* DEV 0.1.6: zusammengehöriges Ergebnis statt zweier Behördenkarten. */
+.zust-ergebnis { border:1px solid var(--linie); border-radius:5px; background:#fff; margin:.6rem 0 1rem; padding:.7rem .8rem; }
+.zust-ergebnis > .behoerde { margin:0 0 .6rem; padding:.3rem 0 .6rem; border:0; }
+.zust-ergebnis > .behoerde + .behoerde { border-top:1px solid var(--linie); padding-top:.7rem; }
+.zust-gebiet { border-top:1px solid var(--linie); padding:.75rem 0 .2rem; }
+.zust-gebiet h3 { font-size:.95rem; margin:0 0 .4rem; }
+.gebiet-eintrag { margin:.4rem 0; }
+.gebiet-eintrag p { margin:.2rem 0; font-size:.9rem; }
+.zust-ergebnis .citizen-popup { max-width:none; }
+.zust-ergebnis .citizen-popup .popup-title { font-size:1.04rem; }
+.zust-ergebnis .citizen-popup .popup-actions { grid-template-columns:repeat(auto-fit,minmax(125px,1fr)); }
+.zust-ergebnis .citizen-popup .popup-action.primary { grid-column:1/-1; }

@@ -108,6 +108,20 @@ function gruppiereStandorte(stellen) {
     return {...sorted[0],organisationen:sorted,anzahl_organisationen:sorted.length};
   });
 }
+function gebietsAnzeige(m) {
+  const name=String(m.authority_name||m.name||"Zuständigkeitsgebiet").replace(/,\s*Stadt\s*$/i,"");
+  return m.source_id==="gemfa_vg25" && m.territorial_match_verified===true
+    ? name.replace(/^Stadtverwaltung\s+/i,"") : name;
+}
+function ortsHinweis(h,standort) {
+  if(standort?.genauigkeit==="ort" && h.startsWith("Die Adresse ist nicht eindeutig")){
+    return "Es wurden mehrere Orte gefunden. Verwendet wurde: "+(standort.anzeige_name||"der angezeigte Ort")+". Falls ein anderer Ort gemeint ist, bitte die PLZ ergänzen.";
+  }
+  if(standort?.genauigkeit==="ort" && h.startsWith("Die Koordinate ist nicht hausgenau")){
+    return "Für diese Suche wurde der Ortsmittelpunkt verwendet. Für eine adressgenaue Prüfung können Sie Straße und Hausnummer ergänzen.";
+  }
+  return h;
+}
 function popupListe(v) {
   return (Array.isArray(v) ? v : [v]).filter(x => typeof x === "string" && x.trim());
 }
@@ -149,7 +163,8 @@ function kartenPopup(p, kontext, typ, geoDetails = null) {
   const pvog = istPvogPopupStelle(p);
   const title = typ === "area" ? (p.authority_name||p.name||"Zuständigkeitsgebiet").replace(/,\s*Stadt\s*$/i,"") : p.name||p.authority_name||"Unbenannte Stelle";
   const kicker = typ === "area" ? "Räumlicher Zuständigkeitsbereich" : typ === "origin" ? "Ihr Anfrageort" : pvog ? "Fachlich zuständige Stelle (PVOG)" : "Weitere Stelle / Ansprechpunkt";
-  box.append(el("div",{class:"popup-kicker",text:kicker}),el("strong",{class:"popup-title",text:title}));
+  if(!kontext.ohneKicker)box.append(el("div",{class:"popup-kicker",text:kicker}));
+  box.append(el("strong",{class:"popup-title",text:title}));
   const service = kontext.leistung?.titel || kontext.anliegen;
   if (typ === "area") {
     box.append(el("p",{text:"Ihr Anfrageort liegt innerhalb dieses Gebiets."}));
@@ -171,7 +186,7 @@ function kartenPopup(p, kontext, typ, geoDetails = null) {
     if(p.genauigkeit==="ort"||p.genauigkeit==="strasse")box.append(el("p",{class:"popup-note",text:"Für eine genauere Zuständigkeitsprüfung bitte Straße und Hausnummer angeben."}));
     return box;
   }
-  if(p.adresse)box.append(el("p",{text:p.adresse}));
+  if(p.adresse&&!kontext.gemeinsamerStandort)box.append(el("p",{text:p.adresse}));
   popupKontakt(box,"Telefon",p.telefon,"tel");popupKontakt(box,"E-Mail",p.email,"mailto");
   const hours=popupListe(p.oeffnungszeiten).map(v=>/^Alle Ämter sind für den Publikumsverkehr nach Terminvereinbarung geöffnet\.?$/i.test(v.trim())?"Publikumsverkehr nach Terminvereinbarung.":v);
   if(hours.length)box.append(el("p",{},el("strong",{text:"Öffnungszeiten: "}),hours.join(" · ")));
@@ -189,9 +204,9 @@ function kartenPopup(p, kontext, typ, geoDetails = null) {
   if(p.quelle)box.append(el("p",{class:"popup-note",text:"Quelle: "+popupListe(p.quelle).join(", ")}));
   const orgs=p.organisationen||[];
   if(orgs.length>1){
-    const details=el("details",{},el("summary",{text:"Weitere zugeordnete Organisationen ("+(orgs.length-1)+")"}));
-    for(const org of orgs.slice(1))details.append(kartenPopup(org,{...kontext,gemeinsamerStandort:true},"office"));
-    box.append(details,el("p",{class:"popup-note",text:orgs.length+" Organisationen · 1 Standort (Anzeigepriorität, keine amtliche Rangfolge)."}));
+    const details=el("details",{},el("summary",{text:"Weitere Organisationseinheiten am selben Standort ("+(orgs.length-1)+")"}));
+    for(const org of orgs.slice(1))details.append(kartenPopup(org,{...kontext,gemeinsamerStandort:true,ohneKicker:true},"office"));
+    box.append(details,el("p",{class:"popup-note",text:orgs.length+" Organisationen · 1 Standort"}));
   }
   return box;
 }
@@ -313,17 +328,11 @@ async function zeige(d) {
 
 
   }
-  if (kat.id) {
-    const [text, amtlich] = QUELLE_TEXT[kat.quelle] || [kat.quelle || "", false];
-    teile.push(el("p", { class: "meta" }, el("b", { text: "Behördenart: " }), kat.label || kat.id,
-                  el("span", { class: "badge" + (amtlich ? " amtlich" : ""), text })));
-  }
   if (d.standort) {
     const s = d.standort;
-    teile.push(el("p", { class: "meta" }, el("b", { text: "Standort: " }), s.anzeige_name || `${s.lat.toFixed(5)}, ${s.lon.toFixed(5)}`,
-                  s.quelle ? el("span", { class: "badge", text: s.quelle }) : null));
+    teile.push(el("p", { class: "meta" }, el("b", { text: "Ihr Anfrageort: " }), s.anzeige_name || `${s.lat.toFixed(5)}, ${s.lon.toFixed(5)}`));
   }
-  const technik = el("details", { class: "leistung" }, el("summary", { text: "Leistungskennungen und Zuordnung" }));
+  const technik = el("details", { class: "leistung" }, el("summary", { text: "Datenquellen, Leistungskennungen und Lizenzinformationen" }));
   const technischeEintraege = new Set();
 
   const technikTabelle = el("table", {
@@ -346,10 +355,11 @@ async function zeige(d) {
   };
   info("LeiKa-Schlüssel", d.leistung?.leistungsschluessel);
   info("Erkannte Leistung", d.leistung?.titel);
-  info("Quelle der Behördenart", kat.quelle);
+  info("Behördenart", kat.label || kat.id);
+  info("Quelle der Behördenart", kat.quelle ? (QUELLE_TEXT[kat.quelle]?.[0] || kat.quelle) : null);
   info("Geocoding", d.standort?.quelle);
-  teile.push(technik);
-  teile.push(el("h2", { text: d.ueberschrift || "Kein Ergebnis" }));
+  const ergebnisTitel = el("h2", { text: d.ueberschrift || "Kein Ergebnis" });
+  teile.push(ergebnisTitel);
 
   if (d.status === "kategorie_mehrdeutig" && (kat.kandidaten || []).length) {
     const box = el("div", {}, el("p", { class: "meta", text: "Bitte wählen Sie die passende Behördenart:" }));
@@ -396,26 +406,32 @@ async function zeige(d) {
     if(popupKontext.onlinedienste.length)zeigeOnline?.();
   }
 
+  const fachlicheGruppen=gruppiereStandorte(pvogStellen);
+  const ergebnisBlock=el("section",{class:"zust-ergebnis"});
   if (pvogStellen.length) {
-    const h = teile.find(t => t.tagName === "H2");
-    if (h) h.textContent = "Fachlich zuständige Stelle (PVOG)";
-
-    teile.push(el("p", {
-      text: "Amtliche Leistungszuordnung aus dem PVOG; räumliche Gebietszuordnung separat."
-    }));
-
-    for (const f of gruppiereStandorte(pvogStellen)) {
-      teile.push(el("div",{class:"behoerde"},kartenPopup(f,popupKontext,"office")));
+    ergebnisTitel.textContent = "Fachlich zuständige Stelle (PVOG)";
+    info("Fachliche Quelle","Portalverbund (PVOG)");
+    info("PVOG-Organisationen",pvogStellen.length);
+    info("Behördenstandorte (gruppiert)",fachlicheGruppen.filter(f=>f.adresse&&standortKoordinaten(f)&&f.besuchbar!==false&&String(f.adresstyp||"").toLowerCase()!=="postanschrift").length);
+    info("Anzeigepriorität","Spezifischere Organisation zuerst; keine amtliche Rangfolge.");
+    for (const f of fachlicheGruppen) {
+      ergebnisBlock.append(el("div",{class:"behoerde"},kartenPopup(f,{...popupKontext,ohneKicker:true},"office")));
     }
+    teile.push(ergebnisBlock);
+  } else {
+    if(kat.id)info("Einordnung","Behördenart dient der Suche; eine fachliche PVOG-Zuordnung wurde nicht ermittelt.");
+    if(treffer.length)teile.push(el("h2",{text:"Räumlicher Zuständigkeitsbereich (Geodaten)"}));
   }
-
-
-  if (treffer.length) teile.push(el("h2", { text: "Räumlicher Zuständigkeitsbereich (Geodaten)" }));
+  const gebietsBlock=el("div",{class:"zust-gebiet"});
+  if(pvogStellen.length && treffer.length){
+    gebietsBlock.append(el("h3",{text:"Räumlicher Zuständigkeitsbereich (Geodaten)"}));
+    ergebnisBlock.append(gebietsBlock);
+  }
 
   for (const m of treffer.slice(0, 5)) {
     const k = m.kontakt || {};
     const statusMarke = el("span", { class: "status" });
-    const karteEintrag = el("div", { class: "behoerde" }, el("h3", { text: (m.authority_name || "(ohne Namen)").replace(/,\s*Stadt\s*$/i, "") }, " ", statusMarke));
+    const karteEintrag = el("div", { class: pvogStellen.length ? "gebiet-eintrag" : "behoerde" }, el(pvogStellen.length?"strong":"h3", { text: gebietsAnzeige(m) }, " ", statusMarke));
     if (!pvogStellen.length && k.adresse) karteEintrag.append(el("p", {
       class: "verwaltungsanschrift",
       text: k.adresse
@@ -424,7 +440,7 @@ async function zeige(d) {
     if (!pvogStellen.length && k.email) karteEintrag.append(el("p", {}, el("a", { href: "mailto:" + k.email, text: k.email })));
     if (!pvogStellen.length && k.web) karteEintrag.append(el("p", {}, link(k.web, "Webseite")));
     const dist = entfernung(m.distance_m);
-    if (dist) karteEintrag.append(el("p", { class: "quelle", text: dist }));
+    if (!pvogStellen.length && dist) karteEintrag.append(el("p", { class: "quelle", text: dist }));
     const hinweise = el("ul", { class: "hinweise" });
     const leistungsportal = d.leistung?.details?.portal?.[0];
 
@@ -469,33 +485,24 @@ async function zeige(d) {
     if(pvogStellen.length){
       // Eine Verwaltungsgebietszuordnung ist keine zweite fachliche Anlaufstelle.
       if(m.territorial_match_verified===true)karteEintrag.append(el("p",{text:"Ihr Anfrageort liegt innerhalb dieses Gebiets."}));
-      karteEintrag.append(el("p",{class:"quelle",text:"Räumliche Zuordnung; keine Bestätigung der Einzelfallzuständigkeit."}));
+      else karteEintrag.append(el("p",{class:"quelle",text:"Räumlicher Kandidat; Gebietszuordnung nicht bestätigt."}));
+      info("Räumliche Zuordnung", "Gebietszuordnung ist keine Bestätigung der Einzelfallzuständigkeit.");
     }else{
       karteEintrag.append(extra,navi);
       if(teile.filter(t=>t.classList&&t.classList.contains("behoerde")).length<3)
         zusatzinfos(m,extra,hinweise,navi,d.standort,statusMarke,(d.leistung||{}).leistungsschluessel,zeigeOnline,(d.leistung||{}).titel,info,popupKontext,detailsCache);
     }
     hinweise.hidden = !hinweise.childElementCount;
-    teile.push(karteEintrag);
-
-    const details = el("details", {class: "leistung"},
-      el("summary", {text: "Geodaten und Lizenzinformationen"}), hinweise);
-    geoDetails.set(m, details);
-    teile.push(details);
+    if(pvogStellen.length)gebietsBlock.append(karteEintrag);else teile.push(karteEintrag);
+    technik.append(el("h4",{text:"Geodaten: "+gebietsAnzeige(m)}),hinweise);
+    geoDetails.set(m,technik);
   }
   if (treffer.length > 5) teile.push(el("p", { class: "meta", text: `… und ${treffer.length - 5} weitere` }));
   if (d.fehler) teile.push(el("p", { class: "fehler", text: d.fehler }));
   const relevanteHinweise = (d.hinweise || [])
     .filter(h => !(pvogStellen.length &&
       h.startsWith("Nahegelegener Standort.")))
-    .map(h => {
-      if (h.startsWith("Die Koordinate ist nicht hausgenau") &&
-          d.standort?.genauigkeit === "ort") {
-        return "Die Suche basiert auf dem Ortsmittelpunkt. " +
-          "Für eine adressgenaue Prüfung geben Sie bitte Straße und Hausnummer an.";
-      }
-      return h;
-    });
+    .map(h => ortsHinweis(h,d.standort));
 
   const technischeHinweise = relevanteHinweise.filter(h =>
     h.startsWith("Keine eigene Fläche für"));
@@ -521,6 +528,8 @@ async function zeige(d) {
       el("p", {text: h}))));
   }
 
+  if(pvogStellen.length && !treffer.length)ergebnisBlock.append(el("p",{class:"quelle",text:"Keine belegte Zuständigkeitsfläche verfügbar."}));
+  teile.push(technik);
   out.replaceChildren(...teile, ...ergaenzungen);
   zeichne(d, treffer, geoDetails);
   if (pvogStellen.length) {

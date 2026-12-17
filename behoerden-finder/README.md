@@ -102,3 +102,8 @@ Gleiche normalisierte konkrete Anschrift plus maximal 25 m Abstand: ein Marker, 
 ## DEV 0.1.5 – Fachliche und räumliche Ergebnisdarstellung
 
 PVOG-Fachstellen vor dem räumlichen Ergebnis laden, als Standortgruppen vor dem Geodatenabschnitt anzeigen. Detailantworten wiederverwenden. Bei PVOG-Fachstellen keine zusätzliche Verwaltungsanschrift als fachliche Anlaufstelle ausgeben. Gemeinsame Route und Online-Dienst in untergeordneten Organisationen nicht wiederholen. Keine pauschale Behauptung unterschiedlicher Öffnungszeiten.
+
+
+## DEV 0.1.6 – Ein Anliegen, ein Ergebnis
+
+Fachstellen und ergänzende Gebietszuordnung in einer Ergebnisgruppe; keine doppelte Fachstellenüberschrift und keine zweite Behördenkarte für die Fläche. Behördenart, Geocoding, Leistungskennungen und Geodatenquellen in einem gemeinsamen aufklappbaren Bereich. Weitere Organisationen am Standort bleiben erhalten. Ortsmehrdeutigkeit bleibt transparent, wird aber als Ortsauswahl statt Adressfehler formuliert.
