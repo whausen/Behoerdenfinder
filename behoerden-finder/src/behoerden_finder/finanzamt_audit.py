@@ -31,16 +31,16 @@ def audit(dsn=None):
             conn.execute("ANALYZE audit_fa")
             progress.stage("[2/5] Finanzamtsgebiete räumlich unterteilen")
             conn.execute("""CREATE TEMP TABLE audit_tiles ON COMMIT DROP AS
-                SELECT id, ST_Subdivide(g,256,0.01) AS g FROM audit_fa""")
+                SELECT id, ST_CollectionExtract(ST_Subdivide(g,256,0.01),3) AS g FROM audit_fa""")
             conn.execute("CREATE INDEX audit_tiles_gix ON audit_tiles USING gist(g)")
             conn.execute("ANALYZE audit_tiles")
             progress.stage("[3/5] Flächenlücken je Gemeinde messen")
             gaps = conn.execute("""WITH measured AS (
               SELECT r.ags,r.name,ST_Area(r.g) AS area_m2,
                 ST_Area(CASE WHEN h.g IS NULL THEN r.g
-                  ELSE ST_Difference(r.g,h.g,0.01) END) AS gap_m2
+                  ELSE ST_Difference(ST_CollectionExtract(r.g,3),h.g,0.01) END) AS gap_m2
               FROM audit_ref r LEFT JOIN LATERAL (
-                SELECT ST_Union(ST_Intersection(t.g,r.g,0.01),0.01) AS g
+                SELECT ST_CollectionExtract(ST_Union(ST_CollectionExtract(ST_Intersection(t.g,r.g,0.01),3),0.01),3) AS g
                 FROM audit_tiles t WHERE t.g && r.g AND ST_Intersects(t.g,r.g)
               ) h ON true
             ) SELECT *,100*gap_m2/NULLIF(area_m2,0) AS gap_percent
@@ -51,7 +51,7 @@ def audit(dsn=None):
             overlaps = conn.execute("""WITH pairs AS (
               SELECT a.id AS id_a,b.id AS id_b,a.name AS name_a,b.name AS name_b,
                 a.source_id AS source_a,b.source_id AS source_b,
-                ST_Area(ST_Intersection(a.g,b.g,0.01)) AS overlap_m2
+                ST_Area(ST_CollectionExtract(ST_Intersection(a.g,b.g,0.01),3)) AS overlap_m2
               FROM audit_fa a JOIN audit_fa b ON a.id<b.id AND a.g && b.g
                 AND ST_Intersects(a.g,b.g)
             ) SELECT * FROM pairs WHERE overlap_m2>1 ORDER BY overlap_m2 DESC""").fetchall()
