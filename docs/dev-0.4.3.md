@@ -1,0 +1,2 @@
+# DEV 0.4.3
+GEMFA address rules based on the provided actual export samples: B continuous, G even, U odd; inclusive numeric range with single-letter suffixes. Open bounds and unsupported syntax remain unresolved. General address assignment is not evidence of special tax competence. Matching PVOG names narrow display only if overlap exists; no invented geometry. Raw diagnostics and styled official link in web source details. Address label restored for selected coordinates. Live validation and tests still required.

@@ -52,15 +52,40 @@ def load_export(path, mtime):
     return root
 
 
-def adresskandidaten(root, plz, strasse=None):
-    """Return possible offices for a postal code and literal street.
-    House-number ranges, parity, suffixes and task rules are NOT interpreted.
-    A street match is a candidate, not an exclusive assignment.
-    """
+def hausnummer(value):
+    m = re.fullmatch(r"(\d+)\s*([a-z]?)", str(value or "").strip().casefold())
+    return (int(m[1]), m[2]) if m else None
+
+
+def regel_passt(e, nummer):
+    """True/False for supported ranges; None for unknown semantics."""
+    art = e.get("HausNrArt")
+    if art not in ("B", "G", "U", None):
+        return None
+    if art is None and (e.get("Strasse") or e.get("HausNrVon") or e.get("HausNrBis")):
+        return None
+    lo, hi = hausnummer(e.get("HausNrVon")), hausnummer(e.get("HausNrBis"))
+    if (e.get("HausNrVon") and lo is None) or (e.get("HausNrBis") and hi is None):
+        return None
+    # Open boundaries not verified against XSD: don't claim a definite match.
+    if bool(lo) != bool(hi):
+        return None
+    if lo and hi and lo > hi:
+        return None
+    if art == "G" and nummer[0] % 2:
+        return False
+    if art == "U" and nummer[0] % 2 == 0:
+        return False
+    return (lo is None or nummer >= lo) and (hi is None or nummer <= hi)
+
+
+def adresskandidaten(root, plz, strasse=None, nummer=None):
+    """Return offices with matching or unresolved address rules; never infer special competence."""
     if not re.fullmatch(r"[0-9]{5}", plz or ""):
         return []
     offices = {f.get("FinanzbehoerdeId"): f for f in root.findall("{*}FinanzamtListe/{*}Finanzamt")}
-    ids = set()
+    ids = {}
+    nummer = hausnummer(nummer)
     for e in root.findall("{*}AdressezustaendigkeitListe/*"):
         if e.get("PLZ") != plz:
             continue
@@ -69,7 +94,9 @@ def adresskandidaten(root, plz, strasse=None):
             continue
         ref = e.get("FinanzamtRef")
         if ref in offices:
-            ids.add(ref)
+            status = regel_passt(e, nummer) if nummer and strasse else None
+            if status is not False:
+                ids.setdefault(ref, []).append(status)
     out = []
     for ref in sorted(ids):
         office = offices[ref]
@@ -78,7 +105,8 @@ def adresskandidaten(root, plz, strasse=None):
             continue
         if not name.casefold().startswith("finanzamt"):
             name = "Finanzamt " + name
-        out.append({"name": name, "gemfa_id": ref, "bufa_nr": office.get("BuFaNr")})
+        out.append({"name": name, "gemfa_id": ref, "bufa_nr": office.get("BuFaNr"),
+                    "regel_eindeutig": bool(ids[ref]) and all(x is True for x in ids[ref])})
     return out
 
 
@@ -94,27 +122,49 @@ def ergaenze(result):
             "kandidaten": [], "verbindliche_zuordnung": False}
     result["gemfa_adresse"] = info
     text = s.get("anzeige_name") or result.get("adresse") or ""
+    if not re.search(r"(?<!\d)[0-9]{5}(?!\d)", text):
+        text = result.get("adresse") or text
     if s.get("mehrdeutig"):
         return
     plzs = set(re.findall(r"(?<!\d)[0-9]{5}(?!\d)", text))
     if len(plzs) != 1 or s.get("genauigkeit") == "ort" and not re.search(r"(?<!\d)[0-9]{5}(?!\d)", result.get("adresse") or ""):
         return
     plz = next(iter(plzs))
-    street = None
-    if s.get("genauigkeit") in ("hausnummer", "strasse"):
-        parts = [x.strip() for x in text.split(",")]
-        if parts and re.fullmatch(r"\d+[a-zA-Z]?", parts[0]) and len(parts) > 1:
-            street = parts[1]
-        elif parts:
-            street = re.sub(r"\s+\d+[a-zA-Z]?$", "", parts[0]).strip()
+    street, nummer = None, None
+    # Match against actual street names in the export, rather than assuming
+    # that the first comma-separated component is a street.
+    # House numbers must come from the supplied address, not a street centroid.
+    raw = result.get("adresse") or text
     path = export_path()
     if path is None or not path.is_file():
         info["status"] = "rohexport_fehlt"
         return
     try:
         root = load_export(str(path), path.stat().st_mtime_ns)
-        info["kandidaten"] = adresskandidaten(root, plz, street)
-        info["status"] = "adresskandidaten" if info["kandidaten"] else "keine_adressregel"
+        street_names = {e.get("Strasse") for e in root.findall("{*}AdressezustaendigkeitListe/*")
+                        if e.get("PLZ") == plz and e.get("Strasse")}
+        found = []
+        for name in sorted(street_names):
+            pattern = r"(?<!\w)" + re.escape(name) + r"(?!\w)(?:\s+(\d{1,4}\s*[a-zA-Z]?)(?!\w))?"
+            m = re.search(pattern, raw, re.IGNORECASE)
+            if m:
+                found.append((name, m[1]))
+        if len(found) == 1:
+            street, nummer = found[0]
+        if not street:
+            # Nominatim may return a normalized street spelling; don't use
+            # inferred house numbers from geocoding.
+            normalized = [(name, None) for name in street_names if re.search(
+                r"(?<!\w)" + re.escape(name) + r"(?!\w)", text, re.IGNORECASE)]
+            if len(normalized) == 1:
+                street, nummer = normalized[0]
+        info["kandidaten"] = adresskandidaten(root, plz, street, nummer)
+        info["hausnummer"] = nummer
+        eindeutige_regel = bool(street and hausnummer(nummer) and len(info["kandidaten"]) == 1
+                               and info["kandidaten"][0]["regel_eindeutig"])
+        info["status"] = ("adressregel_eindeutig" if eindeutige_regel else
+                          "adresskandidaten" if info["kandidaten"] else "keine_adressregel")
+        info["allgemeine_adresszuordnung_eindeutig"] = eindeutige_regel
         info["plz"] = plz
         info["strasse"] = street
     except (OSError, ValueError, ET.ParseError, zipfile.BadZipFile):

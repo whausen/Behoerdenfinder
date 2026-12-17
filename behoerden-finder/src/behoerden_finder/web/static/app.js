@@ -450,13 +450,20 @@ async function zeige(d) {
 
   const gemfa=d.gemfa_adresse;
   if(gemfa){
-    const gb=el("div",{class:"meta"});
-    gb.append(el("b",{text:"Adressbezogene Finanzamtszuordnung: "}),quellenBadge("GemFA"));
-    const msgs={adresse_erforderlich:"Bitte Straße, Hausnummer und PLZ ergänzen.",rohexport_fehlt:"GEMFA-Rohexport lokal nicht verfügbar.",rohexport_nicht_lesbar:"GEMFA-Rohexport nicht lesbar.",keine_adressregel:"Keine passende Adressregel gefunden.",adresskandidaten:"Mögliche Finanzämter laut Adressregeln; Hausnummern- und Sonderzuständigkeiten nicht abschließend geprüft."};
-    gb.append(el("p",{text:msgs[gemfa.status]||"Keine eindeutige Zuordnung."}));
-    for(const f of gemfa.kandidaten||[])gb.append(el("p",{text:f.name}));
-    gb.append(link(gemfa.url,"Amtliche Finanzamtsuche"));
-    teile.push(gb);
+    const msgs={adresse_erforderlich:"Bitte Straße, Hausnummer und PLZ ergänzen.",rohexport_fehlt:"GEMFA-Rohexport lokal nicht verfügbar.",rohexport_nicht_lesbar:"GEMFA-Rohexport nicht lesbar.",keine_adressregel:"Keine passende Adressregel gefunden.",adresskandidaten:"Mögliche Finanzämter nach allgemeinen Adressregeln.",adressregel_eindeutig:"Eindeutige allgemeine Adresszuordnung; Sonderzuständigkeiten nicht geprüft."};
+    info("GemFA",msgs[gemfa.status]||"Keine eindeutige Zuordnung.");
+    technik.append(el("a",{class:"navi",href:gemfa.url,target:"_blank",rel:"noopener",text:"Amtliche Finanzamtsuche"}));
+    const names=new Set((gemfa.kandidaten||[]).map(f=>normalName(f.name)));
+    const matched=pvogStellen.filter(f=>names.has(normalName(f.name)));
+    if(matched.length){info("PVOG-Abgleich","Anzeige auf übereinstimmende GemFA-Adresskandidaten eingegrenzt.");pvogStellen=matched;}
+    else if(names.size){info("PVOG-Abgleich","Keine Namensübereinstimmung mit den angezeigten PVOG-Stellen; keine fachliche Bestätigung.");}
+    if(names.size||gemfa.status==="adresse_erforderlich"){
+      const gb=el("div",{class:"meta"});
+      gb.append(el("b",{text:"Adressbezogene Finanzamtszuordnung: "}),quellenBadge("GemFA"));
+      gb.append(el("p",{text:msgs[gemfa.status]}));
+      for(const f of gemfa.kandidaten||[])gb.append(el("p",{text:f.name+(f.bufa_nr?" (BuFaNr "+f.bufa_nr+")":"")}));
+      teile.push(gb);
+    }
   }
   const fachlicheGruppen=gruppiereStandorte(pvogStellen);
   const ergebnisBlock=el("section",{class:"zust-ergebnis"});

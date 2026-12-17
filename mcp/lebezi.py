@@ -348,6 +348,17 @@ def finde_verwaltungsleistung(
 
     fachstellen = bereinigen(fachstellen)
     weitere_stellen = bereinigen(weitere_stellen)
+    import re
+    def gemfa_name(n):
+        return " ".join(re.findall(r"\w+", str(n or "").casefold()))
+    gemfa_names = {gemfa_name(f.get("name")) for f in (d.get("gemfa_adresse") or {}).get("kandidaten") or []}
+    if gemfa_names:
+        matched = [f for f in fachstellen if gemfa_name(f.get("name")) in gemfa_names]
+        if matched:
+            fachstellen = matched
+            hinweise.append("PVOG-Anzeige anhand allgemeiner GemFA-Adressregeln eingegrenzt.")
+        else:
+            hinweise.append("Keine Namensübereinstimmung zwischen GemFA-Adresskandidaten und PVOG-Stellen.")
 
     if len(fachstellen) > 1 or weitere_pvog_stellen:
         hinweise.append(

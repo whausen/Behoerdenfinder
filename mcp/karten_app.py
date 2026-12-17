@@ -230,3 +230,13 @@ apps.add_html_resource(
     csp=ResourceCsp(resource_domains=["https://sgx.geodatenzentrum.de"], connect_domains=["https://sgx.geodatenzentrum.de"]),
     prefers_border=True,
 )
+
+
+MAP043_RESOURCE_URI = "ui://behoerdenfinder/v043/karte.html"
+apps.add_html_resource(
+    MAP043_RESOURCE_URI,
+    (Path(__file__).parent / "ui" / "karte043.html").read_text(encoding="utf-8"),
+    title="Behördenfinder DEV – GemFA-Adressregeln",
+    csp=ResourceCsp(resource_domains=["https://sgx.geodatenzentrum.de"], connect_domains=["https://sgx.geodatenzentrum.de"]),
+    prefers_border=True,
+)

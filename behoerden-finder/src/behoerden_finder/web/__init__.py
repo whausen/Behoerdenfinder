@@ -103,6 +103,9 @@ class App:
             return 400, {"fehler": str(exc)}
         except Exception as exc:     # z. B. Elasticsearch nicht gestartet
             return 503, {"fehler": f"{type(exc).__name__}: {exc}"}
+        if coords is not None and result.get("standort") and adresse:
+            result["standort"]["anzeige_name"] = adresse
+            result["standort"]["quelle"] = geocoder
         leistung = result.get("leistung") or {}
         if leistung.get("leistungsschluessel"):
             try:
@@ -114,7 +117,7 @@ class App:
         ergaenze(result, self.pvog, self.options.dsn, resolve_fn=self.resolve_fn)
         from ..gemfa_adresse import ergaenze as gemfa_ergaenze
         gemfa_ergaenze(result)
-        result["version"] = "0.4.2"
+        result["version"] = "0.4.3"
         return 200, decorate(result)
 
     def details(self, payload: dict) -> tuple[int, dict]:
