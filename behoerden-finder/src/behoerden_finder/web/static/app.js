@@ -17,12 +17,13 @@ let auswahl = -1;
 
 // --- Karte -------------------------------------------------------------------------------------------------
 const karte = L.map("karte", { zoomControl: true }).setView([51.1, 10.4], 6);
-L.tileLayer(TOPPLUS_GRAU, {
+const topplusGrau = L.tileLayer(TOPPLUS_GRAU, {
   maxZoom: 18,
   attribution: '&copy; <a href="https://www.bkg.bund.de">BKG</a> (' + new Date().getFullYear() +
     ') <a href="https://www.govdata.de/dl-de/by-2-0">dl-de/by-2-0</a>, ' +
     '<a href="https://sgx.geodatenzentrum.de/web_public/gdz/datenquellen/datenquellen_topplusopen.html">Datenquellen</a>',
 }).addTo(karte);
+const topplusFarbe = L.tileLayer(TOPPLUS_GRAU.replace('/web_grau/', '/web/'), {...topplusGrau.options});
 karte.createPane("zustGebiete"); karte.getPane("zustGebiete").style.zIndex = "410";
 karte.createPane("zustPunkte"); karte.getPane("zustPunkte").style.zIndex = "460";
 const gebietsAttribution = new Set();
@@ -31,7 +32,7 @@ const fachstellenEbene = L.featureGroup().addTo(karte);
 const fachstellenKeys = new Set();
 const fachstellenDaten = [];
 
-L.control.layers({}, {
+L.control.layers({"TopPlusOpen – Grau": topplusGrau, "TopPlusOpen – Farbe": topplusFarbe}, {
   "Zuständigkeitsgebiete und Anfrageort": ebene,
   "Fachlich zugeordnete Stellen": fachstellenEbene
 }).addTo(karte);
