@@ -2,7 +2,7 @@
 // Behördenfinder – Oberfläche. Ruft /api/suche und /api/vorschlaege des lokalen Servers auf.
 
 const TOPPLUS_GRAU = "https://sgx.geodatenzentrum.de/wmts_topplus_open/tile/1.0.0/web_grau/default/WEBMERCATOR/{z}/{y}/{x}.png";
-const FLAECHE = { color: "#1746a2", weight: 3, fillColor: "#3979dc", fillOpacity: 0.28 };
+const FLAECHE = { color: "#007c84", weight: 2, fillColor: "#00a0aa", fillOpacity: 0.25 };
 const QUELLE_TEXT = {
   matcher: ["amtliche Daten (FIM/PVOG)", true],
   vorgegeben: ["ausgewählt", true],

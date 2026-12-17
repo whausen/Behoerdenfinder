@@ -45,3 +45,7 @@ test("only verified areas are drawn and postal addresses are excluded",()=>{
  assert.match(script,/m\.territorial_match_verified === true/);
  assert.match(script,/stelle\.besuchbar === false/);
 });
+
+test("team turquoise area style",()=>{
+ assert.ok(script.includes('const FLAECHE = { color: "#007c84", weight: 2, fillColor: "#00a0aa", fillOpacity: 0.25 };'));
+});
