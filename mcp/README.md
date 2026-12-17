@@ -78,3 +78,8 @@ Syntax- und Parser-Regressionstest: `node --test mcp/test_karte038.cjs`. Manuell
 Drei getrennte Popup-Typen: räumliche Zuständigkeitsfläche (Anliegen, Gebietszuordnung, kurze Quelle), PVOG-Fachstelle bzw. weiterer Ansprechpunkt (amtlicher Name, Adresse, Telefon, E-Mail, Öffnungszeiten, tatsächlich gelieferte Online-Dienste und Route), Anfrageort (Anliegen und Genauigkeit). Vollständige Quellen- und Lizenzinformationen bleiben unterhalb der Karte in einem aufklappbaren Bereich; Quellenvermerke bleiben zusätzlich sichtbar. Keine Änderung der fachlichen Ermittlung oder der Webanwendung 0.1.1.
 
 Prüfung: `node --test mcp/test_karte039.cjs`. Manuell alle drei Popup-Typen bei Hund anmelden Mainz prüfen; bei Scheidung Mainz ohne PVOG-Fachstelle keine Kontakte oder Online-Dienste erfinden.
+
+
+## DEV 0.3.10 – Einheitliche Kartenfarben
+
+Zuständigkeitsflächen wie in der ursprünglichen Team-Webanwendung und Web DEV 0.1.3: Rand #007c84 (2 px), Füllung #00a0aa (25 % Deckkraft). Anfrageort blau, PVOG-Fachstelle grün, weitere Stelle dunkeltürkis; Legende und Popup-Akzente angeglichen. Bürgerorientierte Popup-Inhalte und Datenverarbeitung unverändert. Test: `node --test mcp/test_karte0310.cjs`.
