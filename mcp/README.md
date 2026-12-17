@@ -71,3 +71,10 @@ Die MCP-Komponente befindet sich im Verzeichnis `mcp/`.
 Eigene MCP-App (`ui://behoerdenfinder/v038/karte.html`) mit getrennten Leaflet-Ebenen für verifizierte Polygon-/MultiPolygon-Flächen und Punktstandorte. Anzeige zählt tatsächlich hinzugefügte Flächen; Datenquellen stehen unter der Karte. Keine zusätzliche reine Punktkarte als Flächenersatz. Bei fehlender App-Unterstützung DEV-Webanwendung öffnen und Anliegen/Adresse erneut eingeben. Die Webanwendung selbst bleibt auf 0.1.1.
 
 Syntax- und Parser-Regressionstest: `node --test mcp/test_karte038.cjs`. Manuelle Abnahme im aktualisierten MCP-Connector: Hund anmelden Mainz (PVOG + VG25/GEMFA) und Scheidung beantragen Mainz (BZB Open); in der eigenen App muss jeweils „1 von 1 belegten Zuständigkeitsflächen gezeichnet“ erscheinen und die Fläche sichtbar sein. Ein erfolgreicher Healthcheck oder GeoJSON-Transfer allein ist keine visuelle Abnahme.
+
+
+## DEV 0.3.9 – Bürgerorientierte Karten-Popups
+
+Drei getrennte Popup-Typen: räumliche Zuständigkeitsfläche (Anliegen, Gebietszuordnung, kurze Quelle), PVOG-Fachstelle bzw. weiterer Ansprechpunkt (amtlicher Name, Adresse, Telefon, E-Mail, Öffnungszeiten, tatsächlich gelieferte Online-Dienste und Route), Anfrageort (Anliegen und Genauigkeit). Vollständige Quellen- und Lizenzinformationen bleiben unterhalb der Karte in einem aufklappbaren Bereich; Quellenvermerke bleiben zusätzlich sichtbar. Keine Änderung der fachlichen Ermittlung oder der Webanwendung 0.1.1.
+
+Prüfung: `node --test mcp/test_karte039.cjs`. Manuell alle drei Popup-Typen bei Hund anmelden Mainz prüfen; bei Scheidung Mainz ohne PVOG-Fachstelle keine Kontakte oder Online-Dienste erfinden.
