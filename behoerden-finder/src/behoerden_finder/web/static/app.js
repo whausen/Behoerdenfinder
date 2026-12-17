@@ -604,6 +604,15 @@ async function zeige(d) {
       el("p", {text: h}))));
   }
 
+  if(d.finanzamtsgebiete_de){
+    const f=d.finanzamtsgebiete_de;
+    const block=el("details",{class:"leistung"},el("summary",{text:"Finanzamtszuständigkeitsgebiete Deutschland – Geodaten"}));
+    block.append(el("p",{text:"Bundesweiter Datenbestand (DEV); mögliche Abdeckungslücken."}));
+    if(f.quality)block.append(el("p",{text:`Flächenabdeckung: ${Number(f.quality.coverage_percent).toFixed(2)} % · ${f.quality.n} Gebietsobjekte`}));
+    block.append(el("p",{},el("a",{href:"/api/geodaten/finanzamtsgebiete.geojson",download:"finanzamtsgebiete-de.geojson",text:"GeoJSON herunterladen"})));
+    block.append(el("p",{},link("/api/geodaten/finanzamtsgebiete.json","Metadaten und Qualitätsbericht")));
+    teile.push(block);
+  }
   teile.push(technik);
   out.replaceChildren(...teile, ...ergaenzungen);
   karte.invalidateSize({pan:false});

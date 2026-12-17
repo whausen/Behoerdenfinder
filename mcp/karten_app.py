@@ -260,3 +260,6 @@ apps.add_html_resource(MAP051_RESOURCE_URI,(Path(__file__).parent / "ui" / "kart
 
 MAP052_RESOURCE_URI = "ui://behoerdenfinder/v052/karte.html"
 apps.add_html_resource(MAP052_RESOURCE_URI,(Path(__file__).parent / "ui" / "karte052.html").read_text(encoding="utf-8"),title="Behördenfinder DEV – flächendeckende Gebiete",csp=ResourceCsp(resource_domains=["https://sgx.geodatenzentrum.de"],connect_domains=["https://sgx.geodatenzentrum.de"]),prefers_border=True)
+
+MAP060_RESOURCE_URI = "ui://behoerdenfinder/v060/karte.html"
+apps.add_html_resource(MAP060_RESOURCE_URI,(Path(__file__).parent / "ui" / "karte060.html").read_text(encoding="utf-8"),title="Behördenfinder DEV – bundesweite Geodaten",csp=ResourceCsp(resource_domains=["https://sgx.geodatenzentrum.de"],connect_domains=["https://sgx.geodatenzentrum.de"]),prefers_border=True)

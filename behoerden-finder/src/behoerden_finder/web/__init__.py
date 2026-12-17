@@ -125,7 +125,12 @@ class App:
         berlin_hund_online(result)
         from ..gemfa_flaechen import lookup as derived_lookup
         derived_lookup(result, self.options.dsn)
-        result["version"] = "0.5.2"
+        if (result.get("kategorie") or {}).get("id") == "finanzamt":
+            from ..finanzamt_bund import dataset_info
+            info = dataset_info()
+            if info:
+                result["finanzamtsgebiete_de"] = info
+        result["version"] = "0.6.0"
         return 200, decorate(result)
 
     def abgleich(self, payload: dict) -> tuple[int, dict]:
@@ -282,6 +287,14 @@ def make_handler(app: App):
 
         def do_GET(self):
             url = urlparse(self.path)
+            from ..finanzamt_bund import DOWNLOAD, METADATA, export_directory
+            if url.path in (DOWNLOAD, METADATA):
+                path = export_directory() / ("finanzamtsgebiete.geojson" if url.path == DOWNLOAD else "finanzamtsgebiete.json")
+                try:
+                    body = path.read_bytes()
+                except OSError:
+                    return self._json(404, {"fehler":"Geodatensatz noch nicht erzeugt"})
+                return self._send(200, body, "application/geo+json" if url.path == DOWNLOAD else "application/json; charset=utf-8")
             if url.path == "/api/vorschlaege":
                 q = parse_qs(url.query).get("q", [""])[0]
                 return self._json(*app.suggest(q))

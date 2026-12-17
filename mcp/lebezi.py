@@ -444,6 +444,7 @@ def finde_verwaltungsleistung(
         "standort": standort,
         "kategorie": kategorie,
         "gemfa_adresse": d.get("gemfa_adresse"),
+        "finanzamtsgebiete_de": d.get("finanzamtsgebiete_de"),
         "abweichende_pvog_quellenhinweise": [{"name": f.get("name"), "organisation_id": f.get("organisation_id")} for f in abweichende_pvog],
         "pvog_abfrage": pvog_statistik,
         "entfernungsmethode": "Luftlinie (Haversine), km",
