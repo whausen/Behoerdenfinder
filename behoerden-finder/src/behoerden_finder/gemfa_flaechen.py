@@ -230,33 +230,68 @@ def lookup(result, dsn=None):
     if not s or any(m.get("territorial_match_verified") is True and m.get("match_type") != "pvog_ars_boundary"
                     for m in z.get("matches") or []):
         return
+    if s.get("mehrdeutig"):
+        return
     from behoerden_resolver.db import connect
+    info = result.get("gemfa_adresse") or {}
+    candidates = info.get("kandidaten") or []
+    ids = {x.get("bufa_nr") for x in candidates if x.get("bufa_nr")}
+    precision = s.get("genauigkeit")
+    city = precision == "ort"
     try:
         with connect(dsn) as conn:
             if not conn.execute("SELECT to_regclass('behoerden.gemfa_derived_dev') AS t").fetchone()["t"]:
                 return
-            rows = conn.execute("""SELECT bufa_nr,name,metadata,ST_AsGeoJSON(geom)::jsonb AS geometry
-                FROM behoerden.gemfa_derived_dev WHERE ST_Covers(geom,ST_SetSRID(ST_Point(%s,%s),4326))""",
+            municipalities = conn.execute("""SELECT DISTINCT b.properties->>'ags' AS ags
+                FROM behoerden.boundaries b JOIN behoerden.gemfa_derived_dev d
+                ON d.ags=b.properties->>'ags' WHERE b.source_id='vg25_gem'
+                AND ST_Covers(b.geom,ST_SetSRID(ST_Point(%s,%s),4326))""",
                 (s["lon"],s["lat"])).fetchall()
+            if len(municipalities) != 1:
+                return
+            ags = municipalities[0]["ags"]
+            rows = conn.execute("""SELECT bufa_nr,name,metadata,
+                ST_AsGeoJSON(geom,15)::jsonb AS geometry
+                FROM behoerden.gemfa_derived_dev WHERE ags=%s ORDER BY bufa_nr""",
+                (ags,)).fetchall()
     except Exception:
         return
-    candidates = (result.get("gemfa_adresse") or {}).get("kandidaten") or []
-    ids = {x.get("bufa_nr") for x in candidates}
-    # A street-only or city-only location is not an address-level determination.
-    if len(rows) != 1 or (ids and rows[0]["bufa_nr"] not in ids):
+    if not city:
+        # Never select an office based on an arbitrary street or address centroid.
+        if not ids:
+            return
+        rows = [r for r in rows if r["bufa_nr"] in ids]
+    elif ids:
+        rows = [r for r in rows if r["bufa_nr"] in ids]
+    if not rows:
         return
-    r = rows[0]
-    meta = r["metadata"]
-    derived = {"source_id":SOURCE,"source_key":r["bufa_nr"],"authority_name":r["name"],
-               "geometry":r["geometry"],"properties":{"bufa_nr":r["bufa_nr"],**meta},
-               "match_type":"gemfa_derived","geometry_status":"derived",
-               "territorial_match_verified":False,"derived_spatial_match":True,
-               "case_competence_verified":False,"attribution":"GemFA: BZSt; "+meta["address_source"]+"; BKG VG25",
-               "license":meta["address_license"]+"; VG25 CC BY 4.0","evidence_url":"https://bzst.de/DE/Service/Behoerdenwegweiser/Finanzamtsuche/GemFa/finanzamtsuche_node.html"}
-    z["matches"] = [derived]
+    matches = []
+    for r in rows:
+        meta = r["metadata"]
+        derived = {"source_id":SOURCE,"source_key":r["bufa_nr"],"authority_name":r["name"],
+                   "geometry":r["geometry"],"properties":{"bufa_nr":r["bufa_nr"],**meta},
+                   "match_type":"gemfa_derived","geometry_status":"derived",
+                   "territorial_match_verified":False,"derived_spatial_match":True,
+                   "case_competence_verified":False,"attribution":"GemFA: BZSt; "+meta["address_source"]+"; BKG VG25",
+                   "license":meta["address_license"]+"; VG25 CC BY 4.0","evidence_url":"https://bzst.de/DE/Service/Behoerdenwegweiser/Finanzamtsuche/GemFa/finanzamtsuche_node.html"}
+
+        derived["scope"] = "ort" if city else "adressregel"
+        matches.append(derived)
+    z["matches"] = matches
     z["fallback_used"] = False
+    z["data_status"] = "gemfa_derived"
     result["zustaendigkeit"] = z
-    result.setdefault("hinweise",[]).append(DISCLAIMER)
+    result["hinweise"] = [h for h in result.get("hinweise") or []
+                          if not h.startswith("PVOG-Meldegebiet am Anfrageort")]
+    result["hinweise"].append(DISCLAIMER)
+    if city:
+        result["hinweise"].append("Ortsbezogene Übersicht; der Ortsmittelpunkt bestimmt kein Finanzamt.")
+        if not ids:
+            info["status"] = "ortsuebersicht"
+            info["kandidaten"] = [{"name":r["name"],"bufa_nr":r["bufa_nr"],
+                                  "regel_eindeutig":False} for r in rows]
+            result["gemfa_adresse"] = info
+
 
 
 def main():

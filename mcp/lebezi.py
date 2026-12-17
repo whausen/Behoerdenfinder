@@ -106,7 +106,7 @@ def finde_verwaltungsleistung(
 
     # Bei fehlenden Flächen oder Näherungstreffern:
     # amtliche Fachstellen unabhängig von der Fläche abfragen.
-    if z.get("fallback_used") or not matches:
+    if z.get("fallback_used") or not matches or any(m.get("derived_spatial_match") for m in matches):
         kandidaten = [{
             "authority_name":
                 kategorie.get("label") or kategorie.get("id")

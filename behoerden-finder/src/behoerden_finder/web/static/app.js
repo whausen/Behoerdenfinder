@@ -422,7 +422,7 @@ async function zeige(d) {
   if (d.standort && d.leistung?.leistungsschluessel) {
     // Dieselbe amtliche Detailabfrage wie bisher, jedoch vor dem Rendern der
     // räumlichen Treffer. Kein zweiter Abruf für die Fallback-Darstellung.
-    const kandidaten = treffer.slice(0, 3);
+    const kandidaten = treffer.some(m=>m.derived_spatial_match) ? [{authority_name:kat.label || kat.id || ""}] : treffer.slice(0, 3);
     if (!kandidaten.length) kandidaten.push({authority_name:kat.label || kat.id || ""});
     const alle = new Map(), online = [];
     for (const m of kandidaten) {
@@ -451,7 +451,7 @@ async function zeige(d) {
 
   const gemfa=d.gemfa_adresse;
   if(gemfa){
-    const msgs={adresse_erforderlich:"Bitte Straße, Hausnummer und PLZ ergänzen.",rohexport_fehlt:"GEMFA-Rohexport lokal nicht verfügbar.",rohexport_nicht_lesbar:"GEMFA-Rohexport nicht lesbar.",keine_adressregel:"Keine passende Adressregel gefunden.",adresskandidaten:"Mögliche Finanzämter nach allgemeinen Adressregeln.",adressregel_eindeutig:"Eindeutige allgemeine Adresszuordnung; Sonderzuständigkeiten nicht geprüft."};
+    const msgs={ortsuebersicht:"Alle verfügbaren Finanzamtsgebiete am Ort; bitte Straße und Hausnummer ergänzen.",adresse_erforderlich:"Bitte Straße, Hausnummer und PLZ ergänzen.",rohexport_fehlt:"GEMFA-Rohexport lokal nicht verfügbar.",rohexport_nicht_lesbar:"GEMFA-Rohexport nicht lesbar.",keine_adressregel:"Keine passende Adressregel gefunden.",adresskandidaten:"Mögliche Finanzämter nach allgemeinen Adressregeln.",adressregel_eindeutig:"Eindeutige allgemeine Adresszuordnung; Sonderzuständigkeiten nicht geprüft."};
     info("GemFA",msgs[gemfa.status]||"Keine eindeutige Zuordnung.");
     technik.append(el("a",{class:"navi",href:gemfa.url,target:"_blank",rel:"noopener",text:"Amtliche Finanzamtsuche"}));
     const names=new Set((gemfa.kandidaten||[]).map(f=>normalName(f.name)));
@@ -480,12 +480,12 @@ async function zeige(d) {
   const fachlicheGruppen=gruppiereStandorte(pvogStellen);
   const ergebnisBlock=el("section",{class:"zust-ergebnis"});
   if (pvogStellen.length) {
-    ergebnisTitel.textContent = "Zuständige Stelle";
+    ergebnisTitel.textContent = gemfa?.status==="ortsuebersicht" ? "Mögliche zuständige Stellen" : "Zuständige Stelle";
     info("Fachliche Quelle","Portalverbund (PVOG)");
     info("PVOG-Organisationen",pvogStellen.length);
     info("Behördenstandorte (gruppiert)",fachlicheGruppen.filter(f=>f.adresse&&standortKoordinaten(f)&&f.besuchbar!==false&&String(f.adresstyp||"").toLowerCase()!=="postanschrift").length);
     info("Anzeigepriorität","Spezifischere Organisation zuerst; keine amtliche Rangfolge.");
-    const fachBlock=el("div",{class:"zust-fach"},el("h3",{class:"quellen-zeile"},"Fachlich zuständige Stelle",quellenBadge("PVOG")));
+    const fachBlock=el("div",{class:"zust-fach"},el("h3",{class:"quellen-zeile"},gemfa?.status==="ortsuebersicht"?"Fachlich zugeordnete Stellen (Ortsübersicht)":"Fachlich zuständige Stelle",quellenBadge("PVOG")));
     for (const f of fachlicheGruppen) {
       fachBlock.append(el("div",{class:"behoerde"},kartenPopup(f,{...popupKontext,ohneKicker:true},"office")));
     }
@@ -502,7 +502,7 @@ async function zeige(d) {
     ergebnisBlock.prepend(gebietsBlock);
   }
 
-  for (const m of treffer.slice(0, 5)) {
+  for (const m of (treffer.some(m=>m.derived_spatial_match) ? treffer : treffer.slice(0, 5))) {
     const k = m.kontakt || {};
     const statusMarke = el("span", { class: "status" });
     const karteEintrag = el("div", { class: pvogStellen.length ? "gebiet-eintrag" : "behoerde" }, el("div",{class:"quellen-zeile"},el(pvogStellen.length?"strong":"h3", { text: gebietsAnzeige(m) }),m.derived_spatial_match?quellenBadge("Geodaten (abgeleitet)"):m.territorial_match_verified===true?quellenBadge("Geodaten"):null,m.match_type==="pvog_ars_boundary"?quellenBadge("PVOG-ARS"):null,statusMarke));
@@ -559,7 +559,7 @@ async function zeige(d) {
     if(pvogStellen.length){
       // Eine Verwaltungsgebietszuordnung ist keine zweite fachliche Anlaufstelle.
       if(m.match_type==="pvog_ars_boundary")karteEintrag.append(el("p",{class:"quelle",text:"PVOG-Meldegebiet am Anfrageort (BKG VG25) – keine vollständige Fachbezirksabgrenzung."}));
-      if(m.territorial_match_verified!==true)karteEintrag.append(el("p",{class:"quelle",text:"Räumlicher Kandidat; Gebietszuordnung nicht bestätigt."}));
+      if(m.territorial_match_verified!==true)karteEintrag.append(el("p",{class:"quelle",text:m.scope==="ort"?"Abgeleitetes Gebiet der Ortsübersicht; keine Einzelfallzuständigkeit.":"Räumlicher Kandidat; Gebietszuordnung nicht bestätigt."}));
       info("Räumliche Zuordnung", "Gebietszuordnung ist keine Bestätigung der Einzelfallzuständigkeit.");
     }else if(!gemfaAktiv && !m.derived_spatial_match && m.match_type!=="pvog_ars_boundary"){
       karteEintrag.append(extra,navi);

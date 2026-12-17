@@ -7,14 +7,18 @@ def normalname(value):
     return " ".join(re.findall(r"\w+", unicodedata.normalize("NFKC", str(value or "")).casefold()))
 
 
+def office_name(value):
+    return normalname(re.sub(r"\s*\(Hundesteuerstelle\)\s*$", "", str(value or ""), flags=re.I))
+
+
 def gemfa_abgleich(gemfa, stellen):
-    names = {normalname(f.get("name")) for f in (gemfa or {}).get("kandidaten") or []}
+    names = {office_name(f.get("name")) for f in (gemfa or {}).get("kandidaten") or []}
     names.discard("")
     if not names:
         return {"aktiv": False, "stellen": list(stellen), "abweichende": []}
     return {"aktiv": True,
-            "stellen": [s for s in stellen if normalname(s.get("name")) in names],
-            "abweichende": [s for s in stellen if normalname(s.get("name")) not in names]}
+            "stellen": [s for s in stellen if office_name(s.get("name")) in names],
+            "abweichende": [s for s in stellen if office_name(s.get("name")) not in names]}
 
 
 def sichere_online(leistung):
@@ -42,4 +46,27 @@ def online_bereinigen(leistung):
     det = (leistung or {}).get("details") or {}
     if "online" in det:
         links = sichere_online(leistung)
-        det["online"] = {"moeglich": bool(links), "links": links, "hinweis": None}
+        det["online"] = {"moeglich": bool(links) or (not det.get("fallback") and (det.get("online") or {}).get("moeglich") is True), "links": links, "hinweis": None}
+
+
+def berlin_hund_online(result):
+    """Regional official service reference, not a generic guessed online link."""
+    leistung = result.get("leistung") or {}
+    standort = result.get("standort") or {}
+    if standort.get("mehrdeutig") or "berlin" not in normalname(standort.get("anzeige_name")).split():
+        return
+    if not (13.08 < float(standort.get("lon") or 0) < 13.77 and 52.33 < float(standort.get("lat") or 0) < 52.68):
+        return
+    if normalname(leistung.get("titel")) not in {"hund anmelden", "hund steuerlich anmelden", "hundehaltung hund steuerlich anmelden"}:
+        return
+    det = leistung.setdefault("details", {})
+    # The official portal confirms registration also fulfils the tax notification.
+    online = det.setdefault("online", {})
+    links = online.setdefault("links", [])
+    uri = "https://service.berlin.de/dienstleistung/330785/"
+    if not any(x.get("uri") == uri for x in links):
+        links.append({"titel":"Hund im Berliner Hunderegister anmelden (amtliche Leistungsseite)",
+                      "uri":uri,"quelle":"Service Berlin"})
+    online["moeglich"] = True
+    det["gefunden"] = True
+    det["fallback"] = False

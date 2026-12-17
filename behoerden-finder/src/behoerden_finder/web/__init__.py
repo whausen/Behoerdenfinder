@@ -121,9 +121,11 @@ class App:
         gemfa_ergaenze(result)
         from ..ergebnis_abgleich import online_bereinigen
         online_bereinigen(result.get("leistung"))
+        from ..ergebnis_abgleich import berlin_hund_online
+        berlin_hund_online(result)
         from ..gemfa_flaechen import lookup as derived_lookup
         derived_lookup(result, self.options.dsn)
-        result["version"] = "0.5.0"
+        result["version"] = "0.5.1"
         return 200, decorate(result)
 
     def abgleich(self, payload: dict) -> tuple[int, dict]:
