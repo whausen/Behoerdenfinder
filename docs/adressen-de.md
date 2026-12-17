@@ -17,3 +17,5 @@ CSV-Profil benötigt state, source, url, license, attribution, format=csv, crs, 
 delimiter und encoding falls abweichend. fields mappt normalisierte Namen auf Quellspalten.
 Keine implizite PLZ-Ergänzung. Fehlende AGS/ARS bleiben null. Duplikate oder ungültige Zeilen
 führen zum Rollback. Eine vollständige Landesabdeckung wird erst nach unabhängiger Prüfung behauptet.
+
+Unvollständige Straßen-/Hausnummernangaben bleiben NULL und werden gezählt. Original-ID und gültige Punktgeometrie bleiben Pflicht. Die Vollständigkeit der Adressfelder ist keine nachgewiesene GemFA-Zuordnung.

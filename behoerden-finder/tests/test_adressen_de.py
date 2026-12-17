@@ -14,3 +14,13 @@ class AddressTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             normalize({"adressid":"123","str_name":"Teststraße","hnr":"7"},
                       (0,0),BERLIN,lambda x,y:(x,y))
+
+    def test_incomplete_address_preserved(self):
+        row=normalize({"adressid":"123","plz":"10117"},
+                      (13.39,52.52),BERLIN,lambda x,y:(x,y))
+        self.assertIsNone(row[5])
+        self.assertIsNone(row[7])
+
+    def test_missing_identifier_rejected(self):
+        with self.assertRaises(ValueError):
+            normalize({"plz":"10117"},(13.39,52.52),BERLIN,lambda x,y:(x,y))

@@ -34,8 +34,9 @@ def normalize(props, xy, config, project):
     fields = config["fields"]
     values = {k:text(props.get(fields[k])) if k in fields else
               text(config.get("constants",{}).get(k)) for k in FIELDS}
-    if not values["source_id"] or not values["strasse"] or not values["hausnummer"]:
-        raise ValueError("ID, Straße oder Hausnummer fehlt")
+    # Incomplete address attributes are source facts, not corrupt geometries.
+    if not values["source_id"]:
+        raise ValueError("Originalidentifikator fehlt")
     if values["plz"] and not re.fullmatch(r"[0-9]{5}",values["plz"]):
         raise ValueError("Ungültige PLZ")
     for k,n in (("ags",8),("ars",12)):
@@ -72,9 +73,10 @@ def records(path, config):
 def schema(conn):
     conn.execute("""CREATE TABLE IF NOT EXISTS behoerden.adressen_de (
       bundesland text NOT NULL, source_id text NOT NULL, ags text, ars text, plz text,
-      ort text, strasse text NOT NULL, strassenschluessel text, hausnummer text NOT NULL,
+      ort text, strasse text, strassenschluessel text, hausnummer text,
       hausnummerzusatz text, datenstand text, geom geometry(Point,4326) NOT NULL,
       quelle text NOT NULL, lizenz text NOT NULL, PRIMARY KEY(bundesland,source_id))""")
+    conn.execute("ALTER TABLE behoerden.adressen_de ALTER COLUMN strasse DROP NOT NULL, ALTER COLUMN hausnummer DROP NOT NULL")
     conn.execute("""CREATE TABLE IF NOT EXISTS behoerden.adressen_de_import (
       bundesland text PRIMARY KEY, metadata jsonb NOT NULL)""")
     conn.execute("CREATE INDEX IF NOT EXISTS adressen_de_geom_idx ON behoerden.adressen_de USING gist(geom)")
@@ -121,6 +123,10 @@ def import_file(path, config, dsn=None, expected=None):
                 counts["without_plz"]+=int(row[3] is None)
                 counts["without_ags"]+=int(row[1] is None)
                 counts["without_ars"]+=int(row[2] is None)
+                counts["without_street"]+=int(row[5] is None)
+                counts["without_house_number"]+=int(row[7] is None)
+                counts["address_fields_complete"]+=int(all(row[i] is not None for i in (3,5,7)))
+                counts["address_fields_incomplete"]+=int(any(row[i] is None for i in (3,5,7)))
                 if counts["read"]%50000==0:
                     print("Gelesen:",counts["read"],"akzeptiert:",counts["accepted"],flush=True)
         if expected is not None and counts["read"]!=expected:
@@ -132,12 +138,20 @@ def import_file(path, config, dsn=None, expected=None):
         conn.execute("""CREATE TEMP TABLE adr_state ON COMMIT DROP AS
           SELECT ST_UnaryUnion(ST_Collect(geom)) AS g FROM behoerden.boundaries
           WHERE source_id='vg25_gem' AND left(properties->>'ags',2)=%s""",(state,))
-        outside=conn.execute("""SELECT count(*) AS n FROM adr_stage a CROSS JOIN adr_state s
-          WHERE s.g IS NULL OR NOT ST_Covers(s.g,ST_SetSRID(ST_Point(a.x,a.y),4326))""").fetchone()["n"]
+        print("Landesgrenze prüfen:",state,flush=True)
+        conn.execute("""CREATE TEMP TABLE adr_state_parts ON COMMIT DROP AS
+          SELECT ST_Subdivide(g,256) AS g FROM adr_state WHERE g IS NOT NULL""")
+        conn.execute("CREATE INDEX adr_state_parts_gix ON adr_state_parts USING gist(g)")
+        conn.execute("ANALYZE adr_state_parts")
+        outside=conn.execute("""SELECT count(*) AS n FROM adr_stage a
+          WHERE NOT EXISTS (SELECT 1 FROM adr_state_parts s
+            WHERE s.g && ST_SetSRID(ST_Point(a.x,a.y),4326)
+              AND ST_Covers(s.g,ST_SetSRID(ST_Point(a.x,a.y),4326)))""").fetchone()["n"]
         counts["outside_vg25"]=outside
         # Preserve source points (boundary vintages may differ); report, not silently discard.
         if outside/max(1,counts["accepted"])>.01:
             raise ValueError("Mehr als 1 % außerhalb VG25-Landesgrenze; Profil prüfen")
+        print("Landesbestand speichern:",state,flush=True)
         conn.execute("DELETE FROM behoerden.adressen_de WHERE bundesland=%s",(state,))
         conn.execute("""INSERT INTO behoerden.adressen_de
           SELECT %s,source_id,ags,ars,plz,ort,strasse,strassenschluessel,hausnummer,
