@@ -106,6 +106,7 @@ SH = {"state":"01","source":"Hauskoordinaten aus ALKIS ohne PLZ-Abgleich Schlesw
       "concat_fields":{"_ags":["landschl","regbezschl","kreisschl","gmdschl"]},
       "fields":{"source_id":"oid","ags":"_ags","ort":"gmd","strasse":"str",
                 "strassenschluessel":"strschl","hausnummer":"hnr","hausnummerzusatz":"adz","plz":"postplz"},
+      "invalid_plz_policy":"null_and_report",
       "plz_note":"ALKIS-Information, nicht mit Deutsche Post AG abgeglichen",
       "format_description":"Datenformat_HK_aus_ALKIS_ohne_PLZ_Abgleich_04_2023.pdf"}
 FIELDS = ("source_id","ags","ars","plz","ort","strasse","strassenschluessel",
@@ -124,7 +125,10 @@ def normalize(props, xy, config, project):
     if not values["source_id"]:
         raise ValueError("Originalidentifikator fehlt")
     if values["plz"] and not re.fullmatch(r"[0-9]{5}",values["plz"]):
-        raise ValueError("Ungültige PLZ")
+        if config.get("invalid_plz_policy")=="null_and_report":
+            values["plz"]=None
+        else:
+            raise ValueError("Ungültige PLZ")
     for k,n in (("ags",8),("ars",12)):
         v=values[k]
         if v and (not re.fullmatch(r"[0-9]{"+str(n)+r"}",v) or not v.startswith(config["state"])):
@@ -291,6 +295,7 @@ def import_file(path, config, dsn=None, expected=None, expected_total=None, refe
     project=Transformer.from_crs(config["crs"],4326,always_xy=True).transform
     counts=Counter()
     errors=Counter()
+    invalid_plz_details=[]
     municipality_counts=Counter()
     print("Import:",state,path,flush=True)
     with connect(dsn) as conn:
@@ -316,6 +321,10 @@ def import_file(path, config, dsn=None, expected=None, expected_total=None, refe
                 except (ValueError,TypeError,IndexError) as exc:
                     errors[str(exc)[:150]]+=1
                     continue
+                raw_plz=text(props.get(config["fields"].get("plz")))
+                if raw_plz and row[3] is None:
+                    counts["invalid_plz_normalized"]+=1
+                    invalid_plz_details.append({"source_row":counts["source_total"],"source_id":row[0],"ags":row[1],"original_plz":raw_plz,"normalized_plz":None})
                 copy.write_row(row)
                 if reference_counts is not None:
                     municipality_counts[row[1]]+=1
@@ -369,7 +378,8 @@ def import_file(path, config, dsn=None, expected=None, expected_total=None, refe
           (state,config["source"],config["license"]))
         meta={"state":state,"source":config,"sha256":sha.hexdigest(),"file":str(path),
               "imported_at":datetime.now(timezone.utc).isoformat(),"counts":dict(counts),
-              "complete":None,"expected_source_count":expected}
+              "complete":None,"expected_source_count":expected,
+              "quality_issues":{"invalid_plz":invalid_plz_details}}
         conn.execute("""INSERT INTO behoerden.adressen_de_import VALUES (%s,%s)
           ON CONFLICT(bundesland) DO UPDATE SET metadata=excluded.metadata""",(state,Jsonb(meta)))
     (folder/"import.json").write_text(json.dumps(meta,ensure_ascii=False,indent=2),encoding="utf-8")
