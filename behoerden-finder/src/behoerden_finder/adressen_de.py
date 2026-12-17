@@ -75,6 +75,13 @@ MV = {"state":"13","source":"Hauskoordinaten light MV (ALKIS)",
           "fields":{"source_id":"oid","ags":"_ags","ort":"gmd","strasse":"str",
                     "strassenschluessel":"strschl","hausnummer":"hnr",
                     "hausnummerzusatz":"adz","plz":"postplz","datenstand":"akt"}}
+ST = {**{k:v for k,v in MV.items() if k not in ("service_feed","dataset_feed")},
+      "state":"15","source":"Gebäudereferenzen Sachsen-Anhalt (ALKIS)",
+      "url":"https://www.geodatenportal.sachsen-anhalt.de/gfds/de/gdp-open-data.html",
+      "metadata_url":"https://geodatenportal.sachsen-anhalt.de/gfds/de/gdp-amtliche-hauskoordinaten-lsa.html",
+      "download_method":"manual_portal_zip","license":"dl-de/by-2-0",
+      "attribution":"Landesamt für Vermessung und Geoinformation Sachsen-Anhalt",
+      "crs":25832,"zone":"32"}
 FIELDS = ("source_id","ags","ars","plz","ort","strasse","strassenschluessel",
           "hausnummer","hausnummerzusatz","datenstand")
 
@@ -355,6 +362,9 @@ def main():
     mv=sub.add_parser("mv")
     mv.add_argument("--file",type=Path,required=True)
     mv.add_argument("--expected",type=int,required=True)
+    st=sub.add_parser("st")
+    st.add_argument("--file",type=Path,required=True)
+    st.add_argument("--expected",type=int,required=True)
     i=sub.add_parser("import")
     i.add_argument("--file",type=Path,required=True)
     i.add_argument("--profile",type=Path,required=True)
@@ -364,7 +374,7 @@ def main():
     if args.action=="status":
         print(json.dumps(status(args.dsn),ensure_ascii=False,indent=2))
     else:
-        config=BERLIN if args.action=="berlin" else dict(SAXONY) if args.action=="sachsen" else BRANDENBURG if args.action=="brandenburg" else NRW if args.action=="nrw" else HESSEN if args.action=="hessen" else MV if args.action=="mv" else json.loads(args.profile.read_text())
+        config=BERLIN if args.action=="berlin" else dict(SAXONY) if args.action=="sachsen" else BRANDENBURG if args.action=="brandenburg" else NRW if args.action=="nrw" else HESSEN if args.action=="hessen" else MV if args.action=="mv" else ST if args.action=="st" else json.loads(args.profile.read_text())
         if args.action=="sachsen":
             match=re.fullmatch(r"hk_sn_adressen_(\d{4})(\d{2})(\d{2})\.txt",args.file.name)
             if match:
