@@ -31,11 +31,24 @@ def dataset_info():
 
 
 def build(dsn=None):
+    from .gemfa_flaechen import BuildProgress
+    progress = BuildProgress()
+    progress.worker.start()
+    try:
+        _build(dsn, progress)
+    finally:
+        progress.stop.set()
+        progress.worker.join()
+
+
+def _build(dsn, progress):
     from behoerden_resolver.db import connect
     from psycopg.types.json import Jsonb
     folder = export_directory()
     folder.mkdir(parents=True, exist_ok=True)
     with connect(dsn) as conn:
+        progress.stage("[1/7] Quelldaten laden und validieren")
+        conn.execute("SET LOCAL max_parallel_workers_per_gather=0")
         conn.execute("SELECT pg_advisory_xact_lock(hashtext('finanzamt_bund_dev'))")
         conn.execute("""CREATE TABLE IF NOT EXISTS behoerden.finanzamt_bund_dev (
           id text PRIMARY KEY, bufa_nr text, name text NOT NULL, source_id text NOT NULL,
@@ -54,7 +67,7 @@ def build(dsn=None):
             a.authority_name,a.source_id,
             CASE WHEN a.source_id='gemfa_vg25' THEN 'municipality_assignment' ELSE 'official' END,
             CASE WHEN a.source_id='gemfa_vg25' THEN 3 ELSE 1 END,
-            ST_ReducePrecision(ST_Transform(a.geom,3035),0.01),
+            ST_ReducePrecision(ST_CollectionExtract(ST_MakeValid(ST_Transform(a.geom,3035)),3),0.01),
             jsonb_build_object('source_key',a.source_key,'source_date',a.source_date,
               'evidence_url',a.evidence_url,'license',i.manifest->'source'->>'license',
               'license_url',i.manifest->'source'->>'license_url',
@@ -64,43 +77,50 @@ def build(dsn=None):
         if conn.execute("SELECT to_regclass('behoerden.gemfa_derived_dev') AS t").fetchone()["t"]:
             conn.execute("""INSERT INTO fa_input
               SELECT 'derived:'||ags||':'||bufa_nr,bufa_nr,name,'gemfa_adresspunkte_derived',
-                'derived',2,ST_ReducePrecision(ST_Transform(geom,3035),0.01),metadata
+                'derived',2,ST_ReducePrecision(ST_CollectionExtract(ST_MakeValid(ST_Transform(geom,3035)),3),0.01),metadata
               FROM behoerden.gemfa_derived_dev
               WHERE metadata->>'coverage_mode'='full_municipality'""")
         counts = conn.execute("SELECT source_id,count(*) AS n FROM fa_input GROUP BY source_id").fetchall()
         print("Quellen:",counts,flush=True)
         if not counts:
             raise ValueError("Keine Finanzamtsgeometrien vorhanden")
-        conn.execute("""CREATE TEMP TABLE fa_masks ON COMMIT DROP AS
-          SELECT priority, ST_Union(g,0.01) AS g FROM fa_input GROUP BY priority""")
-        # Priority is source-level, never arbitrary within one source tier.
-        # Official geometry remains unchanged apart from precision/CRS;
-        # lower priority fallback is clipped only in covered areas.
+        progress.stage("[2/7] Räumlichen Index vorbereiten")
+        conn.execute("CREATE INDEX fa_input_gix ON fa_input USING gist(g)")
+        conn.execute("ANALYZE fa_input")
+        progress.stage("[3/7] Vorrangflächen lokal verschneiden")
+        # Only intersecting higher-priority source polygons enter the local mask.
         conn.execute("""CREATE TEMP TABLE fa_parts ON COMMIT DROP AS
           SELECT a.id,a.bufa_nr,a.name,a.source_id,a.geometry_status,a.metadata,
             ST_CollectionExtract(CASE WHEN h.g IS NULL THEN a.g
               ELSE ST_Difference(a.g,h.g,0.01) END,3) AS g
           FROM fa_input a LEFT JOIN LATERAL
-            (SELECT ST_Union(m.g,0.01) AS g FROM fa_masks m WHERE m.priority<a.priority) h ON true""")
+            (SELECT ST_Union(b.g,0.01) AS g FROM fa_input b
+             WHERE b.priority<a.priority AND b.g && a.g AND ST_Intersects(b.g,a.g)) h ON true""")
+        progress.stage("[4/7] Finanzamtsgebiete in EPSG:3035 zusammenführen")
         conn.execute("DELETE FROM behoerden.finanzamt_bund_dev")
         # Only proven BuFaNr values are merged. Regional IDs remain source-qualified.
-        conn.execute("""INSERT INTO behoerden.finanzamt_bund_dev
-          SELECT COALESCE('bufa:'||bufa_nr,id),bufa_nr,min(name),
-            CASE WHEN count(DISTINCT source_id)=1 THEN min(source_id) ELSE 'mixed' END,
-            CASE WHEN count(DISTINCT geometry_status)=1 THEN min(geometry_status) ELSE 'mixed' END,
-            ST_Multi(ST_CollectionExtract(ST_MakeValid(ST_Transform(ST_Union(g,0.01),4326)),3)),
+        conn.execute("""CREATE TEMP TABLE fa_merged ON COMMIT DROP AS
+          SELECT COALESCE('bufa:'||bufa_nr,id) AS id,bufa_nr,min(name) AS name,
+            CASE WHEN count(DISTINCT source_id)=1 THEN min(source_id) ELSE 'mixed' END AS source_id,
+            CASE WHEN count(DISTINCT geometry_status)=1 THEN min(geometry_status) ELSE 'mixed' END AS geometry_status,
+            ST_Multi(ST_CollectionExtract(ST_MakeValid(ST_Union(g,0.01)),3)) AS g,
             jsonb_build_object('parts',jsonb_agg(jsonb_build_object('source_id',source_id,
               'name',name,'geometry_status',geometry_status,'metadata',metadata)),
-              'case_competence_verified',false)
+              'case_competence_verified',false) AS metadata
           FROM fa_parts WHERE NOT ST_IsEmpty(g)
           GROUP BY COALESCE('bufa:'||bufa_nr,id),bufa_nr""")
-        # Quantify coverage against VG25 rather than claiming completeness.
+        progress.stage("[5/7] VG25-Referenz und Topologie prüfen")
+        # Validate transformed reference polygons individually; a valid WGS84
+        # polygon can become invalid in the projected CRS.
+        conn.execute("""CREATE TEMP TABLE fa_ref ON COMMIT DROP AS
+          SELECT ST_ReducePrecision(ST_CollectionExtract(
+            ST_MakeValid(ST_Transform(geom,3035)),3),0.01) AS g
+          FROM behoerden.boundaries WHERE source_id='vg25_gem'""")
+        # Quantify coverage against VG25 in the working CRS, without round-trip.
         quality = dict(conn.execute("""WITH ref AS (
-            SELECT ST_Union(ST_ReducePrecision(ST_Transform(geom,3035),0.01),0.01) AS g
-            FROM behoerden.boundaries WHERE source_id='vg25_gem'
+            SELECT ST_Union(g,0.01) AS g FROM fa_ref
           ), parts AS (
-            SELECT ST_ReducePrecision(ST_Transform(geom,3035),0.01) AS g
-            FROM behoerden.finanzamt_bund_dev
+            SELECT g FROM fa_merged
           ), merged AS (
             SELECT count(*) AS n, sum(ST_Area(g)) AS sum_m2,ST_Union(g,0.01) AS g FROM parts
           )
@@ -113,6 +133,11 @@ def build(dsn=None):
             raise ValueError("Keine belastbare Referenzfläche oder keine Ergebnisgeometrien")
         quality["coverage_percent"] = 100*quality["covered_m2"]/quality["reference_m2"]
         print("Qualität:",json.dumps(quality),flush=True)
+        progress.stage("[6/7] Geometrien validieren und PostGIS speichern")
+        conn.execute("""INSERT INTO behoerden.finanzamt_bund_dev
+          SELECT id,bufa_nr,name,source_id,geometry_status,
+            ST_Multi(ST_CollectionExtract(ST_MakeValid(ST_Transform(g,4326)),3)),metadata
+          FROM fa_merged""")
         rows = conn.execute("""SELECT id,bufa_nr,name,source_id,geometry_status,metadata,
           ST_AsGeoJSON(geom,15)::jsonb AS geometry FROM behoerden.finanzamt_bund_dev ORDER BY id""").fetchall()
         gaps = conn.execute("""SELECT DISTINCT b.properties->>'ags' AS ags,b.area_name
@@ -128,6 +153,7 @@ def build(dsn=None):
                 "municipality_gap_check":"point-on-surface diagnostic, not full area check",
                 "identifier_policy":"merge only proven BuFaNr; otherwise source-qualified IDs",
                 "disclaimer":DISCLAIMER,"complete":False}
+        progress.stage("[7/7] GeoJSON und Qualitätsbericht exportieren")
         # Export before commit to temporary files; publish after transaction.
         (folder/"finanzamtsgebiete.geojson.tmp").write_text(json.dumps(
             {"type":"FeatureCollection","features":features},ensure_ascii=False),encoding="utf-8")
