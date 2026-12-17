@@ -56,7 +56,8 @@ button[disabled] { opacity: .6; cursor: wait; }
 #ergebnis { margin-top: 1.5rem; }
 .meta { font-size: .9rem; color: var(--grau); margin: .2rem 0; }
 .meta b { color: var(--text); font-weight: 600; }
-.badge { display: inline-flex; align-items: center; background-color: #e8f4ec; color: #226b4b; border: 1px solid #85b49a; border-radius: 4px; padding: 3px 8px; font-size: .8rem; font-weight: 500; line-height: 1.2; vertical-align: middle; white-space: nowrap; }
+.badge { display: inline-block; font-size: .75rem; padding: .05rem .4rem; border-radius: 3px; margin-left: .3rem;
+         border: 1px solid var(--tuerkis); color: var(--tuerkis-dunkel); background: transparent; vertical-align: 1px; white-space: nowrap; }
 .behoerde { border-left: 4px solid var(--tuerkis); padding: .6rem .8rem; margin: .75rem 0; background: #fff;
             box-shadow: 0 1px 3px #0001; }
 .behoerde p { margin: .15rem 0; font-size: .92rem; }
