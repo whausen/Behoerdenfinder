@@ -157,3 +157,17 @@ apps.add_html_resource(
     ),
     prefers_border=True,
 )
+
+
+MAP0315_RESOURCE_URI = "ui://behoerdenfinder/v0315/karte.html"
+
+apps.add_html_resource(
+    MAP0315_RESOURCE_URI,
+    (Path(__file__).parent / "ui" / "karte0315.html").read_text(encoding="utf-8"),
+    title="Behördenfinder DEV – Quellenkennzeichen",
+    csp=ResourceCsp(
+        resource_domains=["https://sgx.geodatenzentrum.de"],
+        connect_domains=["https://sgx.geodatenzentrum.de"],
+    ),
+    prefers_border=True,
+)

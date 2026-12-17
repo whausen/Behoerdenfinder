@@ -29,7 +29,7 @@ test("area popup has no raw license and opens technical details",()=>{
 });
 test("PVOG contact supports string and array, online service and route",()=>{
  const p=kartenPopup({name:"Sachgebiet Hundesteuer",quelle:"Portalverbund (PVOG)",rolle:"Zuständige Stelle",adresse:"Große Bleiche 46",telefon:"06131 122330",email:["steuerverwaltung@stadt.mainz.de"],oeffnungszeiten:["Nach Terminvereinbarung"]},data,"office");
- assert.match(flatten(p),/Fachlich zuständige Stelle \(PVOG\)/);
+ assert.match(flatten(p),/Fachlich zuständige Stelle PVOG/);
  assert.ok(links(p).includes("tel:06131122330"));
  assert.ok(links(p).includes("mailto:steuerverwaltung@stadt.mainz.de"));
  assert.ok(links(p).includes("https://example.org/hund"));
@@ -37,7 +37,7 @@ test("PVOG contact supports string and array, online service and route",()=>{
 });
 test("other points are not promoted to PVOG, no fabricated online links",()=>{
  const p=kartenPopup({name:"Amtsgericht Mainz",quelle:"BKG – BZB Open"},data,"office");
- assert.doesNotMatch(flatten(p),/Fachlich zuständige Stelle \(PVOG\)/);assert.equal(links(p).length,0);
+ assert.doesNotMatch(flatten(p),/Fachlich zuständige Stelle PVOG/);assert.equal(links(p).length,0);
  const o=kartenPopup({name:"Mainz",genauigkeit:"ort"},data,"origin");
  assert.match(flatten(o),/Adressgenauigkeit: Ort/);
 });
@@ -87,7 +87,7 @@ test("shared location popup does not duplicate route or online service",()=>{
 test("single citizen result, details at end, no duplicate kicker",()=>{
  const a={name:"Amt",quelle:"Portalverbund (PVOG)",rolle:"Zuständige Stelle",adresse:"Straße 1"};
  const p=kartenPopup({...a,organisationen:[a,{...a,name:"Amt 2"}]},{...data,ohneKicker:true},"office");
- assert.doesNotMatch(flatten(p),/Fachlich zuständige Stelle \(PVOG\)/);
+ assert.doesNotMatch(flatten(p),/Fachlich zuständige Stelle PVOG/);
  assert.match(flatten(p),/Weitere Organisationseinheiten am selben Standort/);
  assert.equal(gebietsAnzeige({authority_name:"Stadtverwaltung Frankfurt am Main, Stadt",source_id:"gemfa_vg25",territorial_match_verified:true}),"Stadtverwaltung Frankfurt am Main");
  assert.match(ortsHinweis("Die Adresse ist nicht eindeutig (Treffer an weit entfernten Orten)",{genauigkeit:"ort",anzeige_name:"Frankfurt am Main"}),/Verwendet wurde: Frankfurt am Main/);
@@ -131,4 +131,17 @@ test("opening hours in sidebar displayed as individual lines",()=>{
  const list=p.children.find(x=>x.tagName==="ul");
  assert.ok(list);assert.equal(list.children.length,2);
  assert.match(flatten(list),/Montag: 07:30–16:00/);
+});
+
+test("green source labels only for confirmed assignments",()=>{
+ const a=kartenPopup({authority_name:"Stadtverwaltung Mainz",territorial_match_verified:true}, {...data,pvogBestaetigt:true},"area");
+ assert.match(flatten(a),/Stadtverwaltung Mainz Geodaten/);
+ assert.doesNotMatch(flatten(a),/nicht bestätigt|keine Bestätigung|Ihr Anfrageort liegt/);
+ const b=kartenPopup({authority_name:"Unbestätigt",territorial_match_verified:false},data,"area");
+ assert.doesNotMatch(flatten(b),/Geodaten/);
+ assert.match(flatten(b),/nicht bestätigt/);
+ const c=kartenPopup({name:"Amt",quelle:"Portalverbund (PVOG)",rolle:"Zuständige Stelle"},data,"office");
+ assert.match(flatten(c),/Fachlich zuständige Stelle PVOG/);
+ assert.doesNotMatch(flatten(c),/Quelle: Portalverbund/);
+ assert.match(script,/m\.territorial_match_verified===true\?quellenBadge\("Geodaten"\)/);
 });

@@ -1,6 +1,6 @@
 [project]
 name = "behoerden-finder"
-version = "0.1.9"
+version = "0.1.10"
 description = "Anliegen + Adresse -> zuständige Behörde (Behörden-Matcher + Geocoding + Behörden-Resolver)"
 requires-python = ">=3.12"
 # behoerden-matcher und behoerden-resolver sind lokale Schwesterprojekte und werden

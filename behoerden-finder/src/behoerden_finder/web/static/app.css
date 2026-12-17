@@ -299,3 +299,9 @@ a[href*="google.com/maps"]:focus {
 /* DEV 0.1.9: Quellen im Detailbereich; Öffnungszeiten lesbar untereinander. */
 .citizen-popup .popup-zeiten { margin:.25rem 0 .6rem; padding-left:1rem; list-style:disc; }
 .citizen-popup .popup-zeiten li { padding:.06rem 0; }
+
+/* DEV 0.1.10: Quellenkennzeichen statt redundanter Ergebnistexte. */
+.quellen-zeile { display:flex; flex-wrap:wrap; align-items:baseline; gap:.3rem .5rem; }
+.quellen-zeile > h3,.quellen-zeile > .popup-title { margin:0; }
+.badge.quelle-bestaetigt { display:inline-block; background:#e8f4eb; color:#176538; border:1px solid #78ad88; border-radius:4px; padding:.1rem .4rem; font-size:.75rem; font-weight:600; line-height:1.35; margin:0; white-space:nowrap; }
+.citizen-popup > .quellen-zeile { margin-bottom:.35rem; }

@@ -122,3 +122,7 @@ Desktop: links Suche und Ergebnis (räumlicher Zuständigkeitsbereich, sichtbare
 ## DEV 0.1.9 – Kompakter Web-Ergebnisbereich
 
 Ausführlicher Geodaten-Quellenvermerk nur im gemeinsamen technischen Detailbereich am Ende; sichtbare Kartenattribution bleibt erhalten. Öffnungszeiten in der Ergebnisleiste untereinander. Kartenlayout rechts, PVOG-Gruppierung, Datenquellen und MCP unverändert. Keine Änderung der fachlichen Zuordnung oder der Leistungsbeschreibung.
+
+## DEV 0.1.10 – Quellenkennzeichen
+
+Grünes Kennzeichen Geodaten am bestätigten räumlichen Treffer, PVOG an der fachlichen Überschrift. Redundante Erläuterungen bei erfolgreicher fachlicher und räumlicher Zuordnung entfallen. Unbestätigte Zuordnungen bleiben kenntlich. Vollständige Quellen im Detailbereich, Kartenattribution weiterhin sichtbar; Karte rechts unverändert.

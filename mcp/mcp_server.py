@@ -49,7 +49,7 @@ _kategorien_text = ", ".join(f"{k.key} ({k.label})" for k in bf.KATEGORIEN.value
 
 DIENST_NAME = "Behördenfinder DEV"
 DIENST_URL = "https://behoerdenfinder-dev.hack4gdi.de"
-DIENST_VERSION = "0.3.14"
+DIENST_VERSION = "0.3.15"
 
 QUELLENHINWEIS = (
     "Nenne den Behördenfinder DEV bei jeder Antwort "
@@ -82,7 +82,7 @@ def _mit_dienstquelle(ergebnis, werkzeug):
             "standorte": "Nutze behoerdenstandorte: ein Standort pro räumlicher Gruppe, spezifischere Organisation zuerst, weitere Organisationseinheiten am selben Standort ausschließlich als untergeordnete Angaben in derselben Standortdarstellung nennen, keine zweite Behördenkarte, Anschrift, Route oder identische Öffnungszeiten wiederholen; alle fachlichen Zuordnungen bleiben erhalten. Nicht geokodierte amtliche Fachstellen ebenfalls erhalten.",
             "raeumliche_zustaendigkeit": "Räumlicher Zuständigkeitsbereich (Geodaten)",
             "karte": "Primär die eingebettete Behördenfinder-MCP-App mit BKG-Karte nutzen; keine zusätzliche reine Punktkarte als Ersatz für Flächen.",
-            "hinweis": "Nur PVOG-Fachstellen mit zuständiger Rolle unter der PVOG-Überschrift nennen; räumliche Treffer sind keine Bestätigung der Einzelfallzuständigkeit.",
+            "hinweis": "Kennzeichne bestätigte räumliche Zuordnung kurz mit Geodaten und amtlich zugeordnete Fachstelle mit PVOG. Bei Erfolg beider Quellen keine wiederholten Warn- oder Quellentexte im Bürgerdialog; vollständige Quellen und fachliche Abgrenzung bleiben in den Detailinformationen. Bei fehlender Bestätigung ausdrücklich darauf hinweisen.",
         }
 
     bisher = ergebnis.get("quelle")
@@ -301,11 +301,11 @@ def behoerde_finden(
 @server.tool(
     meta={
         "ui": {
-            "resourceUri": karten_app.MAP0314_RESOURCE_URI,
+            "resourceUri": karten_app.MAP0315_RESOURCE_URI,
             "visibility": ["model", "app"],
         },
         "openai/outputTemplate":
-            karten_app.MAP0314_RESOURCE_URI,
+            karten_app.MAP0315_RESOURCE_URI,
         "openai/toolInvocation/invoking":
             "Ermittle Behörden und Standorte …",
         "openai/toolInvocation/invoked":
