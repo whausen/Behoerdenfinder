@@ -5,6 +5,7 @@ const TOPPLUS_GRAU = "https://sgx.geodatenzentrum.de/wmts_topplus_open/tile/1.0.
 const FLAECHE = { color: "#007c84", weight: 2, fillColor: "#00a0aa", fillOpacity: 0.25 };
 const QUELLE_TEXT = {
   matcher: ["Aus FIM/PVOG-Daten abgeleitete Projektkategorie", false],
+  pvog_organisation: ["Aus Namen der PVOG-Organisationen abgeleitete Projektkategorie, kein amtlicher Behördentyp", false],
   vorgegeben: ["ausgewählt", true],
   fallkatalog: ["Fall-Katalog, nicht amtlich belegt", false],
   themenhinweis: ["aus Stichwörtern, nicht amtlich belegt", false],
@@ -166,7 +167,7 @@ function popupKontakt(box, label, values, scheme) {
 }
 function popupOnline(d, extra = []) {
   const det=d?.leistung?.details;
-  const links = [...(det?.fallback ? [] : (det?.online?.links || [])), ...(Array.isArray(extra)?extra:[])];
+  const links = [...(det?.fallback ? [] : (det?.online?.links || [])), ...(Array.isArray(extra)?extra.filter(o=>o?.leistung_verifiziert===true):[])];
   const unique = new Map();
   for (const o of links) {
     if (!o || typeof (o.uri||o.url) !== "string") continue;
@@ -365,7 +366,7 @@ async function zeige(d) {
 
 
   }
-  const sourceLabel = {fallkatalog:"Fall-Katalog",matcher:"FIM/PVOG (abgeleitet)",vorgegeben:"Ausgewählt",themenhinweis:"Stichwortzuordnung"}[kat.quelle];
+  const sourceLabel = {fallkatalog:"Fall-Katalog",pvog_organisation:"PVOG (abgeleitet)",matcher:"FIM/PVOG (abgeleitet)",vorgegeben:"Ausgewählt",themenhinweis:"Stichwortzuordnung"}[kat.quelle];
   const fallBadge = sourceLabel ? el("span", {class:"badge",text:sourceLabel,title:QUELLE_TEXT[kat.quelle][0]}) : null;
   teile.push(el("p",{class:"meta behoerdenart"},el("b",{text:"Behördenart: "}),kat.label||kat.id||(d.status==="kategorie_mehrdeutig"?"Mehrdeutig – bitte auswählen":"Nicht ermittelt"), fallBadge));
   if (d.standort) {
@@ -860,8 +861,8 @@ async function zusatzinfos(m, ziel, hinweise, navi, standort, statusMarke, leika
   }
   if (g.telefon && !k.telefon) ziel.append(el("p", {}, "Tel. ", el("a", { href: "tel:" + g.telefon.replace(/[^\d+]/g, ""), text: g.telefon })));
   if (g.web && !k.web) ziel.append(el("p", {}, link(g.web, "Webseite")));
-  if (g.online_dienste && g.online_dienste.length) {
-    const links = g.online_dienste.map(o => link(o.uri, o.titel)).filter(Boolean);
+  if (g.online_dienste && g.online_dienste.some(o=>o.leistung_verifiziert===true)) {
+    const links = g.online_dienste.filter(o=>o.leistung_verifiziert===true).map(o => link(o.uri, o.titel)).filter(Boolean);
     for (const a of links) {
       if (a instanceof HTMLElement) {
         a.classList.remove("navi", "online-link");

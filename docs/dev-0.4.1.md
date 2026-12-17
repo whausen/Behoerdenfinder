@@ -1,0 +1,2 @@
+# DEV 0.4.1
+Conservative category inference from homogeneous explicit PVOG organisation names. Requery existing specialist polygons and require matching organisation names. If absent, retain explicit service ARS fallback, not invented boundaries. Online links from unverified PVOG search/detail responses are suppressed in the web and LeBeZi MCP service displays pending validation; regional LeiKa description links remain. Berlin financial district coverage and real PVOG response still need testing. No new data sources.

@@ -1,5 +1,7 @@
 """Explicit service-specific PVOG ARS linked to existing local BKG boundaries."""
 from concurrent.futures import ThreadPoolExecutor
+import re
+import unicodedata
 
 ROLES = {"Zuständige Stelle", "Zuständige Stelle und Ansprechpunkt"}
 LAYERS = ("vg25_gem", "vg25_krs", "vg25_rbz")
@@ -20,16 +22,49 @@ def lokale_gebiete(ars, lon, lat, dsn=None):
             ORDER BY b.source_id,b.source_key""", (lon, lat, list(LAYERS), list(ars))).fetchall()
 
 
-def ergaenze(result, pvog, dsn=None, gebiete=lokale_gebiete):
+def normalname(name):
+    return " ".join(re.findall(r"\w+", unicodedata.normalize("NFKC", str(name or "")).casefold()))
+
+
+def fachkategorie(stellen):
+    """Conservative inference from explicit organisation names, not an official classification."""
+    muster = {"finanzamt": r"^finanzamt\b", "amtsgericht": r"^amtsgericht\b",
+              "landgericht": r"^landgericht\b", "verwaltungsgericht": r"^verwaltungsgericht\b",
+              "standesamt": r"^standesamt\b", "jobcenter": r"^jobcenter\b",
+              "arbeitsagentur": r"^agentur für arbeit\b", "gesundheitsamt": r"^gesundheitsamt\b",
+              "jugendamt": r"^jugendamt\b", "auslaenderbehoerde": r"^ausländerbehörde\b",
+              "familienkasse": r"^familienkasse\b", "staatsanwaltschaft": r"^staatsanwaltschaft\b",
+              "zoll": r"^hauptzollamt\b"}
+    gruppen = [{k for k, m in muster.items() if re.search(m, normalname(f.get("name")))} for f in stellen]
+    if gruppen and all(len(g) == 1 and g == gruppen[0] for g in gruppen):
+        return next(iter(gruppen[0]))
+    return None
+
+
+def passende_fachflaechen(result, fach, category, dsn, resolve_fn=None):
+    if resolve_fn is None:
+        from behoerden_resolver.resolver import resolve as resolve_fn
+    s = result["standort"]
+    z = resolve_fn(category, s["lon"], s["lat"], dsn=dsn, backend="local", point_fallback=False)
+    names = {normalname(f.get("name")) for f in fach}
+    # Require explicit matching organisation name, not merely a polygon in the same category.
+    rows = [m for m in z.get("matches") or [] if m.get("territorial_match_verified") is True
+            and normalname(m.get("authority_name")) in names
+            and (m.get("geometry") or {}).get("type") in ("Polygon", "MultiPolygon")]
+    if not rows:
+        return None
+    return {**z, "matches": rows, "fallback_used": False}
+
+
+def ergaenze(result, pvog, dsn=None, gebiete=lokale_gebiete, resolve_fn=None):
     z = result.get("zustaendigkeit")
     s = result.get("standort") or {}
     leika = (result.get("leistung") or {}).get("leistungsschluessel")
     if not isinstance(z, dict) or not leika or not s or pvog is None:
         return
-    if any(m.get("territorial_match_verified") is True or
+    vorhandene_flaeche = any(m.get("territorial_match_verified") is True or
            (m.get("geometry") or {}).get("type") in ("Polygon", "MultiPolygon")
-           for m in z.get("matches") or []):
-        return
+           for m in z.get("matches") or [])
     if (result.get("kategorie") or {}).get("id") in (
         "rentenversicherung", "krankenkasse", "pflegekasse", "bundesverwaltungsamt"):
         return
@@ -39,6 +74,24 @@ def ergaenze(result, pvog, dsn=None, gebiete=lokale_gebiete):
         return
     fach = [f for f in pv.get("stellen") or [] if f.get("rolle") in ROLES and f.get("organisation_id")]
     if not fach:
+        return
+    kat = result.get("kategorie") or {}
+    neue_kat = fachkategorie(fach)
+    if neue_kat and neue_kat != kat.get("id") and kat.get("quelle") != "vorgegeben":
+        from behoerden_resolver.catalog import category
+        result["kategorie"] = {**kat, "id": neue_kat, "label": category(neue_kat)["label"],
+                               "quelle": "pvog_organisation", "urspruengliche_kategorie": kat}
+        try:
+            fachz = passende_fachflaechen(result, fach, neue_kat, dsn, resolve_fn)
+        except Exception:
+            fachz = None
+        if fachz:
+            result["zustaendigkeit"] = fachz
+            result["hinweise"] = [h for h in result.get("hinweise") or [] if not h.startswith("Nahegelegener Standort.")]
+            result["hinweise"].append("Fachfläche mit PVOG-Organisationsnamen abgeglichen; keine Bestätigung der Einzelfallzuständigkeit.")
+            return
+        vorhandene_flaeche = False
+    if vorhandene_flaeche:
         return
     z["standortkandidaten"] = z.get("matches") or []
     z["matches"] = []

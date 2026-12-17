@@ -111,8 +111,8 @@ class App:
             except Exception as exc:   # Beschreibung ist ein Zusatz
                 leistung["details"] = {"gefunden": False, "fehler": str(exc)}
         from ..ars_gebiete import ergaenze
-        ergaenze(result, self.pvog, self.options.dsn)
-        result["version"] = "0.4.0"
+        ergaenze(result, self.pvog, self.options.dsn, resolve_fn=self.resolve_fn)
+        result["version"] = "0.4.1"
         return 200, decorate(result)
 
     def details(self, payload: dict) -> tuple[int, dict]:

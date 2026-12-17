@@ -309,6 +309,14 @@ def finde_verwaltungsleistung(
             "Keine amtlich bestätigte Fachstelle ermittelt."
         )
 
+    # Only use links from the matching regional LeiKa description; PVOG search
+    # links may contain unrelated service links, pending explicit validation.
+    det = leistung.get("details") or {}
+    onlinedienste = [] if det.get("fallback") else [
+        {"titel": o.get("titel"), "uri": o.get("uri") or o.get("url")}
+        for o in (det.get("online") or {}).get("links") or []
+        if o.get("uri") or o.get("url")
+    ]
     # Online-Verfügbarkeit mit konkreten Diensten abgleichen.
     if onlinedienste:
         det = leistung.get("details") or {}
