@@ -16,6 +16,7 @@ let gewaehlt = null;            // {lat, lon, text} aus der Vorschlagsliste
 let auswahl = -1;
 
 // --- Karte -------------------------------------------------------------------------------------------------
+const kartenElement = $("karte"), kartenPark = $("karten-park");
 const karte = L.map("karte", { zoomControl: true }).setView([51.1, 10.4], 6);
 L.tileLayer(TOPPLUS_GRAU, {
   maxZoom: 18,
@@ -110,6 +111,18 @@ function gruppiereStandorte(stellen) {
 }
 function gebietsAnzeige(m) {
   return String(m.authority_name||m.name||"Zuständigkeitsgebiet").replace(/,\s*Stadt\s*$/i,"");
+}
+function sichtbarerQuellenvermerk(value) {
+  const box=el("p",{class:"gebiet-quellenvermerk"});
+  for(const teil of String(value||"").split(/(https?:\/\/[^\s<>]+)/g)){
+    if(!teil)continue;
+    if(/^https?:\/\//i.test(teil)){
+      const a=popupWebLink(teil,teil);
+      if(a){a.className="";box.append(a);continue;}
+    }
+    box.append(teil);
+  }
+  return box;
 }
 function ortsHinweis(h,standort) {
   if(standort?.genauigkeit==="ort" && h.startsWith("Die Adresse ist nicht eindeutig")){
@@ -292,6 +305,8 @@ async function suche(kategorie) {
   if (kategorie) body.kategorie = kategorie;
   if (gewaehlt && gewaehlt.text === body.adresse) { body.lat = gewaehlt.lat; body.lon = gewaehlt.lon; }
   los.disabled = true; los.textContent = "Suche läuft …";
+  kartenPark.append(kartenElement);
+  karte.invalidateSize();
   const stoppen = ladeAnimation();
   try {
     const r = await fetch("/api/suche", { method: "POST", headers: { "Content-Type": "application/json" },
@@ -431,8 +446,9 @@ async function zeige(d) {
     if(treffer.length)teile.push(el("h2",{text:"Räumlicher Zuständigkeitsbereich (Geodaten)"}));
   }
   const gebietsBlock=el("div",{class:"zust-gebiet"});
-  if(pvogStellen.length && treffer.length){
+  if(pvogStellen.length){
     gebietsBlock.append(el("h3",{text:"Räumlicher Zuständigkeitsbereich (Geodaten)"}));
+    if(!treffer.length)gebietsBlock.append(el("p",{class:"quelle",text:"Keine belegte Zuständigkeitsfläche verfügbar."}));
     ergebnisBlock.prepend(gebietsBlock);
   }
 
@@ -501,6 +517,8 @@ async function zeige(d) {
         zusatzinfos(m,extra,hinweise,navi,d.standort,statusMarke,(d.leistung||{}).leistungsschluessel,zeigeOnline,(d.leistung||{}).titel,info,popupKontext,detailsCache);
     }
     hinweise.hidden = !hinweise.childElementCount;
+    if(m.territorial_match_verified===true)karteEintrag.append(el("p",{class:"quelle",text:"Räumliche Gebietszuordnung, keine Bestätigung der Einzelfallzuständigkeit."}));
+    if(m.attribution||m.license)karteEintrag.append(sichtbarerQuellenvermerk(m.attribution||m.license));
     if(pvogStellen.length)gebietsBlock.append(karteEintrag);else teile.push(karteEintrag);
     technik.append(el("h4",{text:"Geodaten: "+gebietsAnzeige(m)}),hinweise);
     geoDetails.set(m,technik);
@@ -536,9 +554,11 @@ async function zeige(d) {
       el("p", {text: h}))));
   }
 
-  if(pvogStellen.length && !treffer.length)ergebnisBlock.append(el("p",{class:"quelle",text:"Keine belegte Zuständigkeitsfläche verfügbar."}));
+  if(pvogStellen.length)ergebnisBlock.insertBefore(kartenElement,gebietsBlock.nextSibling);
+  else teile.push(kartenElement);
   teile.push(technik);
   out.replaceChildren(...teile, ...ergaenzungen);
+  karte.invalidateSize({pan:false});
   zeichne(d, treffer, geoDetails);
   if (pvogStellen.length) {
     pvogStellen.forEach(stelle => fachstelleEinzeichnen(stelle, popupKontext));

@@ -78,7 +78,7 @@ def _mit_dienstquelle(ergebnis, werkzeug):
     if werkzeug == "verwaltungsleistung_finden":
         ergebnis["darstellungshinweise"] = {
             "fachstellen": "Fachlich zuständige Stelle (PVOG)",
-            "ergebnis": "Ein zusammengehöriges bürgerorientiertes Ergebnis: Zuerst räumlicher Zuständigkeitsbereich mit vollständigem Behördennamen, danach fachlich zuständige Stelle (PVOG) im selben Ergebnis. Gebiet nicht als zweite fachliche Anlaufstelle darstellen. Keine doppelte Überschrift, keine wiederholten Kontaktdaten oder Links. Technische Kennungen, Geocoding, Behördenart, Quellen und Lizenzen zusammen am Ende. Keine technische Abnahme im normalen Bürgerdialog.",
+            "ergebnis": "Ein zusammengehöriges bürgerorientiertes Ergebnis: Zuerst räumlicher Zuständigkeitsbereich mit vollständigem Behördennamen und sichtbarem amtlichem Quellenvermerk, dann die eingebettete Karte, darunter fachlich zuständige Stelle (PVOG) im selben Ergebnis. Gebiet nicht als zweite fachliche Anlaufstelle darstellen. Keine doppelte Überschrift, keine wiederholten Kontaktdaten oder Links. Technische Kennungen, Geocoding, Behördenart, Quellen und Lizenzen zusammen am Ende. Keine technische Abnahme im normalen Bürgerdialog.",
             "standorte": "Nutze behoerdenstandorte: ein Standort pro räumlicher Gruppe, spezifischere Organisation zuerst, weitere Organisationseinheiten am selben Standort ausschließlich als untergeordnete Angaben in derselben Standortdarstellung nennen, keine zweite Behördenkarte, Anschrift, Route oder identische Öffnungszeiten wiederholen; alle fachlichen Zuordnungen bleiben erhalten. Nicht geokodierte amtliche Fachstellen ebenfalls erhalten.",
             "raeumliche_zustaendigkeit": "Räumlicher Zuständigkeitsbereich (Geodaten)",
             "karte": "Primär die eingebettete Behördenfinder-MCP-App mit BKG-Karte nutzen; keine zusätzliche reine Punktkarte als Ersatz für Flächen.",
@@ -324,7 +324,7 @@ Liefert amtliche Leistungsbeschreibungen, Quellen, Anschriften,
 Postanschriften sind keine besuchbaren Standorte.
 Räumliche Näherungstreffer sind keine bestätigte Zuständigkeit.
 Zuständigkeitsflächen (Polygon/MultiPolygon) werden standardmäßig mitgeliefert und sollen in der Karte dargestellt werden. Nur bei ausdrücklich gewünschter reiner Textausgabe geometrien=false verwenden.
-Zuerst räumlichen Zuständigkeitsbereich mit vollständigem Behördennamen ausgeben, danach die fachlich zuständigen Stellen unter „Fachlich zuständige Stelle (PVOG)“; beides als zusammengehöriges Ergebnis darstellen. Weitere Ansprechpunkte separat kennzeichnen.
+Zuerst räumlichen Zuständigkeitsbereich mit vollständigem Behördennamen und Quellenvermerk ausgeben, dann die eingebettete Karte, darunter die fachlich zuständigen Stellen unter „Fachlich zuständige Stelle (PVOG)“; beides als zusammengehöriges Ergebnis darstellen. Weitere Ansprechpunkte separat kennzeichnen.
 
 Beispiel: anliegen="Hund anmelden", adresse="Mainz".
 """ + QUELLENHINWEIS + "\n" + karten.KARTENHINWEIS,

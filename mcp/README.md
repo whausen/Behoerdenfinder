@@ -103,3 +103,5 @@ Fachstelle und ergänzende räumliche Gebietszuordnung in einer Ergebnisgruppe u
 ## DEV 0.3.14 – Räumliche Zuordnung zuerst
 
 Zuerst räumlicher Zuständigkeitsbereich mit vollständigem Behördennamen, anschließend fachlich zuständige Stelle (PVOG) im gemeinsamen Ergebnis. Sonstige Inhalte und Karte unverändert. Test: node --test mcp/test_karte0314.cjs.
+
+Verbindliche Reihenfolge in der eingebetteten Karte: Gebietsname, Hinweis und sichtbarer amtlicher Quellenvermerk vor der interaktiven Karte, darunter PVOG-Fachstelle. Quellenlinks sind anklickbar.

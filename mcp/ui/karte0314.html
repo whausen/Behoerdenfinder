@@ -97,7 +97,8 @@ a { color: inherit; }
 #zust-ergebnis .citizen-popup { max-width:none; }
 #zust-ergebnis .citizen-popup .popup-actions { grid-template-columns:repeat(auto-fit,minmax(125px,1fr)); }
 #zust-ergebnis .citizen-popup .popup-action.primary { grid-column:1/-1; }
-#zust-ergebnis #flaechen { border-bottom:1px solid #8886; padding-bottom:8px; margin-bottom:10px; }
+#zust-ergebnis #flaechen { padding-bottom:4px; margin-bottom:4px; }
+#zust-ergebnis #fachstellen { border-top:1px solid #8886; padding-top:10px; margin-top:10px; }
 #zust-ergebnis .area-source { border-bottom:0; }
 #zust-ergebnis #fachstellen > .citizen-popup + .citizen-popup { border-top:1px solid #8886; padding-top:10px; margin-top:10px; }
 .citizen-popup details { margin-top:8px; }
@@ -109,6 +110,9 @@ a { color: inherit; }
 <h2>Behördenfinder DEV</h2>
 <div id="status" role="status" aria-live="polite">Kartendaten werden geladen …</div>
 
+<section id="zust-ergebnis" aria-label="Ergebnis zur Verwaltungsleistung">
+<div id="flaechen"></div>
+<div id="flaechen-attribution" class="source-credit"></div>
 <div id="map" role="region" aria-label="Interaktive BKG-Karte mit tatsächlichen Zuständigkeitsflächen"></div>
 <div id="tile-status"></div>
 
@@ -119,10 +123,8 @@ a { color: inherit; }
     <span><i class="dot" style="background:#00a0aa40;border:1px solid #007c84"></i>Räumlicher Zuständigkeitsbereich (Geodaten)</span>
 </div>
 
-<section id="zust-ergebnis" aria-label="Ergebnis zur Verwaltungsleistung"><div id="flaechen"></div>
 <div id="fachstellen"></div>
 <div id="standorte"></div></section>
-<div id="flaechen-attribution" class="source-credit"></div>
 <details id="geodaten-details"><summary>Datenquellen, Leistungskennungen und Lizenzinformationen</summary><div id="geodaten-quellen"></div></details>
 <p><a href="https://behoerdenfinder-dev.hack4gdi.de/" target="_blank" rel="noopener noreferrer">DEV-Webanwendung öffnen (Anliegen und Adresse erneut eingeben)</a></p>
 
@@ -415,7 +417,7 @@ var QA=Nb(()=>{
         const layer=L.geoJSON(f,{pane:"areas",style:{pane:"areas",color:"#007c84",weight:2,opacity:1,fillColor:"#00a0aa",fillOpacity:0.25}});
         if(!layer.getBounds().isValid())continue;
         layer.bindPopup(popup(p,data,"area"),{maxWidth:310});layer.addTo(areaLayer);renderedAreas++;
-        const box=node("section");box.className="area-source";box.append(node("strong",compactAreaName(p)));addText(box,"Ihr Anfrageort liegt innerhalb dieses Gebiets.");
+        const box=node("section");box.className="area-source";box.append(node("strong",compactAreaName(p)));addText(box,"Ihr Anfrageort liegt innerhalb dieses Gebiets.");addText(box,"Räumliche Gebietszuordnung, keine Bestätigung der Einzelfallzuständigkeit.");
         areas.append(box);areaEntries.push({box,layer});
         const tech=node("section");tech.className="area-source";tech.append(node("strong",name(p)));
         addText(tech,p.quelle?"Geodatenquelle: "+sourceLabel(p):null);
@@ -448,7 +450,15 @@ var QA=Nb(()=>{
         const button=node("button",name(p));button.type="button";button.className="standort";if(p.adresse)button.append(node("span",p.adresse));if(p.anzahl_organisationen>1)button.append(node("span",p.anzahl_organisationen+" Organisationen · 1 Standort"));button.onclick=()=>{if(!map.hasLayer(pointLayer))pointLayer.addTo(map);map.setView(marker.getLatLng(),15);marker.openPopup()};offices.append(button);
       }catch(err){console.warn("Punkt konnte nicht gezeichnet werden",err)}
     }
-    for(const credit of credits)addText(attribution,credit);
+    for(const credit of credits){
+      const p=node("p");
+      for(const teil of String(credit).split(/(https?:\/\/[^\s<>]+)/g)){
+        if(!teil)continue;
+        const a=/^https?:\/\//i.test(teil)?safeLink(teil,teil):null;
+        p.append(a||document.createTextNode(teil));
+      }
+      attribution.append(p);
+    }
     if(!renderedAreas)addText(sources,"Keine belegte Zuständigkeitsfläche übermittelt.");
     if(!map.hasLayer(areaLayer))areaLayer.addTo(map);if(!map.hasLayer(pointLayer))pointLayer.addTo(map);
     addText(techHeader,renderedAreas+" von "+sourceAreas.length+" belegten Zuständigkeitsflächen gezeichnet · "+renderedOffices+" Stellenstandorte · "+renderedPoints+" Punkte · BKG TopPlusOpen");

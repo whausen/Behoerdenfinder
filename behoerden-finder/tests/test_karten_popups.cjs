@@ -110,3 +110,11 @@ test("grouped organisations do not render nested office cards or repeated hours"
  assert.match(str,/069 456/);
  assert.equal(p.children.filter(x=>x.tagName==="details").length,1);
 });
+
+test("real map is inserted between spatial and PVOG results",()=>{
+ assert.match(script,/ergebnisBlock\.prepend\(gebietsBlock\)/);
+ assert.match(script,/ergebnisBlock\.insertBefore\(kartenElement,gebietsBlock\.nextSibling\)/);
+ assert.match(script,/kartenPark\.append\(kartenElement\)/);
+ assert.match(script,/karte\.invalidateSize\(\{pan:false\}\)/);
+ assert.match(script,/karteEintrag\.append\(sichtbarerQuellenvermerk/);
+});

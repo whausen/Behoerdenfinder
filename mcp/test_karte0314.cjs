@@ -133,3 +133,10 @@ test("grouped organisations do not render a second office card",()=>{
  assert.equal((str.match(/Mo–Fr 8–12/g)||[]).length,1);
  assert.match(str,/069 456/);
 });
+
+test("visible geographic provenance before map and PVOG below map",()=>{
+ const block=html.slice(html.indexOf('<section id="zust-ergebnis"'),html.indexOf('</section>',html.indexOf('<section id="zust-ergebnis"')));
+ const ids=["flaechen","flaechen-attribution","map","fachstellen"];
+ assert.ok(ids.every(id=>block.includes('id="'+id+'"')));
+ assert.deepEqual(ids.map(id=>block.indexOf('id="'+id+'"')).slice().sort((a,b)=>a-b),ids.map(id=>block.indexOf('id="'+id+'"')));
+});
