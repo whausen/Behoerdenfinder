@@ -164,7 +164,8 @@ function popupKontakt(box, label, values, scheme) {
   }
 }
 function popupOnline(d, extra = []) {
-  const links = [...(d?.leistung?.details?.online?.links || []), ...(Array.isArray(extra)?extra:[])];
+  const det=d?.leistung?.details;
+  const links = [...(det?.fallback ? [] : (det?.online?.links || [])), ...(Array.isArray(extra)?extra:[])];
   const unique = new Map();
   for (const o of links) {
     if (!o || typeof (o.uri||o.url) !== "string") continue;
@@ -345,7 +346,7 @@ async function zeige(d) {
   let zeigeOnline;
   if (d.leistung && d.leistung.titel) {
     const det = d.leistung.details || {};
-    const original = det.portal?.[0]?.uri;
+    const original = det.fallback ? null : det.portal?.[0]?.uri;
     const zeile = el("p", {class: "meta"},
       el("b", {text: "Leistung: "}),
       original ? link(original, d.leistung.titel) : d.leistung.titel);
@@ -353,7 +354,7 @@ async function zeige(d) {
     zeigeOnline = () => {
       if (!onlineMarke.parentNode) zeile.append(onlineMarke);
     };
-    if (det.gefunden && det.online?.moeglich) zeigeOnline();
+    if (det.gefunden && !det.fallback && det.online?.moeglich) zeigeOnline();
     teile.push(zeile);
     const angefragt = ($("anliegen").value || "").toLocaleLowerCase("de-DE");
     if (/vorläufig/.test(d.leistung.titel.toLocaleLowerCase("de-DE")) && !/vorläufig/.test(angefragt)) {
@@ -882,15 +883,20 @@ function linkliste(items) { return el("ul", { class: "punkte" }, ...items.map((l
 
 function leistungsDetails(det) {
   const box = el("details", { class: "leistung" }, el("summary", { text: "Mehr zur Leistung: Unterlagen, Kosten, Ablauf" }));
+  if(det.fallback){
+    const herkunft=det.land||"einer nicht regional zugeordneten Redaktion";
+    const ziel=det.anfrage_land||"den Anfrageort";
+    box.append(el("p",{class:"leistung-fallback"},el("strong",{text:"Orientierung – Leistungsbeschreibung aus "+herkunft+". "}),"Für "+ziel+" liegt im lokalen Katalog keine passende Beschreibung vor. Unterlagen, Fristen, Kosten, Formulare und Online-Hinweise können abweichen. Maßgeblich sind die Angaben der örtlich zuständigen Stelle."));
+  }
   const abschnitt = (titel, inhalt) => { if (inhalt) box.append(el("h4", { text: titel }), inhalt); };
   const kurz = det.kurztext || (det.beschreibung || []).slice(0, 2);
   if (kurz && kurz.length) box.append(el("p", { class: "kurz", text: kurz.join(" ") }));
   if (det.online) {
     const o = det.online;
     if (o.moeglich) {
-      const p = el("p", {}, el("b", { text: "Online erledigen: " }), o.hinweis ? o.hinweis : "laut Beschreibung möglich");
+      const p = el("p", {}, el("b", { text: det.fallback?"Online-Hinweis der Quellregion: ":"Online erledigen: " }), o.hinweis ? o.hinweis : "laut Beschreibung möglich");
       box.append(p);
-      if (o.links.length) box.append(linkliste(o.links));
+      if (o.links?.length) box.append(linkliste(o.links));
     } else if (det.persoenlich) {
       box.append(el("p", {}, el("b", { text: "Online erledigen: " }), "in der Beschreibung ist kein Online-Dienst genannt; persönliches Erscheinen bzw. Formular vorgesehen."));
     }
@@ -905,7 +911,7 @@ function leistungsDetails(det) {
   abschnitt("Formulare", det.formulare && linkliste(det.formulare.slice(0, 6)));
   const quelle = el("p", { class: "quelle" }, "Quelle: Leistungsbeschreibung im Portalverbund" +
     (det.land ? ` (${det.land})` : "") + " – Regelungen können je nach Bundesland abweichen.");
-  if (det.portal && det.portal.length) quelle.append(" · ", link(det.portal[0].uri, "Originalseite"));
+  if (det.portal && det.portal.length) quelle.append(" · ", link(det.portal[0].uri, det.fallback?"Originalseite der Quellregion":"Originalseite"));
   box.append(quelle);
   return box;
 }

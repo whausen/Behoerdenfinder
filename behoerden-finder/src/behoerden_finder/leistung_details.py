@@ -131,9 +131,9 @@ def auswerten(raw: dict) -> dict:
 
 
 def lookup(leistungsschluessel: str, land: str | None = None, db_path: str | Path | None = None) -> dict:
-    """Liefert die ausführlichste Beschreibung für das ermittelte Bundesland."""
+    """Bevorzugt die Beschreibung des ermittelten Landes; sonst gekennzeichneter Fallback desselben LeiKa-Schlüssels."""
     key = re.sub(r"\D", "", leistungsschluessel or "")
-    if len(key) != 14 or not land:
+    if len(key) != 14:
         return {"gefunden": False}
 
     path = Path(db_path) if db_path else faelle.default_db()
@@ -157,7 +157,8 @@ def lookup(leistungsschluessel: str, land: str | None = None, db_path: str | Pat
             details = auswerten(json.loads(raw))
         except (ValueError, TypeError):
             continue
-        if details.get("land") == land:
+        # Leere Datensätze dürfen brauchbare Beschreibungen nicht verdrängen.
+        if any(details.get(k) for k in ("kurztext", "beschreibung", "unterlagen", "voraussetzungen", "kosten", "fristen", "dauer", "ablauf", "hinweise", "formulare", "weitere_infos", "rechtsgrundlage")):
             kandidaten.append(details)
 
     if not kandidaten:
@@ -165,9 +166,13 @@ def lookup(leistungsschluessel: str, land: str | None = None, db_path: str | Pat
 
     beste_beschreibung = max(
         kandidaten,
-        key=lambda details: sum(len(wert) for wert in details.values() if isinstance(wert, list)),
+        key=lambda details: (bool(land and details.get("land") == land),
+                             bool(details.get("land")),
+                             sum(len(wert) for wert in details.values() if isinstance(wert, list))),
     )
-    return {"gefunden": True, **beste_beschreibung}
+    regional_passend = bool(land and beste_beschreibung.get("land") == land)
+    return {"gefunden": True, **beste_beschreibung, "anfrage_land": land,
+            "regional_passend": regional_passend, "fallback": not regional_passend}
 
 
 def land_aus_text(text: str | None) -> str | None:

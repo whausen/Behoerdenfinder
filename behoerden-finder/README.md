@@ -134,3 +134,7 @@ Online-Dienste, Routenplanung und Webseitenlinks in der Ergebnisleiste stehen un
 ## DEV 0.1.12 – Geocoding-Quelle
 
 Grünes Kennzeichen Nominatim oder Photon am Anfrageort in der Ergebnisleiste und im Popup des blauen Ausgangspunkts. Verwendet die tatsächlich gelieferte Quelle, nicht die Auswahl im Formular. Keine Quellenannahme bei unbekannter Herkunft. Übriges Layout unverändert.
+
+## DEV 0.1.13 – Leistungsbeschreibungen wieder verfügbar
+
+Die bisherige Einschränkung auf das Bundesland der Anfrage wird durch den ursprünglichen, gekennzeichneten Fallback ersetzt. Für denselben LeiKa-Schlüssel wird ein vorhandener Landesdatensatz bevorzugt; sonst die umfangreichste verfügbare Beschreibung. Quellregion und Abweichung werden vor dem Text angegeben. Fremde Online-Links werden nicht in die örtlichen PVOG-Aktionsbuttons übernommen und lösen allein kein Online-Kennzeichen aus. Leistungsbeschreibung bleibt vollständig im aufklappbaren Bereich. Kartenlayout, Geocoder-Badges und MCP unverändert.

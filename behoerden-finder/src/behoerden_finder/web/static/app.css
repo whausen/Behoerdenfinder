@@ -308,3 +308,6 @@ a[href*="google.com/maps"]:focus {
 
 /* DEV 0.1.12: tatsächliche Geocoding-Quelle am Anfrageort. */
 .anfrageort .quelle-bestaetigt { vertical-align:baseline; margin-left:.25rem; }
+
+/* DEV 0.1.13: Leistungsbeschreibung aus anderem Land als Orientierung. */
+.leistung-fallback { padding:.55rem .65rem; background:var(--hinweis); border-left:3px solid var(--tuerkis-dunkel); font-size:.86rem; line-height:1.45; }

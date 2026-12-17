@@ -161,3 +161,15 @@ test("origin popup reflects actual geocoder, not form selection",()=>{
  assert.doesNotMatch(flatten(p),/Nominatim|Photon/);
  assert.match(script,/geocoderLabel\(s\.quelle\)/);
 });
+
+test("foreign description does not advertise foreign online actions as local",()=>{
+ const description={gefunden:true,fallback:true,land:"Berlin",anfrage_land:"Bayern",online:{moeglich:true,links:[{uri:"https://service.berlin.de/dienstleistung/121494/",titel:"Berlin"}]}};
+ const d={leistung:{details:description}};
+ assert.equal(popupOnline(d).length,0);
+ const local=[{uri:"https://example.org/muenchen",titel:"München"}];
+ assert.equal(popupOnline(d,local).length,1);
+ assert.equal(popupOnline(d,local)[0].uri,local[0].uri);
+ assert.match(script,/det\.fallback \? null : det\.portal/);
+ assert.match(script,/det\.gefunden && !det\.fallback && det\.online/);
+ assert.match(script,/Orientierung – Leistungsbeschreibung aus/);
+});
