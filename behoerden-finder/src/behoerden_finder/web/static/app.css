@@ -242,3 +242,17 @@ a[href*="google.com/maps"]:focus {
 #ergebnis a {
   overflow-wrap: anywhere;
 }
+
+
+/* Karten-Popups analog MCP 0.3.9; GDI-DE-Webfarben bleiben erhalten. */
+.citizen-popup { min-width: 180px; max-width: 290px; overflow-wrap: anywhere; color:#222; font: 13px/1.35 system-ui,sans-serif; }
+.citizen-popup .popup-kicker { font-size:11px; font-weight:600; color:#43536a; margin:0 0 5px; }
+.citizen-popup .popup-title { display:block; font-size:15px; line-height:1.35; margin:0 0 8px; }
+.citizen-popup p { margin:5px 0; line-height:1.35; }
+.citizen-popup .popup-note { color:#526170; font-size:11px; }
+.citizen-popup .popup-actions { display:grid; gap:5px; margin-top:9px; }
+.citizen-popup .popup-action { display:block; text-align:center; padding:6px 8px; border:1px solid var(--tuerkis-dunkel); border-radius:5px; background:white; text-decoration:none; font-size:12px; }
+.citizen-popup a.popup-action, .citizen-popup a.popup-action:visited, .citizen-popup a.popup-action:hover, .citizen-popup a.popup-action:focus { color:var(--tuerkis-dunkel) !important; }
+.citizen-popup a.popup-action.primary, .citizen-popup a.popup-action.primary:visited, .citizen-popup a.popup-action.primary:hover, .citizen-popup a.popup-action.primary:focus { color:white !important; background:var(--tuerkis-dunkel); }
+.citizen-popup .popup-source-link { border:0; padding:3px 0; text-align:left; color:var(--tuerkis-dunkel); background:transparent; font-size:11px; text-decoration:underline; }
+.citizen-popup a:focus-visible, .citizen-popup button:focus-visible { outline:2px solid var(--tuerkis-dunkel); outline-offset:2px; }

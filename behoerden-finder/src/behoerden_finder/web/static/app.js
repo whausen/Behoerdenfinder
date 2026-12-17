@@ -2,7 +2,7 @@
 // Behördenfinder – Oberfläche. Ruft /api/suche und /api/vorschlaege des lokalen Servers auf.
 
 const TOPPLUS_GRAU = "https://sgx.geodatenzentrum.de/wmts_topplus_open/tile/1.0.0/web_grau/default/WEBMERCATOR/{z}/{y}/{x}.png";
-const FLAECHE = { color: "#007c84", weight: 2, fillColor: "#00a0aa", fillOpacity: 0.25 };
+const FLAECHE = { color: "#1746a2", weight: 3, fillColor: "#3979dc", fillOpacity: 0.28 };
 const QUELLE_TEXT = {
   matcher: ["amtliche Daten (FIM/PVOG)", true],
   vorgegeben: ["ausgewählt", true],
@@ -23,17 +23,19 @@ L.tileLayer(TOPPLUS_GRAU, {
     ') <a href="https://www.govdata.de/dl-de/by-2-0">dl-de/by-2-0</a>, ' +
     '<a href="https://sgx.geodatenzentrum.de/web_public/gdz/datenquellen/datenquellen_topplusopen.html">Datenquellen</a>',
 }).addTo(karte);
+karte.createPane("zustGebiete"); karte.getPane("zustGebiete").style.zIndex = "410";
+karte.createPane("zustPunkte"); karte.getPane("zustPunkte").style.zIndex = "460";
 const ebene = L.featureGroup().addTo(karte);
 const fachstellenEbene = L.featureGroup().addTo(karte);
 const fachstellenKeys = new Set();
 
 L.control.layers({}, {
-  "Zustaendigkeitsgebiete und Anfragepunkt": ebene,
+  "Zuständigkeitsgebiete und Anfrageort": ebene,
   "Fachlich zugeordnete Stellen": fachstellenEbene
 }).addTo(karte);
 
-function fachstelleEinzeichnen(stelle) {
-  if ((stelle.adresstyp || "").toLowerCase() === "postanschrift") return;
+function fachstelleEinzeichnen(stelle, kontext = {}) {
+  if (stelle.besuchbar === false || (stelle.adresstyp || "").toLowerCase() === "postanschrift") return;
 
   if (stelle.lat == null || stelle.lon == null) return;
 
@@ -48,19 +50,14 @@ function fachstelleEinzeichnen(stelle) {
   if (fachstellenKeys.has(key)) return;
   fachstellenKeys.add(key);
 
-  const popup = el("div", {},
-    el("strong", { text: stelle.name || "Fachstelle" }),
-    el("p", { text: stelle.adresse || "" }),
-    el("p", { text: stelle.quelle || "PVOG" })
-  );
-
+  const popup = kartenPopup(stelle, kontext, "office");
   L.circleMarker([lat, lon], {
-    radius: 9,
+    pane: "zustPunkte", radius: 9,
     color: "#ffffff",
     weight: 2,
-    fillColor: "#16845b",
+    fillColor: istPvogPopupStelle(stelle) ? "#15803d" : "#00828c",
     fillOpacity: 1
-  }).bindPopup(popup).addTo(fachstellenEbene);
+  }).bindPopup(popup, {maxWidth: 310}).addTo(fachstellenEbene);
 }
 
 
@@ -84,6 +81,90 @@ function entfernung(m) {
   if (typeof m !== "number") return null;
   return m < 1000 ? `ca. ${Math.round(m)} m entfernt` : `ca. ${(m / 1000).toFixed(1).replace(".", ",")} km entfernt`;
 }
+
+// --- Bürgerorientierte Karten-Popups (analog MCP 0.3.9) ---
+function popupListe(v) {
+  return (Array.isArray(v) ? v : [v]).filter(x => typeof x === "string" && x.trim());
+}
+function istPvogPopupStelle(p) {
+  return p.quelle === "Portalverbund (PVOG)" && ["Zuständige Stelle", "Zuständige Stelle und Ansprechpunkt"].includes(p.rolle);
+}
+function popupQuellenname(id) {
+  if (id === "gemfa_vg25") return "BKG VG25 / BZSt GEMFA";
+  if (String(id || "").startsWith("bzb_")) return "BKG – BZB Open";
+  if (String(id || "").startsWith("vg25_")) return "BKG VG25";
+  return id || "";
+}
+function popupWebLink(url, label, primary = false) {
+  try {
+    const u = new URL(url);
+    if (!["http:", "https:"].includes(u.protocol)) return null;
+    return el("a", {href:u.href, target:"_blank", rel:"noopener noreferrer", class:"popup-action" + (primary?" primary":""), text:label});
+  } catch { return null; }
+}
+function popupKontakt(box, label, values, scheme) {
+  for (const v of popupListe(values)) {
+    const addr = scheme === "tel" ? v.replace(/[^0-9+]/g, "") : v;
+    const valid = scheme === "tel" ? /^\+?[0-9]+$/.test(addr) : /^[^\s@?]+@[^\s@?]+\.[^\s@?]+$/.test(addr);
+    box.append(el("p", {}, el("strong", {text:label+": "}), valid ? el("a", {href:scheme+":"+addr, text:v}) : v));
+  }
+}
+function popupOnline(d, extra = []) {
+  const links = [...(d?.leistung?.details?.online?.links || []), ...(Array.isArray(extra)?extra:[])];
+  const unique = new Map();
+  for (const o of links) {
+    if (!o || typeof (o.uri||o.url) !== "string") continue;
+    const url=o.uri||o.url;
+    if (!unique.has(url)) unique.set(url, {uri:url, titel:o.titel||"Online zur Leistung"});
+  }
+  return [...unique.values()];
+}
+function kartenPopup(p, kontext, typ, geoDetails = null) {
+  const box = el("div", {class:"citizen-popup"});
+  const pvog = istPvogPopupStelle(p);
+  const title = typ === "area" ? (p.authority_name||p.name||"Zuständigkeitsgebiet").replace(/,\s*Stadt\s*$/i,"") : p.name||p.authority_name||"Unbenannte Stelle";
+  const kicker = typ === "area" ? "Räumlicher Zuständigkeitsbereich" : typ === "origin" ? "Ihr Anfrageort" : pvog ? "Fachlich zuständige Stelle (PVOG)" : "Weitere Stelle / Ansprechpunkt";
+  box.append(el("div",{class:"popup-kicker",text:kicker}),el("strong",{class:"popup-title",text:title}));
+  const service = kontext.leistung?.titel || kontext.anliegen;
+  if (typ === "area") {
+    box.append(el("p",{text:"Ihr Anfrageort liegt innerhalb dieses Gebiets."}));
+    if (service) box.append(el("p",{text:"Anliegen: "+service}));
+    box.append(el("p",{class:"popup-note",text:"Räumliche Zuordnung; keine Bestätigung der Einzelfallzuständigkeit."}));
+    const source=popupQuellenname(p.source_id||p.quelle);
+    if (source) box.append(el("p",{class:"popup-note",text:"Quelle: "+source}));
+    if (geoDetails) {
+      const button=el("button",{type:"button",class:"popup-source-link",text:"Geodaten und Lizenzinformationen"});
+      button.addEventListener("click",()=>{geoDetails.open=true;geoDetails.scrollIntoView({block:"nearest"});});
+      box.append(button);
+    }
+    return box;
+  }
+  if (typ === "origin") {
+    if(service)box.append(el("p",{text:"Anliegen: "+service}));
+    const precision={ort:"Ort",strasse:"Straße",hausnummer:"Hausnummer",adresse:"Adresse"};
+    if(p.genauigkeit)box.append(el("p",{text:"Adressgenauigkeit: "+(precision[p.genauigkeit]||p.genauigkeit)}));
+    if(p.genauigkeit==="ort"||p.genauigkeit==="strasse")box.append(el("p",{class:"popup-note",text:"Für eine genauere Zuständigkeitsprüfung bitte Straße und Hausnummer angeben."}));
+    return box;
+  }
+  if(p.adresse)box.append(el("p",{text:p.adresse}));
+  popupKontakt(box,"Telefon",p.telefon,"tel");popupKontakt(box,"E-Mail",p.email,"mailto");
+  const hours=popupListe(p.oeffnungszeiten).map(v=>/^Alle Ämter sind für den Publikumsverkehr nach Terminvereinbarung geöffnet\.?$/i.test(v.trim())?"Publikumsverkehr nach Terminvereinbarung.":v);
+  if(hours.length)box.append(el("p",{},el("strong",{text:"Öffnungszeiten: "}),hours.join(" · ")));
+  const actions=el("div",{class:"popup-actions"});
+  if(pvog)for(const o of (kontext.onlinedienste||[]).slice(0,3)){
+    const a=popupWebLink(o.uri||o.url,o.titel||"Online zur Leistung",true);if(a)actions.append(a);
+  }
+  if(p.adresse&&p.besuchbar!==false&&String(p.adresstyp||"").toLowerCase()!=="postanschrift"){
+    const params=new URLSearchParams({api:"1",destination:p.adresse});
+    if(kontext.standort&&Number.isFinite(kontext.standort.lat)&&Number.isFinite(kontext.standort.lon))params.set("origin",kontext.standort.lat+","+kontext.standort.lon);
+    const a=popupWebLink("https://www.google.com/maps/dir/?"+params,"Route planen");if(a)actions.append(a);
+  }
+  if(p.web){const a=popupWebLink(p.web,"Webseite der Stelle");if(a)actions.append(a);}
+  if(actions.childElementCount)box.append(actions);
+  if(p.quelle)box.append(el("p",{class:"popup-note",text:"Quelle: "+popupListe(p.quelle).join(", ")}));
+  return box;
+}
+// --- Ende Karten-Popups ---
 
 // --- Adressvorschläge (nur Photon) ----------------------------------------------------------------------------
 function geocoder() { return form.elements.geocoder.value; }
@@ -177,6 +258,8 @@ async function suche(kategorie) {
 async function zeige(d) {
   const teile = [];
   const ergaenzungen = [];
+  const geoDetails = new Map();
+  let popupKontext = {...d, onlinedienste: popupOnline(d)};
   const kat = d.kategorie || {};
   let zeigeOnline;
   if (d.leistung && d.leistung.titel) {
@@ -266,7 +349,8 @@ async function zeige(d) {
       });
       if (r.ok) {
         const g = await r.json();
-        pvogStellen = (g.fachstellen || []).filter(f =>
+        popupKontext = {...d, onlinedienste: popupOnline(d, g.online_dienste)};
+        pvogStellen = (g.fachstellen || (g.fachstelle ? [g.fachstelle] : [])).filter(f =>
           f.quelle === "Portalverbund (PVOG)" &&
           ["Zuständige Stelle", "Zuständige Stelle und Ansprechpunkt"].includes(f.rolle)
         );
@@ -377,8 +461,8 @@ async function zeige(d) {
         bzb_oberlandesgericht: "BKG – Behördenzuständigkeitsbereiche Open (BZB-Open), Layer bzb-open:gerichte_oberlandesgerichte",
       };
       const istBzbOpen = String(m.source_id).startsWith("bzb_");
-      const quelle = (z.configured_sources || []).find(q => q.source_id === m.source_id);
-      const quellenName = quellenNamen[m.source_id] || (istBzbOpen
+      const quelle = (z.configured_sources || []).find(q => q.source_id === m.source_id || (m.source_id === "gemfa_vg25" && q.source_id === "vg25_gem"));
+      const quellenName = quellenNamen[m.source_id] || (m.source_id === "gemfa_vg25" ? "BKG VG25 / BZSt GEMFA" : null) || (istBzbOpen
         ? "BKG – Behördenzuständigkeitsbereiche Open (BZB-Open), Layer: " + m.source_id
         : m.source_id);
       const bzbProduktseite = "https://gdz.bkg.bund.de/index.php/default/behoerdenzustaendigkeitsbereiche-open-bzb-open.html";
@@ -401,16 +485,14 @@ async function zeige(d) {
                            text: "Route in Google Maps" });
     karteEintrag.append(extra, navi);
     if (!pvogStellen.length && teile.filter((t) => t.classList && t.classList.contains("behoerde")).length < 3)
-      zusatzinfos(m, extra, hinweise, navi, d.standort, statusMarke, (d.leistung || {}).leistungsschluessel, zeigeOnline, (d.leistung || {}).titel, info);
+      zusatzinfos(m, extra, hinweise, navi, d.standort, statusMarke, (d.leistung || {}).leistungsschluessel, zeigeOnline, (d.leistung || {}).titel, info, popupKontext);
     hinweise.hidden = !hinweise.childElementCount;
     teile.push(karteEintrag);
 
-    teile.push(el("details", {class: "leistung", open: true},
-      el("summary", {
-        text: "Geodaten und Lizenzinformationen"
-      }),
-      hinweise
-    ));
+    const details = el("details", {class: "leistung"},
+      el("summary", {text: "Geodaten und Lizenzinformationen"}), hinweise);
+    geoDetails.set(m, details);
+    teile.push(details);
   }
   if (treffer.length > 5) teile.push(el("p", { class: "meta", text: `… und ${treffer.length - 5} weitere` }));
   if (d.fehler) teile.push(el("p", { class: "fehler", text: d.fehler }));
@@ -451,9 +533,9 @@ async function zeige(d) {
   }
 
   out.replaceChildren(...teile, ...ergaenzungen);
-  zeichne(d, treffer);
+  zeichne(d, treffer, geoDetails);
   if (pvogStellen.length) {
-    pvogStellen.forEach(fachstelleEinzeichnen);
+    pvogStellen.forEach(stelle => fachstelleEinzeichnen(stelle, popupKontext));
     const bounds = L.latLngBounds([]);
     if (ebene.getBounds().isValid())
       bounds.extend(ebene.getBounds());
@@ -544,7 +626,7 @@ function kompakteZeiten(zeiten) {
     ...zeiten.map(t => el("li", {text: t})));
 }
 
-async function zusatzinfos(m, ziel, hinweise, navi, standort, statusMarke, leika, zeigeOnline, leistungName, technischeInfo) {
+async function zusatzinfos(m, ziel, hinweise, navi, standort, statusMarke, leika, zeigeOnline, leistungName, technischeInfo, popupKontext) {
   const z = m.zentrum || (standort ? { lat: standort.lat, lon: standort.lon } : null);
   ziel.append(el("p", { class: "quelle", text: "Öffnungszeiten werden geladen …" }));
   let g;
@@ -608,7 +690,7 @@ async function zusatzinfos(m, ziel, hinweise, navi, standort, statusMarke, leika
 
     if (out.contains(ziel)) {
       for (const stelle of stellen) {
-        fachstelleEinzeichnen(stelle);
+        fachstelleEinzeichnen(stelle, {...popupKontext, onlinedienste: popupOnline(popupKontext, [...(popupKontext.onlinedienste||[]), ...(g.online_dienste||[])])});
       }
     }
 
@@ -786,7 +868,7 @@ function leistungsDetails(det) {
   return box;
 }
 
-function zeichne(d, treffer) {
+function zeichne(d, treffer, geoDetails = new Map()) {
   ebene.clearLayers();
   fachstellenEbene.clearLayers();
   fachstellenKeys.clear();
@@ -795,15 +877,18 @@ function zeichne(d, treffer) {
     const g = m.geometry;
     if (!g) continue;
     if (g.type === "Point") {
-      L.circleMarker([g.coordinates[1], g.coordinates[0]], { radius: 7, color: "#007c84", weight: 2,
-        fillColor: "#00a0aa", fillOpacity: 0.9 }).bindTooltip(m.authority_name || "").addTo(ebene);
+      const kontakt = m.kontakt || {};
+      L.circleMarker([g.coordinates[1], g.coordinates[0]], { pane:"zustPunkte", radius: 7, color: "#fff", weight: 2,
+        fillColor: "#00828c", fillOpacity: 1 })
+        .bindPopup(kartenPopup({...kontakt, name:m.authority_name, quelle:popupQuellenname(m.source_id)}, d, "office"), {maxWidth:310}).addTo(ebene);
     } else if (["Polygon", "MultiPolygon"].includes(g.type) && m.territorial_match_verified === true) {
-      L.geoJSON(g, { style: FLAECHE }).bindTooltip(m.authority_name || "", { sticky: true }).addTo(ebene);
+      L.geoJSON(g, { pane:"zustGebiete", style:{...FLAECHE,pane:"zustGebiete"} })
+        .bindPopup(kartenPopup(m,d,"area",geoDetails.get(m)), {maxWidth:310}).addTo(ebene);
     }
   }
   if (d.standort) {
-    L.circleMarker([d.standort.lat, d.standort.lon], { radius: 6, color: "#000", weight: 2, fillColor: "#fff",
-      fillOpacity: 1 }).bindTooltip("Ihre Adresse").addTo(ebene);
+    L.circleMarker([d.standort.lat, d.standort.lon], {pane:"zustPunkte", radius:9, color:"#fff", weight:2, fillColor:"#2563eb",
+      fillOpacity:1}).bindPopup(kartenPopup({...d.standort,name:d.standort.anzeige_name||"Ihre Adresse"}, d, "origin"), {maxWidth:310}).addTo(ebene);
   }
   if (ebene.getLayers().length) karte.fitBounds(ebene.getBounds(), { padding: [30, 30], maxZoom: 15 });
 }
