@@ -109,3 +109,7 @@ Verbindliche Reihenfolge in der eingebetteten Karte: Gebietsname, Hinweis und si
 ## DEV 0.3.15 – Kompakte Quellenkennzeichen
 
 Grüne Labels Geodaten und PVOG bei bestätigten Zuordnungen. Keine redundanten Erläuterungen im erfolgreichen Ergebnis; Quellenvermerk über der Karte und technische Angaben erhalten. Reihenfolge Gebiet, Karte, PVOG unverändert. Test: node --test mcp/test_karte0315.cjs.
+
+## DEV 0.3.16 – Geocoding-Quelle
+
+Grünes Kennzeichen Nominatim bzw. Photon am Anfrageort und im Ausgangspunkt-Popup, nur bei tatsächlich gelieferter Quelle. Unbekannte Quelle erhält kein grünes Kennzeichen. Kartenposition und bisherige Inhalte unverändert. Test: node --test mcp/test_karte0316.cjs.

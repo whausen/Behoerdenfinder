@@ -130,3 +130,7 @@ Grünes Kennzeichen Geodaten am bestätigten räumlichen Treffer, PVOG an der fa
 ## DEV 0.1.11 – Einheitliche Schaltflächenbreite
 
 Online-Dienste, Routenplanung und Webseitenlinks in der Ergebnisleiste stehen untereinander und nutzen dieselbe volle Breite. Kartenlayout, Quellenkennzeichen und MCP unverändert.
+
+## DEV 0.1.12 – Geocoding-Quelle
+
+Grünes Kennzeichen Nominatim oder Photon am Anfrageort in der Ergebnisleiste und im Popup des blauen Ausgangspunkts. Verwendet die tatsächlich gelieferte Quelle, nicht die Auswahl im Formular. Keine Quellenannahme bei unbekannter Herkunft. Übriges Layout unverändert.

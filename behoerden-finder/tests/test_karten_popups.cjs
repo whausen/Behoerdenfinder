@@ -151,3 +151,13 @@ test("sidebar action buttons use a single full-width column",()=>{
  assert.match(css,/\.zust-ergebnis \.citizen-popup \.popup-actions \{ grid-template-columns:minmax\(0,1fr\); \}/);
  assert.match(css,/\.zust-ergebnis \.citizen-popup \.popup-action \{ grid-column:1\/-1; width:100%; box-sizing:border-box; \}/);
 });
+
+test("origin popup reflects actual geocoder, not form selection",()=>{
+ for(const [quelle,label] of [["nominatim","Nominatim"],["photon","Photon"]]){
+  const p=kartenPopup({name:"Mainz",quelle,genauigkeit:"ort"},data,"origin");
+  assert.match(flatten(p),new RegExp("Mainz "+label));
+ }
+ const p=kartenPopup({name:"Mainz",quelle:"unknown"},data,"origin");
+ assert.doesNotMatch(flatten(p),/Nominatim|Photon/);
+ assert.match(script,/geocoderLabel\(s\.quelle\)/);
+});

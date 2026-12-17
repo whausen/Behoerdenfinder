@@ -173,6 +173,10 @@ function popupOnline(d, extra = []) {
   }
   return [...unique.values()];
 }
+function geocoderLabel(quelle) {
+  const name=String(quelle||"").trim().toLowerCase();
+  return name==="nominatim"?"Nominatim":name==="photon"?"Photon":null;
+}
 function quellenBadge(label) {
   return el("span",{class:"badge quelle-bestaetigt",text:label});
 }
@@ -182,7 +186,8 @@ function kartenPopup(p, kontext, typ, geoDetails = null) {
   const title = typ === "area" ? (p.authority_name||p.name||"Zuständigkeitsgebiet").replace(/,\s*Stadt\s*$/i,"") : p.name||p.authority_name||"Unbenannte Stelle";
   const kicker = typ === "area" ? "Räumlicher Zuständigkeitsbereich" : typ === "origin" ? "Ihr Anfrageort" : pvog ? "Fachlich zuständige Stelle" : "Weitere Stelle / Ansprechpunkt";
   if(!kontext.ohneKicker)box.append(el("div",{class:"popup-kicker quellen-zeile"},kicker,pvog?quellenBadge("PVOG"):null));
-  box.append(el("div",{class:"quellen-zeile"},el("strong",{class:"popup-title",text:title}),typ==="area"&&p.territorial_match_verified===true?quellenBadge("Geodaten"):null));
+  const geoLabel=typ==="origin"?geocoderLabel(p.quelle):null;
+  box.append(el("div",{class:"quellen-zeile"},el("strong",{class:"popup-title",text:title}),typ==="area"&&p.territorial_match_verified===true?quellenBadge("Geodaten"):geoLabel?quellenBadge(geoLabel):null));
   const service = kontext.leistung?.titel || kontext.anliegen;
   if (typ === "area") {
     if(p.territorial_match_verified!==true)box.append(el("p",{class:"popup-note",text:"Räumliche Zuordnung nicht bestätigt."}));
@@ -360,7 +365,8 @@ async function zeige(d) {
   }
   if (d.standort) {
     const s = d.standort;
-    teile.push(el("p", { class: "meta" }, el("b", { text: "Ihr Anfrageort: " }), s.anzeige_name || `${s.lat.toFixed(5)}, ${s.lon.toFixed(5)}`));
+    const geoLabel=geocoderLabel(s.quelle);
+    teile.push(el("p", { class: "meta anfrageort" }, el("b", { text: "Ihr Anfrageort: " }), s.anzeige_name || `${s.lat.toFixed(5)}, ${s.lon.toFixed(5)}`, geoLabel?" ":null, geoLabel?quellenBadge(geoLabel):null));
   }
   const technik = el("details", { class: "leistung" }, el("summary", { text: "Datenquellen, Leistungskennungen und Lizenzinformationen" }));
   const technischeEintraege = new Set();

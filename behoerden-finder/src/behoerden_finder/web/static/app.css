@@ -305,3 +305,6 @@ a[href*="google.com/maps"]:focus {
 .quellen-zeile > h3,.quellen-zeile > .popup-title { margin:0; }
 .badge.quelle-bestaetigt { display:inline-block; background:#e8f4eb; color:#176538; border:1px solid #78ad88; border-radius:4px; padding:.1rem .4rem; font-size:.75rem; font-weight:600; line-height:1.35; margin:0; white-space:nowrap; }
 .citizen-popup > .quellen-zeile { margin-bottom:.35rem; }
+
+/* DEV 0.1.12: tatsächliche Geocoding-Quelle am Anfrageort. */
+.anfrageort .quelle-bestaetigt { vertical-align:baseline; margin-left:.25rem; }
