@@ -295,3 +295,7 @@ a[href*="google.com/maps"]:focus {
   .panel { overflow:visible; border-right:0; }
   #karte { height:60vh; }
 }
+
+/* DEV 0.1.9: Quellen im Detailbereich; Öffnungszeiten lesbar untereinander. */
+.citizen-popup .popup-zeiten { margin:.25rem 0 .6rem; padding-left:1rem; list-style:disc; }
+.citizen-popup .popup-zeiten li { padding:.06rem 0; }

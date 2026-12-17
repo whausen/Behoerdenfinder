@@ -25,6 +25,7 @@ L.tileLayer(TOPPLUS_GRAU, {
 }).addTo(karte);
 karte.createPane("zustGebiete"); karte.getPane("zustGebiete").style.zIndex = "410";
 karte.createPane("zustPunkte"); karte.getPane("zustPunkte").style.zIndex = "460";
+const gebietsAttribution = new Set();
 const ebene = L.featureGroup().addTo(karte);
 const fachstellenEbene = L.featureGroup().addTo(karte);
 const fachstellenKeys = new Set();
@@ -151,6 +152,10 @@ function popupWebLink(url, label, primary = false) {
     return el("a", {href:u.href, target:"_blank", rel:"noopener noreferrer", class:"popup-action" + (primary?" primary":""), text:label});
   } catch { return null; }
 }
+function popupZeitenBlock(zeiten) {
+  if(zeiten.length===1)return el("p",{text:zeiten[0]});
+  return el("ul",{class:"zeiten popup-zeiten"},...zeiten.map(z=>el("li",{text:z})));
+}
 function popupKontakt(box, label, values, scheme) {
   for (const v of popupListe(values)) {
     const addr = scheme === "tel" ? v.split("(")[0].replace(/[^0-9+]/g, "") : v.split(/\s/)[0];
@@ -199,7 +204,11 @@ function kartenPopup(p, kontext, typ, geoDetails = null) {
   if(p.adresse&&!kontext.gemeinsamerStandort)box.append(el("p",{text:p.adresse}));
   popupKontakt(box,"Telefon",p.telefon,"tel");popupKontakt(box,"E-Mail",p.email,"mailto");
   const hours=popupListe(p.oeffnungszeiten).map(v=>/^Alle Ämter sind für den Publikumsverkehr nach Terminvereinbarung geöffnet\.?$/i.test(v.trim())?"Publikumsverkehr nach Terminvereinbarung.":v);
-  if(hours.length)box.append(el("p",{},el("strong",{text:"Öffnungszeiten: "}),hours.join(" · ")));
+  if(hours.length){
+    box.append(el("p",{},el("strong",{text:"Öffnungszeiten"})));
+    if(kontext.ohneKicker)box.append(popupZeitenBlock(hours));
+    else box.append(el("p",{text:hours.join(" · ")}));
+  }
   const actions=el("div",{class:"popup-actions"});
   if(pvog&&!kontext.gemeinsamerStandort)for(const o of (kontext.onlinedienste||[]).slice(0,3)){
     const a=popupWebLink(o.uri||o.url,o.titel||"Online zur Leistung",true);if(a)actions.append(a);
@@ -219,7 +228,7 @@ function kartenPopup(p, kontext, typ, geoDetails = null) {
       const einheit=el("div",{class:"standort-organisation"},el("strong",{text:org.name||"Organisationseinheit"}));
       popupKontakt(einheit,"Telefon",org.telefon,"tel");popupKontakt(einheit,"E-Mail",org.email,"mailto");
       const zeiten=popupListe(org.oeffnungszeiten);
-      if(zeiten.length&&JSON.stringify(zeiten)!==JSON.stringify(popupListe(p.oeffnungszeiten)))einheit.append(el("p",{text:"Öffnungszeiten: "+zeiten.join(" · ")}));
+      if(zeiten.length&&JSON.stringify(zeiten)!==JSON.stringify(popupListe(p.oeffnungszeiten))){einheit.append(el("p",{},el("strong",{text:"Öffnungszeiten"})),popupZeitenBlock(zeiten));}
       for(const url of popupListe(org.web).filter(u=>!popupListe(p.web).includes(u))){const a=popupWebLink(url,"Webseite der Organisation");if(a)einheit.append(a);}
       if(org.quelle!==p.quelle&&org.quelle)einheit.append(el("p",{class:"popup-note",text:"Quelle: "+popupListe(org.quelle).join(", ")}));
       details.append(einheit);
@@ -493,7 +502,7 @@ async function zeige(d) {
         istBzbOpen ? el("p", { class: "quelle" },
           "Produkt und Datenbereitstellung: ", link(bzbProduktseite, "BKG – Behördenzuständigkeitsbereiche Open (BZB-Open)"),
           " · WFS: ", link("https://sgx.geodatenzentrum.de/wfs_bzb_open", "wfs_bzb_open")) : null,
-        m.attribution ? el("p", { class: "quelle", text: m.attribution }) : null,
+        m.attribution ? sichtbarerQuellenvermerk(m.attribution) : null,
         m.license ? el("p", { class: "quelle", text: "Lizenz: " + m.license }) : null,
         m.fetched_at ? el("p", { class: "quelle", text: "Datenabruf: " + new Date(m.fetched_at).toLocaleDateString("de-DE") }) : null,
         beleg ? el("span", {}, link(beleg, "Fachliche Quelle / Dokumentation öffnen")) : null);
@@ -515,7 +524,6 @@ async function zeige(d) {
     }
     hinweise.hidden = !hinweise.childElementCount;
     if(m.territorial_match_verified===true)karteEintrag.append(el("p",{class:"quelle",text:"Räumliche Gebietszuordnung, keine Bestätigung der Einzelfallzuständigkeit."}));
-    if(m.attribution||m.license)karteEintrag.append(sichtbarerQuellenvermerk(m.attribution||m.license));
     if(pvogStellen.length)gebietsBlock.append(karteEintrag);else teile.push(karteEintrag);
     technik.append(el("h4",{text:"Geodaten: "+gebietsAnzeige(m)}),hinweise);
     geoDetails.set(m,technik);
@@ -895,6 +903,8 @@ function leistungsDetails(det) {
 }
 
 function zeichne(d, treffer, geoDetails = new Map()) {
+  for(const credit of gebietsAttribution)karte.attributionControl.removeAttribution(credit);
+  gebietsAttribution.clear();
   ebene.clearLayers();
   fachstellenEbene.clearLayers();
   fachstellenKeys.clear();
@@ -909,6 +919,9 @@ function zeichne(d, treffer, geoDetails = new Map()) {
         fillColor: "#00828c", fillOpacity: 1 })
         .bindPopup(kartenPopup({...kontakt, name:m.authority_name, quelle:popupQuellenname(m.source_id)}, d, "office"), {maxWidth:310}).addTo(ebene);
     } else if (["Polygon", "MultiPolygon"].includes(g.type) && m.territorial_match_verified === true) {
+      // Kurzvermerk bleibt auf der Karte sichtbar, Details stehen im Quellenbereich.
+      const credit=m.source_id==="gemfa_vg25" ? 'GEMFA: BZSt · © BKG VG25, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> · <a href="https://sgx.geodatenzentrum.de/web_public/gdz/datenquellen/datenquellen_vg25.pdf">Datenquellen</a>' : String(m.attribution||m.license||"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+      if(credit&&!gebietsAttribution.has(credit)){gebietsAttribution.add(credit);karte.attributionControl.addAttribution(credit);}
       L.geoJSON(g, { pane:"zustGebiete", style:{...FLAECHE,pane:"zustGebiete"} })
         .bindPopup(kartenPopup(m,d,"area",geoDetails.get(m)), {maxWidth:310}).addTo(ebene);
     }

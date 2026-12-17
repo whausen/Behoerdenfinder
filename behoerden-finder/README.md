@@ -118,3 +118,7 @@ Reihenfolge der sichtbaren Web-Ergebnisse: räumlicher Zuständigkeitsbereich mi
 ## DEV 0.1.8 – Webapp wieder als Kartenanwendung
 
 Desktop: links Suche und Ergebnis (räumlicher Zuständigkeitsbereich, sichtbarer Quellenvermerk, danach gruppierte PVOG-Fachstellen), rechts dauerhaft die interaktive Karte. Der Leaflet-Container bleibt bei jeder Suche an seiner festen Position. Auf schmalen Bildschirmen wird die bisherige einspaltige Ansicht verwendet. MCP 0.3.14 bleibt unverändert.
+
+## DEV 0.1.9 – Kompakter Web-Ergebnisbereich
+
+Ausführlicher Geodaten-Quellenvermerk nur im gemeinsamen technischen Detailbereich am Ende; sichtbare Kartenattribution bleibt erhalten. Öffnungszeiten in der Ergebnisleiste untereinander. Kartenlayout rechts, PVOG-Gruppierung, Datenquellen und MCP unverändert. Keine Änderung der fachlichen Zuordnung oder der Leistungsbeschreibung.

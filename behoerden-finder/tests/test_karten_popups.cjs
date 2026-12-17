@@ -120,5 +120,15 @@ test("web map stays in separate right-hand pane",()=>{
  assert.ok(!script.includes("insertBefore(kartenElement"));
  assert.match(script,/ergebnisBlock\.prepend\(gebietsBlock\)/);
  assert.match(script,/karte\.invalidateSize\(\{pan:false\}\)/);
- assert.match(script,/karteEintrag\.append\(sichtbarerQuellenvermerk/);
+ assert.ok(!script.includes("karteEintrag.append(sichtbarerQuellenvermerk"));
+ assert.match(script,/m\.attribution \? sichtbarerQuellenvermerk\(m\.attribution\)/);
+ assert.match(script,/karte\.attributionControl\.addAttribution\(credit\)/);
+});
+
+test("opening hours in sidebar displayed as individual lines",()=>{
+ const a={name:"Amt",quelle:"Portalverbund (PVOG)",rolle:"Zuständige Stelle",oeffnungszeiten:["Montag: 07:30–16:00","Freitag: 07:30–13:00"]};
+ const p=kartenPopup(a,{...data,ohneKicker:true},"office");
+ const list=p.children.find(x=>x.tagName==="ul");
+ assert.ok(list);assert.equal(list.children.length,2);
+ assert.match(flatten(list),/Montag: 07:30–16:00/);
 });
