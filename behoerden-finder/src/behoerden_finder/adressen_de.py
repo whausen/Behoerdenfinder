@@ -32,6 +32,15 @@ SAXONY = {"state":"14","source":"Amtliche Hauskoordinaten Sachsen",
           "fields":{"source_id":"oid","ags":"_ags","plz":"postplz","ort":"postonm",
                     "strasse":"str","strassenschluessel":"strschl","hausnummer":"hnr",
                     "hausnummerzusatz":"adz"}}
+BRANDENBURG = {"state":"12","source":"Gazetteer Brandenburg/Berlin – Hauskoordinaten (LGB)",
+          "url":"https://ogc-api.geobasis-bb.de/datasets/gaz/collections/Hauskoordinaten/items?bulk=true&f=json",
+          "metadata_url":"https://geoportal.brandenburg.de/gs-json/xml?fileid=51600a1d-c7a3-4211-aff8-e94fb7dc166d",
+          "license":"dl-de/by-2-0","attribution":"Landesvermessung und Geobasisinformation Brandenburg (LGB)",
+          "format":"geojson","crs":4326,"state_field":"landschluessel",
+          "allowed_states":["11","12"],"fields":{"source_id":"id","ags":"gemeindeschluessel",
+            "plz":"post_plz","ort":"post_ortsname","strasse":"strassenname",
+            "strassenschluessel":"strassenschluessel","hausnummer":"hnr",
+            "hausnummerzusatz":"adz","datenstand":"akt"}}
 FIELDS = ("source_id","ags","ars","plz","ort","strasse","strassenschluessel",
           "hausnummer","hausnummerzusatz","datenstand")
 
@@ -61,15 +70,19 @@ def normalize(props, xy, config, project):
 
 def records(path, config):
     opener = gzip.open if path.suffix==".gz" else open
-    with opener(path,"rt",encoding=config.get("encoding","utf-8-sig"),newline="") as stream:
-        if config["format"]=="geojson":
-            data=json.load(stream)
-            if data.get("type")!="FeatureCollection":
+    if config["format"]=="geojson":
+        import ijson
+        with opener(path,"rb") as stream:
+            kind=next(ijson.items(stream,"type"),None)
+            if kind!="FeatureCollection":
                 raise ValueError("FeatureCollection erwartet")
-            for f in data["features"]:
+        with opener(path,"rb") as stream:
+            for f in ijson.items(stream,"features.item",use_float=True):
                 g=f.get("geometry") or {}
                 yield f.get("properties") or {},g.get("coordinates") if g.get("type")=="Point" else None
-        elif config["format"]=="csv":
+        return
+    with opener(path,"rt",encoding=config.get("encoding","utf-8-sig"),newline="") as stream:
+        if config["format"]=="csv":
             reader=csv.DictReader(stream,delimiter=config.get("delimiter",";"))
             required=(set(config["fields"].values())-set(config.get("concat_fields",{})))|{config["x"],config["y"]}
             required.update(c for cols in config.get("concat_fields",{}).values() for c in cols)
@@ -102,7 +115,7 @@ def schema(conn):
     conn.execute("CREATE INDEX IF NOT EXISTS adressen_de_plz_idx ON behoerden.adressen_de(plz)")
 
 
-def import_file(path, config, dsn=None, expected=None):
+def import_file(path, config, dsn=None, expected=None, expected_total=None):
     from behoerden_resolver.db import connect
     from psycopg.types.json import Jsonb
     from pyproj import Transformer
@@ -130,6 +143,14 @@ def import_file(path, config, dsn=None, expected=None):
           datenstand text, x double precision, y double precision) ON COMMIT DROP""")
         with conn.cursor().copy("COPY adr_stage FROM STDIN") as copy:
             for props,xy in records(path,config):
+                counts["source_total"]+=1
+                if config.get("state_field"):
+                    land=text(props.get(config["state_field"]))
+                    if land not in config.get("allowed_states",[state]):
+                        raise ValueError("Unerwarteter Länderschlüssel: "+str(land))
+                    if land!=state:
+                        counts["excluded_other_state"]+=1
+                        continue
                 counts["read"]+=1
                 try:
                     row=normalize(props,xy,config,project)
@@ -147,6 +168,8 @@ def import_file(path, config, dsn=None, expected=None):
                 counts["address_fields_incomplete"]+=int(any(row[i] is None for i in (3,5,7)))
                 if counts["read"]%50000==0:
                     print("Gelesen:",counts["read"],"akzeptiert:",counts["accepted"],flush=True)
+        if expected_total is not None and counts["source_total"]!=expected_total:
+            raise ValueError("Gesamtzahl der Quelldatei stimmt nicht: "+str(dict(counts)))
         if expected is not None and counts["read"]!=expected:
             raise ValueError("Quellanzahl stimmt nicht: "+str(dict(counts)))
         if not counts["accepted"] or counts["accepted"]!=counts["read"]:
@@ -207,6 +230,10 @@ def main():
     sn=sub.add_parser("sachsen")
     sn.add_argument("--file",type=Path,required=True)
     sn.add_argument("--expected",type=int)
+    bb=sub.add_parser("brandenburg")
+    bb.add_argument("--file",type=Path,required=True)
+    bb.add_argument("--expected",type=int,required=True)
+    bb.add_argument("--expected-total",type=int,required=True)
     i=sub.add_parser("import")
     i.add_argument("--file",type=Path,required=True)
     i.add_argument("--profile",type=Path,required=True)
@@ -216,12 +243,12 @@ def main():
     if args.action=="status":
         print(json.dumps(status(args.dsn),ensure_ascii=False,indent=2))
     else:
-        config=BERLIN if args.action=="berlin" else dict(SAXONY) if args.action=="sachsen" else json.loads(args.profile.read_text())
+        config=BERLIN if args.action=="berlin" else dict(SAXONY) if args.action=="sachsen" else BRANDENBURG if args.action=="brandenburg" else json.loads(args.profile.read_text())
         if args.action=="sachsen":
             match=re.fullmatch(r"hk_sn_adressen_(\d{4})(\d{2})(\d{2})\.txt",args.file.name)
             if match:
                 config["constants"]={"datenstand":"-".join(match.groups())}
-        import_file(args.file,config,args.dsn,args.expected)
+        import_file(args.file,config,args.dsn,args.expected,getattr(args,"expected_total",None))
 
 
 if __name__=="__main__":
