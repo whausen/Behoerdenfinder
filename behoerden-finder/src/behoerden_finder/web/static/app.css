@@ -56,7 +56,7 @@ button[disabled] { opacity: .6; cursor: wait; }
 #ergebnis { margin-top: 1.5rem; }
 .meta { font-size: .9rem; color: var(--grau); margin: .2rem 0; }
 .meta b { color: var(--text); font-weight: 600; }
-.badge { display: inline-block; font-size: .75rem; padding: .05rem .4rem; border-radius: 3px; margin-left: .3rem;
+.badge { display: inline-block; font-size: .75rem; font-weight: 400; padding: .05rem .4rem; border-radius: 3px; margin-left: .3rem;
          border: 1px solid var(--tuerkis); color: var(--tuerkis-dunkel); background: transparent; vertical-align: 1px; white-space: nowrap; }
 .behoerde { border-left: 4px solid var(--tuerkis); padding: .6rem .8rem; margin: .75rem 0; background: #fff;
             box-shadow: 0 1px 3px #0001; }
