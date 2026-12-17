@@ -83,3 +83,8 @@ Prüfung: `node --test mcp/test_karte039.cjs`. Manuell alle drei Popup-Typen bei
 ## DEV 0.3.10 – Einheitliche Kartenfarben
 
 Zuständigkeitsflächen wie in der ursprünglichen Team-Webanwendung und Web DEV 0.1.3: Rand #007c84 (2 px), Füllung #00a0aa (25 % Deckkraft). Anfrageort blau, PVOG-Fachstelle grün, weitere Stelle dunkeltürkis; Legende und Popup-Akzente angeglichen. Bürgerorientierte Popup-Inhalte und Datenverarbeitung unverändert. Test: `node --test mcp/test_karte0310.cjs`.
+
+
+## DEV 0.3.11 – Zoom-Bedienung vereinfacht
+
+Die zwei globalen Zoom-Schaltflächen entfallen. Der automatische Kartenzoom bleibt erhalten. Nur wenn mindestens zwei Zuständigkeitsflächen tatsächlich gezeichnet wurden, erhält jede Fläche eine Schaltfläche „Auf diese Fläche zoomen“. Sämtliche Texte, Fachstellen, Popups, Legende, Farben, Quellen und Lizenzinformationen bleiben erhalten. Test: `node --test mcp/test_karte0311.cjs`.
