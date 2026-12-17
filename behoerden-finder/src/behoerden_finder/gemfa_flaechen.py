@@ -177,11 +177,42 @@ def _build(args, progress):
             progress.detail = f"{i-1}/{len(groups)} fertig; aktuell {bufa} {name} ({len(parts):,} Zellen)"
             progress.report()
             geom = transform(union_all(parts), inverse, interleaved=False)
-            geo = mapping(geom)
+            raw = json.dumps(mapping(geom))
+            checked = conn.execute("""WITH g AS (
+                SELECT ST_SetSRID(ST_GeomFromGeoJSON(%s),4326) AS geom
+            ), p AS (
+                SELECT ST_Multi(ST_CollectionExtract(geom,3)) AS geom FROM g
+            ), fixed AS (
+                SELECT geom AS original,
+                    CASE WHEN ST_IsValid(geom) THEN geom ELSE
+                    ST_Multi(ST_CollectionExtract(ST_MakeValid(geom),3)) END AS geom
+                FROM p
+            ), final AS (
+                SELECT original, CASE WHEN ST_IsValid(geom) THEN geom ELSE
+                    ST_Multi(ST_CollectionExtract(ST_UnaryUnion(geom),3)) END AS geom
+                FROM fixed
+            )
+            SELECT ST_IsValidReason(original) AS reason,
+                ST_IsValid(geom) AND NOT ST_IsEmpty(geom) AS ok,
+                ST_IsValidReason(geom) AS final_reason,
+                ST_Area(ST_Transform(original,25833)) AS area_before,
+                ST_Area(ST_Transform(geom,25833)) AS area_after,
+                ST_AsGeoJSON(geom,15)::jsonb AS geo,
+                ST_AsEWKB(geom) AS ewkb FROM final""", (raw,)).fetchone()
+            if not checked["ok"]:
+                raise ValueError(f"{bufa}: Geometrie nicht reparierbar: {checked['final_reason']}")
+            before, after = checked["area_before"], checked["area_after"]
+            if before <= 0 or abs(after-before)/before > .001:
+                raise ValueError(f"{bufa}: Flächenabweichung bei Reparatur zu groß: {before} -> {after}")
+            area_meta = {**meta, "geometry_validation": {
+                "original_reason": checked["reason"], "final_reason": checked["final_reason"],
+                "area_before_m2": before, "area_after_m2": after}}
+            print(f"{bufa}: {checked['reason']} -> {checked['final_reason']}; "
+                  f"Fläche {after/1e6:.3f} km²; Differenz {after-before:.3f} m²", flush=True)
             conn.execute("""INSERT INTO behoerden.gemfa_derived_dev VALUES
-                (%s,%s,%s,ST_Multi(ST_CollectionExtract(ST_SetSRID(ST_GeomFromGeoJSON(%s),4326),3)),%s)""",
-                (args.ags, bufa, "Finanzamt "+name.removeprefix("Finanzamt "), json.dumps(geo), Jsonb(meta)))
-            features.append({"type":"Feature","geometry":geo,"properties":{"bufa_nr":bufa,"name":name,**meta}})
+                (%s,%s,%s,ST_GeomFromEWKB(%s),%s)""",
+                (args.ags, bufa, "Finanzamt "+name.removeprefix("Finanzamt "), bytes(checked["ewkb"]), Jsonb(area_meta)))
+            features.append({"type":"Feature","geometry":checked["geo"],"properties":{"bufa_nr":bufa,"name":name,**area_meta}})
         progress.update(len(groups), len(groups))
         # Commit only after every geometry passed the table constraints.
     progress.stage("[7/7] GeoJSON exportieren (PostGIS committed)")
