@@ -256,3 +256,7 @@ a[href*="google.com/maps"]:focus {
 .citizen-popup a.popup-action.primary, .citizen-popup a.popup-action.primary:visited, .citizen-popup a.popup-action.primary:hover, .citizen-popup a.popup-action.primary:focus { color:white !important; background:var(--tuerkis-dunkel); }
 .citizen-popup .popup-source-link { border:0; padding:3px 0; text-align:left; color:var(--tuerkis-dunkel); background:transparent; font-size:11px; text-decoration:underline; }
 .citizen-popup a:focus-visible, .citizen-popup button:focus-visible { outline:2px solid var(--tuerkis-dunkel); outline-offset:2px; }
+
+.citizen-popup details { margin-top: 8px; border-top: 1px solid #d9dcde; padding-top: 6px; }
+.citizen-popup details summary { cursor:pointer; font-weight:600; }
+.behoerde > .citizen-popup, .fachstelle > .citizen-popup { max-width: none; }

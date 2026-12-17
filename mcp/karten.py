@@ -1,6 +1,8 @@
 """Standardkonforme GeoJSON-Kartendaten für MCP."""
 
 import math
+import re
+import unicodedata
 
 
 KARTENHINWEIS = (
@@ -10,6 +12,8 @@ KARTENHINWEIS = (
     "Zuständigkeitsflächen als Flächen und nicht als Mittelpunkt darstellen. "
     "Nenne Anzahl, Geodatenquelle und Lizenz der Flächen getrennt von der Hintergrundkarte. "
     "Falls Flächen nicht visualisiert werden können, sage dies ausdrücklich. "
+    "Nutze behoerdenstandorte für die standortbezogene Darstellung: mehrere Organisationen an derselben Anschrift als einen Standort ausgeben, weitere Organisationen aufklappbar oder kurz nennen. "
+    "Die bevorzugte Anzeige ist keine amtliche Rangfolge; alle PVOG-Zuordnungen bleiben erhalten. "
     "Unterscheide Ausgangspunkt, Fachstellen, Ansprechpunkte "
     "und räumliche Gebietszuordnungen. "
     "Erfinde keine Standorte oder Zuständigkeitsflächen. "
@@ -53,9 +57,75 @@ def feature(geometry, properties):
     }
 
 
+
+def normalisierte_anschrift(value):
+    # Hausnummernzusätze und Trennzeichen wie 12/14 bleiben erhalten.
+    value = unicodedata.normalize("NFKC", str(value or "")).lower()
+    value = re.sub(r"[,\s]+", " ", value).strip()
+    return value
+
+
+def _name(value):
+    return " ".join(re.sub(r"[^\w]+", " ", str(value or "").lower()).split())
+
+
+def _pvog(p):
+    return p.get("quelle") == "Portalverbund (PVOG)" and p.get("rolle") in (
+        "Zuständige Stelle", "Zuständige Stelle und Ansprechpunkt"
+    )
+
+
+def _distanz(a, b):
+    lon1, lat1 = map(math.radians, a)
+    lon2, lat2 = map(math.radians, b)
+    h = math.sin((lat2-lat1)/2)**2 + math.cos(lat1)*math.cos(lat2)*math.sin((lon2-lon1)/2)**2
+    return 6371000 * 2 * math.asin(min(1, math.sqrt(h)))
+
+
+def gruppiere_standorte(features):
+    """Gleiche belegte Anschrift UND max. 25 m Abstand; keine fachliche Deduplikation."""
+    gruppen = []
+    for f in features:
+        p = f["properties"]
+        addr = normalisierte_anschrift(p.get("adresse"))
+        # Nur ausreichend konkrete Anschriften gruppieren; ohne Hausnummer keine Annahme.
+        konkret = bool(addr and re.search(r"\d", addr.split(" ", 1)[0] if " " not in addr else re.sub(r"\b\d{5}\b", "", addr)))
+        gruppe = next((g for g in gruppen if konkret and g["adresse"] == addr
+                       and all(_distanz(f["geometry"]["coordinates"], x["geometry"]["coordinates"]) <= 25
+                               for x in g["features"])), None)
+        if gruppe is None:
+            gruppe = {"adresse": addr if konkret else None, "features": []}
+            gruppen.append(gruppe)
+        gruppe["features"].append(f)
+
+    out = []
+    for g in gruppen:
+        fs = g["features"]
+        def rang(f):
+            p = f["properties"]
+            n = _name(p.get("name"))
+            # Nur sprachlich erkennbare Untereinheit bevorzugen; keine rechtliche Rangfolge.
+            spezifisch = any(
+                n.startswith(_name(x["properties"].get("name")) + " ")
+                for x in fs if x is not f and _pvog(x["properties"])
+                and _name(x["properties"].get("name"))
+            )
+            return (int(_pvog(p)), int(spezifisch))
+        prim = max(fs, key=rang)
+        orgs = [prim["properties"]] + [x["properties"] for x in fs if x is not prim]
+        out.append(feature(prim["geometry"], {
+            **prim["properties"],
+            "organisationen": orgs,
+            "anzahl_organisationen": len(orgs),
+            "anzeigeprioritaet": "Darstellung, keine amtliche Rangfolge",
+        }))
+    return out
+
+
 def erstelle_karte(ergebnis):
     features = []
     gesehen = set()
+    stellen_features = []
 
     standort = (
         ergebnis.get("standort")
@@ -111,10 +181,9 @@ def erstelle_karte(ergebnis):
             if not geometry:
                 continue
 
-            key = s.get("organisation_id") or (
-                s.get("name"),
-                tuple(geometry["coordinates"]),
-            )
+            key = (s.get("organisation_id") or s.get("name"),
+                   normalisierte_anschrift(s.get("adresse")),
+                   tuple(geometry["coordinates"]))
 
             if key in gesehen:
                 continue
@@ -128,7 +197,7 @@ def erstelle_karte(ergebnis):
                 ) if x
             )
 
-            features.append(feature(geometry, {
+            stellen_features.append(feature(geometry, {
                 "typ": typ,
                 "name": s.get("name"),
                 "rang": rang,
@@ -138,6 +207,7 @@ def erstelle_karte(ergebnis):
                 "organisation_id": s.get("organisation_id"),
                 "entfernung_km": s.get("entfernung_km"),
                 "besuchbar": s.get("besuchbar"),
+                "adresstyp": s.get("adresstyp"),
                 "telefon": s.get("telefon"),
                 "email": s.get("email"),
                 "web": s.get("web"),
@@ -146,6 +216,8 @@ def erstelle_karte(ergebnis):
                 "quelle": s.get("quelle") or s.get("quellen"),
                 "einzelfallzustaendigkeit_bestaetigt": False,
             }))
+
+    features.extend(gruppiere_standorte(stellen_features))
 
     # Ausschließlich belegte Zuständigkeitsflächen übernehmen.
     raum = ergebnis.get("raeumliche_zustaendigkeit") or {}
@@ -190,6 +262,11 @@ def ergaenze_karte(ergebnis):
     geojson = erstelle_karte(ergebnis)
 
     ergebnis["karten_geojson"] = geojson
+    ergebnis["behoerdenstandorte"] = [
+        {"geometry": f["geometry"], **f["properties"]}
+        for f in geojson["features"]
+        if f["properties"]["typ"] in ("fachstelle", "ansprechpunkt", "behoerdenstandort")
+    ]
 
     ergebnis["karten_metadaten"] = {
         "standard": "RFC 7946",
@@ -198,6 +275,7 @@ def ergaenze_karte(ergebnis):
         "entfernungseinheit": "km",
         "entfernungsmethode": "Luftlinie",
         "anzahl_features": len(geojson["features"]),
+        "anzahl_organisationen_an_standorten": sum(s["anzahl_organisationen"] for s in ergebnis["behoerdenstandorte"]),
         "anzahl_zustaendigkeitsflaechen": sum(
             f["properties"]["typ"] == "zustaendigkeitsflaeche"
             for f in geojson["features"]

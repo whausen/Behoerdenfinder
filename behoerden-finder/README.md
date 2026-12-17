@@ -92,3 +92,8 @@ Die automatischen Finder-Tests verwenden Test-Doubles für externe Dienste. `tes
 Bürgerorientierte Popups für verifizierte räumliche Zuständigkeitsflächen, Fachstellen/Ansprechpunkte und den Anfrageort. Kontaktdaten und Online-Dienste werden ausschließlich aus den gelieferten Ergebnissen übernommen; räumliche Treffer werden nicht als fachlich zuständige PVOG-Stellen bezeichnet. Geodaten- und Lizenzinformationen bleiben im aufklappbaren Ergebnisbereich. BKG TopPlusOpen bleibt unverändert. MCP bleibt 0.3.9.
 
 Test: `node --test behoerden-finder/tests/test_karten_popups.cjs` (vom Repository-Wurzelverzeichnis). Visuell Hund anmelden Mainz und Scheidung Mainz prüfen.
+
+
+## DEV 0.1.4 – Organisationen je Standort
+
+Gleiche normalisierte konkrete Anschrift plus maximal 25 m Abstand: ein Marker, eine Standortgruppe in der Ergebnisanzeige, weitere Organisationen aufklappbar. Amtliche Organisationseinheiten bleiben erhalten; Anzeigepriorität ist keine amtliche Rangfolge. Test: node --test behoerden-finder/tests/test_karten_popups.cjs.

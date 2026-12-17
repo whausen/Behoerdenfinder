@@ -49,7 +49,7 @@ _kategorien_text = ", ".join(f"{k.key} ({k.label})" for k in bf.KATEGORIEN.value
 
 DIENST_NAME = "Behördenfinder DEV"
 DIENST_URL = "https://behoerdenfinder-dev.hack4gdi.de"
-DIENST_VERSION = "0.3.11"
+DIENST_VERSION = "0.3.12"
 
 QUELLENHINWEIS = (
     "Nenne den Behördenfinder DEV bei jeder Antwort "
@@ -78,6 +78,7 @@ def _mit_dienstquelle(ergebnis, werkzeug):
     if werkzeug == "verwaltungsleistung_finden":
         ergebnis["darstellungshinweise"] = {
             "fachstellen": "Fachlich zuständige Stelle (PVOG)",
+            "standorte": "Nutze behoerdenstandorte: ein Standort pro räumlicher Gruppe, spezifischere Organisation zuerst, weitere Organisationen getrennt benennen; alle fachlichen Zuordnungen bleiben erhalten.",
             "raeumliche_zustaendigkeit": "Räumlicher Zuständigkeitsbereich (Geodaten)",
             "karte": "Primär die eingebettete Behördenfinder-MCP-App mit BKG-Karte nutzen; keine zusätzliche reine Punktkarte als Ersatz für Flächen.",
             "hinweis": "Nur PVOG-Fachstellen mit zuständiger Rolle unter der PVOG-Überschrift nennen; räumliche Treffer sind keine Bestätigung der Einzelfallzuständigkeit.",
@@ -300,11 +301,11 @@ def behoerde_finden(
 @server.tool(
     meta={
         "ui": {
-            "resourceUri": karten_app.MAP0311_RESOURCE_URI,
+            "resourceUri": karten_app.MAP0312_RESOURCE_URI,
             "visibility": ["model", "app"],
         },
         "openai/outputTemplate":
-            karten_app.MAP0311_RESOURCE_URI,
+            karten_app.MAP0312_RESOURCE_URI,
         "openai/toolInvocation/invoking":
             "Ermittle Behörden und Standorte …",
         "openai/toolInvocation/invoked":

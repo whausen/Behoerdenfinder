@@ -88,3 +88,8 @@ Zuständigkeitsflächen wie in der ursprünglichen Team-Webanwendung und Web DEV
 ## DEV 0.3.11 – Zoom-Bedienung vereinfacht
 
 Die zwei globalen Zoom-Schaltflächen entfallen. Der automatische Kartenzoom bleibt erhalten. Nur wenn mindestens zwei Zuständigkeitsflächen tatsächlich gezeichnet wurden, erhält jede Fläche eine Schaltfläche „Auf diese Fläche zoomen“. Sämtliche Texte, Fachstellen, Popups, Legende, Farben, Quellen und Lizenzinformationen bleiben erhalten. Test: `node --test mcp/test_karte0311.cjs`.
+
+
+## DEV 0.3.12 – Organisationen und physische Standorte
+
+Gleiche normalisierte konkrete Anschrift plus maximal 25 m Abstand (für alle Gruppenmitglieder): ein Kartenmarker pro Standort. Alle PVOG-Organisationen bleiben in fachstellen und zusätzlich in behoerdenstandorte[].organisationen erhalten. Sprachlich erkennbare spezifischere PVOG-Untereinheit zuerst, ohne amtliche Rangfolge. Keine Zusammenfassung allein nach Nähe. Test: `python3 -m unittest discover -s mcp -p test_standorte.py` und `node --test mcp/test_karte0312.cjs`.

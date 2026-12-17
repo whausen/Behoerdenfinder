@@ -115,3 +115,17 @@ apps.add_html_resource(
     ),
     prefers_border=True,
 )
+
+
+MAP0312_RESOURCE_URI = "ui://behoerdenfinder/v0312/karte.html"
+
+apps.add_html_resource(
+    MAP0312_RESOURCE_URI,
+    (Path(__file__).parent / "ui" / "karte0312.html").read_text(encoding="utf-8"),
+    title="Behördenfinder DEV – Bürgerorientierte Zuständigkeitskarte",
+    csp=ResourceCsp(
+        resource_domains=["https://sgx.geodatenzentrum.de"],
+        connect_domains=["https://sgx.geodatenzentrum.de"],
+    ),
+    prefers_border=True,
+)

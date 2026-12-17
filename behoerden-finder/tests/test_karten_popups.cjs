@@ -12,8 +12,8 @@ class Element {
  addEventListener(event,fn){this[event]=fn}
 }
 const el=(...args)=>new Element(...args);
-const helper=script.slice(script.indexOf("function popupListe("),script.indexOf("// --- Ende Karten-Popups ---"));
-const {kartenPopup,popupOnline}=vm.runInNewContext(helper+"\n({kartenPopup,popupOnline})",{el,URL,URLSearchParams});
+const helper=script.slice(script.indexOf("function normalAdresse("),script.indexOf("// --- Ende Karten-Popups ---"));
+const {kartenPopup,popupOnline,gruppiereStandorte}=vm.runInNewContext(helper+"\n({kartenPopup,popupOnline,gruppiereStandorte})",{el,URL,URLSearchParams});
 function flatten(e){return typeof e==="string"?e:[e.textContent,...e.children.map(flatten)].join(" ")}
 function links(e){return typeof e==="string"?[]:[...(e.attrs.href?[e.attrs.href]:[]),...e.children.flatMap(links)]}
 const data={anliegen:"Hund anmelden",leistung:{titel:"Hund anmelden",details:{online:{links:[{uri:"https://example.org/hund",titel:"Hund online anmelden"}]}}},standort:{lat:50,lon:8}};
@@ -48,4 +48,24 @@ test("only verified areas are drawn and postal addresses are excluded",()=>{
 
 test("team turquoise area style",()=>{
  assert.ok(script.includes('const FLAECHE = { color: "#007c84", weight: 2, fillColor: "#00a0aa", fillOpacity: 0.25 };'));
+});
+
+test("Frankfurt: two PVOG organisations, one address and marker",()=>{
+ const a={name:"Stadt Frankfurt - Kassen- und Steueramt",organisation_id:"A",quelle:"Portalverbund (PVOG)",rolle:"Zuständige Stelle",adresse:"Stephanstraße 15, 60313 Frankfurt am Main",lat:50.116264356681306,lon:8.682460384442216};
+ const b={...a,name:a.name+" Hundesteuer",organisation_id:"B",lat:50.116264,lon:8.68246};
+ const groups=gruppiereStandorte([a,b]);
+ assert.equal(groups.length,1);assert.equal(groups[0].organisation_id,"B");
+ assert.equal(groups[0].organisationen.length,2);
+ const popup=kartenPopup(groups[0],data,"office");
+ assert.match(flatten(popup),/Weitere zugeordnete Organisationen \(1\)/);
+ assert.match(flatten(popup),/2 Organisationen · 1 Standort/);
+});
+test("no merge for different addresses, far coordinates, missing address or postal address",()=>{
+ const a={name:"A",adresse:"Straße 1, 12345 Ort",lat:50,lon:8};
+ const b={...a,name:"B",adresse:"Straße 2, 12345 Ort"};
+ const c={...a,name:"C",lat:50.001};
+ const d={...a,name:"D",adresse:null};
+ const e={...d,name:"E"};
+ const f={...a,name:"F",adresstyp:"Postanschrift"};
+ assert.equal(gruppiereStandorte([a,b,c,d,e,f]).length,6);
 });
