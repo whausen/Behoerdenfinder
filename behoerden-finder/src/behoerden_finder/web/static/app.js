@@ -525,7 +525,7 @@ async function zeige(d) {
         zusatzinfos(m,extra,hinweise,navi,d.standort,statusMarke,(d.leistung||{}).leistungsschluessel,zeigeOnline,(d.leistung||{}).titel,info,popupKontext,detailsCache);
     }
     hinweise.hidden = !hinweise.childElementCount;
-    if(m.territorial_match_verified===true&&!pvogStellen.length)karteEintrag.append(el("p",{class:"quelle",text:"Fachlich zuständige Stelle nicht über PVOG bestätigt."}));
+    if(m.territorial_match_verified===true&&!pvogStellen.length&&d.leistung?.leistungsschluessel)karteEintrag.append(el("p",{class:"quelle",text:"Fachlich zuständige Stelle nicht über PVOG bestätigt."}));
     if(pvogStellen.length)gebietsBlock.append(karteEintrag);else teile.push(karteEintrag);
     technik.append(el("h4",{text:"Geodaten: "+gebietsAnzeige(m)}),hinweise);
     geoDetails.set(m,technik);

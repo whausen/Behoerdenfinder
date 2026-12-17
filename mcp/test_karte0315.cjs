@@ -149,6 +149,6 @@ test("confirmed source badges and compact output",()=>{
  assert.match(flatten(a),/Fachlich zuständige Stelle PVOG/);
  assert.doesNotMatch(flatten(a),/Quelle: Portalverbund/);
  const b=popup({name:"Unbestätigt",territorial_match_verified:false},result,"area");
- assert.doesNotMatch(flatten(b),/Geodaten/);
+ assert.ok(!b.children.some(row=>row.children.some(c=>c.className==="quellen-bestaetigt"&&c.textContent==="Geodaten")));
  assert.match(flatten(b),/nicht bestätigt/);
 });

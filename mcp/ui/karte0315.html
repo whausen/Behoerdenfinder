@@ -326,7 +326,7 @@ var QA=Nb(()=>{
     if(type==="area"){
       if(p.territorial_match_verified!==true)addText(box,"Räumliche Zuordnung nicht bestätigt.");
       if(service)addText(box,"Anliegen: "+service);
-      if(p.territorial_match_verified===true&&!(data.fachstellen||[]).some(isPvog))addText(box,"Fachlich zuständige Stelle nicht über PVOG bestätigt.");
+      if(p.territorial_match_verified===true&&!(data.fachstellen||[]).some(isPvog)&&!(data.karten_geojson?.features||[]).some(f=>isPvog(f.properties||{})))addText(box,"Fachlich zuständige Stelle nicht über PVOG bestätigt.");
       if(sourceLabel(p)){const credit=node("p","Quelle: "+sourceLabel(p));credit.className="popup-note";box.append(credit)}
       sourceButton(box);return box;
     }
