@@ -41,6 +41,17 @@ BRANDENBURG = {"state":"12","source":"Gazetteer Brandenburg/Berlin – Hauskoord
             "plz":"post_plz","ort":"post_ortsname","strasse":"strassenname",
             "strassenschluessel":"strassenschluessel","hausnummer":"hnr",
             "hausnummerzusatz":"adz","datenstand":"akt"}}
+NRW = {"state":"05","source":"Gebäudereferenzen NRW (ALKIS)",
+          "url":"https://www.opengeodata.nrw.de/produkte/geobasis/lk/akt/gebref_txt/gebref_EPSG25832_ASCII.zip",
+          "metadata_url":"https://www.distributions.informationgrid.eu/trefferanzeige?docuuid=172a0ba8-d470-47c1-ac89-b85f8190ac7e",
+          "license":"dl-de/zero-2-0","attribution":"Geobasis NRW",
+          "format":"csv","crs":25832,"delimiter":";","encoding":"utf-8-sig",
+          "fieldnames":"nba oid qua landschl land regbezschl regbez kreisschl kreis gmdschl gmd ottschl ott strschl str hnr adz zone ostwert nordwert akt".split(),
+          "x":"ostwert","y":"nordwert","zone_field":"zone","zone":"32",
+          "concat_fields":{"_ags":["landschl","regbezschl","kreisschl","gmdschl"]},
+          "fields":{"source_id":"oid","ags":"_ags","ort":"gmd","strasse":"str",
+                    "strassenschluessel":"strschl","hausnummer":"hnr",
+                    "hausnummerzusatz":"adz","datenstand":"akt"}}
 FIELDS = ("source_id","ags","ars","plz","ort","strasse","strassenschluessel",
           "hausnummer","hausnummerzusatz","datenstand")
 
@@ -83,7 +94,7 @@ def records(path, config):
         return
     with opener(path,"rt",encoding=config.get("encoding","utf-8-sig"),newline="") as stream:
         if config["format"]=="csv":
-            reader=csv.DictReader(stream,delimiter=config.get("delimiter",";"))
+            reader=csv.DictReader(stream,fieldnames=config.get("fieldnames"),delimiter=config.get("delimiter",";"))
             required=(set(config["fields"].values())-set(config.get("concat_fields",{})))|{config["x"],config["y"]}
             required.update(c for cols in config.get("concat_fields",{}).values() for c in cols)
             if config.get("zone_field"):
@@ -91,6 +102,8 @@ def records(path, config):
             if not required.issubset(reader.fieldnames or []):
                 raise ValueError("CSV-Spalten fehlen: "+str(required-set(reader.fieldnames or [])))
             for row in reader:
+                if None in row or any(v is None for v in row.values()):
+                    raise ValueError("Unerwartete CSV-Spaltenanzahl")
                 for target, columns in config.get("concat_fields",{}).items():
                     parts=[row.get(c) for c in columns]
                     row[target]="".join(parts) if all(p is not None and p.isdigit() for p in parts) else None
@@ -115,7 +128,7 @@ def schema(conn):
     conn.execute("CREATE INDEX IF NOT EXISTS adressen_de_plz_idx ON behoerden.adressen_de(plz)")
 
 
-def import_file(path, config, dsn=None, expected=None, expected_total=None):
+def import_file(path, config, dsn=None, expected=None, expected_total=None, reference_counts=None):
     from behoerden_resolver.db import connect
     from psycopg.types.json import Jsonb
     from pyproj import Transformer
@@ -133,6 +146,7 @@ def import_file(path, config, dsn=None, expected=None, expected_total=None):
     project=Transformer.from_crs(config["crs"],4326,always_xy=True).transform
     counts=Counter()
     errors=Counter()
+    municipality_counts=Counter()
     print("Import:",state,path,flush=True)
     with connect(dsn) as conn:
         schema(conn)
@@ -158,6 +172,8 @@ def import_file(path, config, dsn=None, expected=None, expected_total=None):
                     errors[str(exc)[:150]]+=1
                     continue
                 copy.write_row(row)
+                if reference_counts is not None:
+                    municipality_counts[row[1]]+=1
                 counts["accepted"]+=1
                 counts["without_plz"]+=int(row[3] is None)
                 counts["without_ags"]+=int(row[1] is None)
@@ -174,6 +190,14 @@ def import_file(path, config, dsn=None, expected=None, expected_total=None):
             raise ValueError("Quellanzahl stimmt nicht: "+str(dict(counts)))
         if not counts["accepted"] or counts["accepted"]!=counts["read"]:
             raise ValueError("Import abgebrochen, keine Bestandsänderung: "+str(dict(counts))+" "+str(dict(errors)))
+        if reference_counts is not None:
+            mismatch={k:{"expected":reference_counts.get(k,0),"actual":municipality_counts.get(k,0)}
+                      for k in sorted(set(reference_counts)|set(municipality_counts),key=str)
+                      if reference_counts.get(k,0)!=municipality_counts.get(k,0)}
+            if mismatch:
+                raise ValueError("Gemeindereferenzzahlen stimmen nicht: "+str(mismatch))
+            counts["municipalities_verified"]=len(reference_counts)
+            print("Gemeindereferenzzahlen bestätigt:",len(reference_counts),flush=True)
         # Reject cross-state coordinates rather than silently assigning them.
         # AGS from source stays nullable; no fabricated administrative identifiers.
         conn.execute("""CREATE TEMP TABLE adr_state ON COMMIT DROP AS
@@ -220,6 +244,21 @@ def status(dsn=None):
             "national_complete":False}
 
 
+def read_nrw_reference(path):
+    counts={}
+    with path.open(encoding="utf-8-sig",newline="") as stream:
+        for row in csv.DictReader(stream,delimiter=";"):
+            ags="".join(row[k] for k in ("landschl","regbezschl","kreisschl","gmdschl"))
+            if not re.fullmatch(r"05[0-9]{6}",ags) or ags in counts:
+                raise ValueError("Ungültiger oder doppelter Referenz-AGS: "+ags)
+            counts[ags]=int(row["count"])
+            if counts[ags]<=0:
+                raise ValueError("Ungültige Referenzanzahl: "+ags)
+    if not counts:
+        raise ValueError("Leere Gemeindereferenzdatei")
+    return counts
+
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dsn")
@@ -234,6 +273,10 @@ def main():
     bb.add_argument("--file",type=Path,required=True)
     bb.add_argument("--expected",type=int,required=True)
     bb.add_argument("--expected-total",type=int,required=True)
+    nw=sub.add_parser("nrw")
+    nw.add_argument("--file",type=Path,required=True)
+    nw.add_argument("--reference",type=Path,required=True)
+    nw.add_argument("--expected",type=int,required=True)
     i=sub.add_parser("import")
     i.add_argument("--file",type=Path,required=True)
     i.add_argument("--profile",type=Path,required=True)
@@ -243,12 +286,20 @@ def main():
     if args.action=="status":
         print(json.dumps(status(args.dsn),ensure_ascii=False,indent=2))
     else:
-        config=BERLIN if args.action=="berlin" else dict(SAXONY) if args.action=="sachsen" else BRANDENBURG if args.action=="brandenburg" else json.loads(args.profile.read_text())
+        config=BERLIN if args.action=="berlin" else dict(SAXONY) if args.action=="sachsen" else BRANDENBURG if args.action=="brandenburg" else NRW if args.action=="nrw" else json.loads(args.profile.read_text())
         if args.action=="sachsen":
             match=re.fullmatch(r"hk_sn_adressen_(\d{4})(\d{2})(\d{2})\.txt",args.file.name)
             if match:
                 config["constants"]={"datenstand":"-".join(match.groups())}
-        import_file(args.file,config,args.dsn,args.expected,getattr(args,"expected_total",None))
+        reference=None
+        if args.action=="nrw":
+            reference=read_nrw_reference(args.reference)
+            if sum(reference.values())!=args.expected:
+                raise ValueError("Referenzsumme stimmt nicht: "+str(sum(reference.values())))
+            config=dict(config)
+            config["reference_file"]=str(args.reference)
+            config["reference_sha256"]=hashlib.sha256(args.reference.read_bytes()).hexdigest()
+        import_file(args.file,config,args.dsn,args.expected,getattr(args,"expected_total",None),reference)
 
 
 if __name__=="__main__":
