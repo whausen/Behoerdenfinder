@@ -271,8 +271,8 @@ a[href*="google.com/maps"]:focus {
 .gebiet-eintrag p { margin:.2rem 0; font-size:.9rem; }
 .zust-ergebnis .citizen-popup { max-width:none; }
 .zust-ergebnis .citizen-popup .popup-title { font-size:1.04rem; }
-.zust-ergebnis .citizen-popup .popup-actions { grid-template-columns:repeat(auto-fit,minmax(125px,1fr)); }
-.zust-ergebnis .citizen-popup .popup-action.primary { grid-column:1/-1; }
+.zust-ergebnis .citizen-popup .popup-actions { grid-template-columns:minmax(0,1fr); }
+.zust-ergebnis .citizen-popup .popup-action { grid-column:1/-1; width:100%; box-sizing:border-box; }
 
 /* DEV 0.1.7: Gebiet vor der Fachstelle im gemeinsamen Ergebnis. */
 .zust-gebiet { border-top:0; border-bottom:1px solid var(--linie); padding:0 0 .7rem; margin-bottom:.75rem; }

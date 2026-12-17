@@ -145,3 +145,9 @@ test("green source labels only for confirmed assignments",()=>{
  assert.doesNotMatch(flatten(c),/Quelle: Portalverbund/);
  assert.match(script,/m\.territorial_match_verified===true\?quellenBadge\("Geodaten"\)/);
 });
+
+test("sidebar action buttons use a single full-width column",()=>{
+ const css=fs.readFileSync(path.join(__dirname,"../src/behoerden_finder/web/static/app.css"),"utf8");
+ assert.match(css,/\.zust-ergebnis \.citizen-popup \.popup-actions \{ grid-template-columns:minmax\(0,1fr\); \}/);
+ assert.match(css,/\.zust-ergebnis \.citizen-popup \.popup-action \{ grid-column:1\/-1; width:100%; box-sizing:border-box; \}/);
+});

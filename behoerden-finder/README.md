@@ -126,3 +126,7 @@ Ausführlicher Geodaten-Quellenvermerk nur im gemeinsamen technischen Detailbere
 ## DEV 0.1.10 – Quellenkennzeichen
 
 Grünes Kennzeichen Geodaten am bestätigten räumlichen Treffer, PVOG an der fachlichen Überschrift. Redundante Erläuterungen bei erfolgreicher fachlicher und räumlicher Zuordnung entfallen. Unbestätigte Zuordnungen bleiben kenntlich. Vollständige Quellen im Detailbereich, Kartenattribution weiterhin sichtbar; Karte rechts unverändert.
+
+## DEV 0.1.11 – Einheitliche Schaltflächenbreite
+
+Online-Dienste, Routenplanung und Webseitenlinks in der Ergebnisleiste stehen untereinander und nutzen dieselbe volle Breite. Kartenlayout, Quellenkennzeichen und MCP unverändert.
