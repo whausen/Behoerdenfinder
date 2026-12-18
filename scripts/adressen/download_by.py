@@ -15,7 +15,13 @@ import fcntl
 M="{urn:ietf:params:xml:ns:metalink}"
 G="{http://www.opengis.net/gml}"
 B="{http://www.opengis.net/citygml/building/1.0}"
-CRS="urn:adv:crs:ETRS89_UTM32*DE_DHHN2016_NH"
+CRS={
+    "urn:adv:crs:ETRS89_UTM32*DE_DHHN2016_NH",
+    "urn:adv:crs:ETRS89_UTM32*DE_DHHN92_NH",
+}
+# Prior version produced identical 2D results for DHHN2016 tiles.
+# Only reuse those manifests after the existing snapshot and digest checks.
+COMPATIBLE_VERSIONS={"48fbbadcd6ee3d60361a2653fc6ba35c2254eb491b7d366547ba83528c7cb22e"}
 FIELDS="source_id gebaeude_id ort strasse hausnummer hausnummerzusatz ostwert nordwert epsg kachel originaladresse geometriemethode".split()
 STREET=re.compile(r"^(.+?)\s+(\d+\s*[a-zA-Z]?)$")
 NUMBER=re.compile(r"^(\d+)\s*([a-zA-Z]?)$")
@@ -110,7 +116,7 @@ def extract(raw,name,out,err):
             elif len(stack)==2:
                 stack[-2].remove(e); e.clear()
             stack.pop()
-    if crs!={CRS}: raise ValueError("Unexpected CRS: "+str(crs))
+    if not crs or not crs.issubset(CRS): raise ValueError("Unexpected CRS: "+str(crs))
     return dict(counts)
 def process(folder,name,size,url,hashes,snapshot,version):
     manifest=folder/"manifests"/(name+".json")
@@ -119,7 +125,7 @@ def process(folder,name,size,url,hashes,snapshot,version):
     raw=folder/"tmp"/name
     if manifest.exists():
         old=json.loads(manifest.read_text())
-        if old.get("snapshot")==snapshot and old.get("version")==version and out.exists() and err.exists() and digest(out)==old.get("csv_sha256") and digest(err)==old.get("errors_sha256"):
+        if old.get("snapshot")==snapshot and old.get("version") in ({version}|COMPATIBLE_VERSIONS) and out.exists() and err.exists() and digest(out)==old.get("csv_sha256") and digest(err)==old.get("errors_sha256"):
             raw.unlink(missing_ok=True)
             return old
     if not raw.exists() or raw.stat().st_size!=size:
@@ -156,17 +162,17 @@ def main():
     if not entries: raise ValueError("Empty metalink")
     selected=list(entries.items())
     if a.limit: selected=sorted(selected,key=lambda x:x[1][0],reverse=True)[:a.limit]
-    total=Counter(); failures={}; done=0
+    total=Counter(); manifest_versions=Counter(); failures={}; done=0
     with ThreadPoolExecutor(max_workers=a.workers) as pool:
         futures={pool.submit(process,folder,n,*v,snapshot,version):n for n,v in selected}
         for f in as_completed(futures):
             n=futures[f]
             try:
-                r=f.result(); total.update(r["counts"]); done+=1
+                r=f.result(); total.update(r["counts"]); manifest_versions[r["version"]]+=1; done+=1
                 print(f"{done}/{len(selected)} {n} exported={r['counts'].get('exported',0)} total={total['exported']}",flush=True)
             except Exception as e:
                 failures[n]=str(e); print("FAILED",n,e,flush=True)
-    report=dict(snapshot=snapshot,version=version,expected=len(entries),selected=len(selected),completed=done,complete=done==len(entries) and not failures,counts=dict(total),failures=failures)
+    report=dict(snapshot=snapshot,version=version,expected=len(entries),selected=len(selected),completed=done,complete=done==len(entries) and not failures,counts=dict(total),manifest_versions=dict(manifest_versions),failures=failures)
     save(folder/("quality-by.json" if not a.limit else "quality-by-pilot.json"),report)
     print(json.dumps(report,ensure_ascii=False),flush=True)
     if failures: raise SystemExit(1)
