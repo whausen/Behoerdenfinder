@@ -1,0 +1,42 @@
+{
+  "state": "06",
+  "source": "Amtliche Hauskoordinaten Hessen ohne postalische Angaben (HVBG)",
+  "url": "https://gds.hessen.de/INTERSHOP/web/WFS/HLBG-Geodaten-Site/de_DE/-/EUR/ViewDownloadcenter-Start?path=Liegenschaftskataster/Hauskoordinaten%20ohne%20Postalische%20Angaben%20(txt)",
+  "metadata_url": "https://www.geoportal.hessen.de/mapbender/php/mod_dataISOMetadata.php?outputFormat=iso19139&id=d1d26664-c8c5-488d-991c-1f26ca61d2b1",
+  "license": "dl-de/zero-2-0",
+  "license_url": "https://www.govdata.de/dl-de/zero-2-0",
+  "attribution": "Hessische Verwaltung für Bodenmanagement und Geoinformation (HVBG)",
+  "download_method": "manual_portal_zip",
+  "format": "csv",
+  "encoding": "utf-8-sig",
+  "delimiter": ",",
+  "crs": 25832,
+  "x": "ostwert",
+  "y": "nordwert",
+  "state_field": "landschl",
+  "zone_field": "zone",
+  "zone": "32",
+  "concat_fields": {
+    "_ags": [
+      "landschl",
+      "regbezschl",
+      "kreissch",
+      "gmdschl"
+    ]
+  },
+  "fields": {
+    "source_id": "oid",
+    "ags": "_ags",
+    "ort": "gmd",
+    "strasse": "str",
+    "strassenschluessel": "strschl",
+    "hausnummer": "hnr",
+    "hausnummerzusatz": "adz"
+  },
+  "date_note": "Dateiname enthält 2026-01; Archivmitglied datiert 2026-06-23. Fachlicher Auslesestichtag nicht bestätigt; datenstand bleibt NULL.",
+  "source_archive_sha256": "ddbefd1e4826bc26e7ab19dd0c7fb920674cbc93d3e7b4f671bda4832ed1a490",
+  "source_csv_sha256": "751e5ab85641b0dc9047609f595948f329599dd01da27eeddda005f4045b54fa",
+  "plz_note": "Produkt ohne postalische Angaben; PLZ bleibt NULL.",
+  "fallback_cli": "hessen (ALKIS NAS)",
+  "format_note": "CSV Komma, Header kreissch (nicht kreisschl), UTM32 ohne Zonenpräfix."
+}
