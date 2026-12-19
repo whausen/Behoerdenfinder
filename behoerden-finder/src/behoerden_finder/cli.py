@@ -25,6 +25,8 @@ def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="behoerden-finder", description=__doc__.split("\n\n")[0])
     p.add_argument("--anliegen", help="Freitext, z. B. 'Ich habe einen Hund gekauft'")
     p.add_argument("--adresse", help="Adresse, z. B. 'Musterstraße 12, 55116 Mainz'")
+    p.add_argument("--geocoder", choices=["nominatim", "local"], default="nominatim",
+                   help="local: interne exakte Adresssuche (DEV); Standard unverändert Nominatim")
     p.add_argument("--kategorie", help="Behördenkategorie direkt vorgeben und den Matcher überspringen")
     p.add_argument("--lat", type=float, help="Breite (WGS84) statt Adresse; nur zusammen mit --lon")
     p.add_argument("--lon", type=float, help="Länge (WGS84) statt Adresse; nur zusammen mit --lat")
@@ -76,7 +78,14 @@ def _make_finder(args) -> Finder:
                                    faelle_vorrang=not args.matcher_vorrang)
     options = ResolveOptions(backend=args.backend, point_fallback=not args.no_point_fallback,
                              radius_km=args.radius_km, point_limit=args.point_limit, dsn=args.dsn)
-    return Finder(matcher=matcher, geocoder=None if (args.lat is not None) else Geocoder(), options=options,
+    geocoder = None
+    if args.lat is None:
+        if getattr(args, "geocoder", "nominatim") == "local":
+            from .geocode_local import LocalAddressGeocoder
+            geocoder = LocalAddressGeocoder(dsn=args.dsn)
+        else:
+            geocoder = Geocoder()
+    return Finder(matcher=matcher, geocoder=geocoder, options=options,
                   include_geometry=args.mit_geometrie, include_details=args.details)
 
 
