@@ -113,3 +113,11 @@ curl -fL --retry 3 'https://github.com/daimpad/PLZ/releases/download/daten-2026-
 ```
 
 Der Importer prüft Release-Asset, Größe, SHA256, PLZ, Objektanzahl, Geometrietyp und PostGIS-Geometriegültigkeit. Er ersetzt ausschließlich `behoerden.plz_gebiete_osm` samt Metadaten in `behoerden.plz_gebiete_osm_import` transaktional. Keine automatische Anreicherung, keine öffentliche Schnittstelle. Vor einer räumlichen Zuordnung: Abgleich mit vorhandenen PLZ, Prüfung von Lücken/Mehrdeutigkeiten und Klärung der Lizenzpflichten; getrennte Tabellen allein garantieren keine lizenzrechtliche Unabhängigkeit. Bei späteren Releases aktualisierte Referenzzählung bewusst bestätigen.
+
+Nach dem erfolgreichen DEV-Import (8175 Objekte, 19.12.2026) kann der bundesweite räumliche Abgleich ausgeführt werden:
+
+```bash
+"$PY" -u scripts/adressen/audit_plz_osm.py --output "$PLZ/quality-plz-de.json"
+```
+
+Der Audit arbeitet in einer konsistenten Transaktion mit explizitem Rollback und temporärem GiST-Index auf unterteilten PLZ-Polygonen. Er zählt pro Land Übereinstimmungen, Konflikte, Mehrdeutigkeiten und fehlende Treffer bei vorhandener PLZ sowie eindeutige, mehrdeutige und fehlende Kandidaten bei fehlender PLZ. Es werden nur aggregierte Ergebnisse gespeichert, keine adressbezogenen PLZ-Zuordnungen. Übereinstimmung ist keine postalische Validierung; Punktambiguität ist keine Prüfung der gesamten Flächentopologie.
