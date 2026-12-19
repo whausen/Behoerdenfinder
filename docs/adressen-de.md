@@ -1,21 +1,99 @@
-# Adressdatenbestand DEV 0.6.1
+# Bundesweiter Adressdatenbestand (DEV)
 
-Interner PostGIS-Bestand, unabhängig von Fachgebieten. Keine öffentliche Adress-API.
-Berlin: vorhandene WFS-Datei, 403303 erwartete Objekte. Lizenz dl-de/zero-2-0:
-https://daten.berlin.de/datensaetze/adressen-berlin-wfs-634ab8ba
+## Meilenstein 19.12.2026
 
-Weitere Länder: Quellenprofil und tatsächliches Dateischema vor Import prüfen.
-Sachsen: landesweiter CSV-ZIP https://www.geodaten.sachsen.de/downloadbereich-hauskoordinaten-4172.html
-Lizenz https://www.geodaten.sachsen.de/rechtsgrundlagen-und-nutzungsbedingungen-4509.html
-Rheinland-Pfalz: https://lvermgeo.rlp.de/geodaten-geoshop/open-data/ – insbesondere PLZ-Verfügbarkeit prüfen.
-Übrige Länder: noch keine verifizierten Importprofile.
+Die Statusabfrage auf DEV bestätigte 16/16 importierte Bundesländer und **22.940.729 Adressdatensätze**. Dies belegt die Integration aller Landesbestände, nicht die Vollständigkeit aller realen Adressen oder Adressattribute. Der Bestand ist intern in PostGIS (`behoerden.adressen_de`); keine öffentliche Adress-API allein durch diesen Import.
 
-CLI: python -m behoerden_finder.adressen_de berlin
-CLI: python -m behoerden_finder.adressen_de status
-CLI: python -m behoerden_finder.adressen_de import --file DATEI --profile PROFIL.json
-CSV-Profil benötigt state, source, url, license, attribution, format=csv, crs, fields, x, y,
-delimiter und encoding falls abweichend. fields mappt normalisierte Namen auf Quellspalten.
-Keine implizite PLZ-Ergänzung. Fehlende AGS/ARS bleiben null. Duplikate oder ungültige Zeilen
-führen zum Rollback. Eine vollständige Landesabdeckung wird erst nach unabhängiger Prüfung behauptet.
+| Land | Akzeptiert | Quelle/Format | Importweg |
+|---|---:|---|---|
+| SH | 955109 | ALKIS HK TXT | `sh --file … --info … --expected 955109` |
+| HH | 284575 | ALKIS GML | `hamburg --file … --expected 284575` |
+| NI | 2646505 | INSPIRE AD WFS → CSV | Profil de.ni.json |
+| HB | 176374 | ALKIS Gebäudeadressen WFS → CSV | Profil de.hb.json |
+| NW | 4513544 | ALKIS Gebäudereferenzen TXT | `nrw --file … --reference … --expected 4513544` |
+| HE | 1592882 | ALKIS NAS ZIP | `hessen --file … --expected 1592882` |
+| RP | 1406086 | Amtliche HK CSV | Profil de.rp.json |
+| BW | 3385223 | ALKIS HK TXT | Profil de.bw.json |
+| BY | 3571261 | Amtliche LoD2-Modelle → abgeleitete Adresspunkte | Profil de.by.json |
+| SL | 335602 | INSPIRE AD WFS → CSV | Profil de.sl.json |
+| BE | 403303 | WFS GeoJSON | `berlin --file … --expected 403303` |
+| BB | 869978 | Gazetteer Brandenburg/Berlin GeoJSON, Landesfilter | `brandenburg --file … --expected 869978 --expected-total …` |
+| MV | 519370 | HK light TXT | `mv --file … --expected 519370` |
+| SN | 991191 | Amtliche HK TXT | `sachsen --file … --expected 991191` |
+| ST | 664766 | ALKIS Gebäudereferenzen TXT | `st --file … --expected 664766` |
+| TH | 624960 | Nationales HK-DE 5.2 TXT | Profil de.th.json |
 
-Unvollständige Straßen-/Hausnummernangaben bleiben NULL und werden gezählt. Original-ID und gültige Punktgeometrie bleiben Pflicht. Die Vollständigkeit der Adressfelder ist keine nachgewiesene GemFA-Zuordnung.
+Zahlen gelten für den bestätigten Snapshot und werden bei künftigen Lieferungen nicht blind übernommen. In Bayern handelt es sich ausdrücklich nicht um amtliche Hauskoordinaten. Landesbezogene OSM-Daten sind nicht Bestandteil dieses Imports.
+
+## Quellen und Konfiguration
+
+Die Profile liegen unter [config/adressen](../config/adressen/); für die neun älteren dedizierten CLI-Aktionen sind die quellenspezifischen Konfigurationen im [Importer](../behoerden-finder/src/behoerden_finder/adressen_de.py) hinterlegt. Insbesondere die Zusatzprüfungen für NRW, Brandenburg und SH müssen bei einem späteren Umstieg auf externe Profile erhalten bleiben. Die tatsächliche Importdatei, Prüfsumme, Quellenkonfiguration, Datenstand (soweit bekannt), Lizenz und Importdatum werden in `behoerden.adressen_de_import` gespeichert. Der Qualitätsbericht exportiert diese Informationen je Land.
+
+Amtliche Ausgangsquellen der dedizierten CLI-Aktionen:
+
+- SH: https://geodaten.schleswig-holstein.de/gaialight-sh/_apps/dladownload/dl-hk_alkis.html (verschachteltes ZIP, UTM, Begleitdatei).
+- HH: https://daten-hamburg.de/opendata/ALKIS_Adressen/ALKIS_Adressen_HH_2026-04-03.zip (datierte Lieferung; bei Aktualisierung Portal prüfen).
+- NW: https://www.opengeodata.nrw.de/produkte/geobasis/lk/akt/gebref_txt/gebref_EPSG25832_ASCII.zip (zusätzlich Gemeindereferenzzahlen).
+- HE: https://hvbg.hessen.de/liegenschaftskataster/hauskoordinaten (NAS-ZIP über Downloadcenter).
+- BE: https://gdi.berlin.de/services/wfs/adressen_berlin (GeoJSON).
+- BB: https://ogc-api.geobasis-bb.de/datasets/gaz/collections/Hauskoordinaten/items?bulk=true&f=json (enthält auch Berlin; Quellgesamtzahl separat prüfen).
+- MV: https://www.geodaten-mv.de/dienste/alkis_hklight_atom (ATOM → HKlight.zip).
+- SN: https://www.geodaten.sachsen.de/downloadbereich-hauskoordinaten-4172.html (ASCII-ZIP).
+- ST: https://www.geodatenportal.sachsen-anhalt.de/gfds/de/gdp-open-data.html (manueller Portalbezug).
+
+## Ausführung auf DEV
+
+```bash
+cd /opt/behoerdenfinder-dev/source
+export PYTHONPATH="$PWD/behoerden-resolver/src:$PWD/behoerden-finder/src:${PYTHONPATH:-}"
+ROOT=/opt/behoerdenfinder-dev/geodaten/adressen
+PY=/opt/behoerdenfinder-dev/.venv/bin/python
+"$PY" -m behoerden_finder.adressen_de status
+```
+
+Allgemeiner CSV-Import (erwartete Anzahl und Profil vorab prüfen):
+
+```bash
+"$PY" -m behoerden_finder.adressen_de import --file DATEI --profile PROFIL.json --expected ANZAHL
+```
+
+Für den Snapshot 19.12.2026 sind diese Quelldateien und Profile bestätigt:
+
+| Land | Datei relativ zu ROOT | Profil |
+|---|---|---|
+| NI | de.ni/adressen-ni-inspire.csv | config/adressen/de.ni.json |
+| HB | de.hb/adressen-hb.csv | config/adressen/de.hb.json |
+| RP | de.rp/HAUSKOORDINATEN_RP_hk.csv | config/adressen/de.rp.json |
+| BW | de.bw/adressen-bw.txt | config/adressen/de.bw.json |
+| BY | de.by/adressen-by-lod2.csv | config/adressen/de.by.json |
+| SL | de.sl/adressen-sl-inspire.csv | config/adressen/de.sl.json |
+| TH | de.th/national/adressen-th.txt | config/adressen/de.th.json |
+
+### Besondere Aufbereitung
+
+- NI: WFS 2.0 `https://www.inspire.niedersachsen.de/doorman/noauth/alkis-dls-ad`. `scripts/adressen/download_ni.py --folder "$ROOT/de.ni"` lädt Adresskacheln mit Mengen-/ID-Prüfung. Referenzdateien `AdminUnitName.gml` und `ThoroughfareName.gml` per GetFeature getrennt herunterladen (Snapshot 1202 und 491526 reale Objekte; neun leere WFS-Mitglieder). Konvertierung: `"$PY" scripts/adressen/convert_inspire.py --folder "$ROOT/de.ni" --land ni --expected 2646505`. Der Konverter dokumentiert Dummy-Straßenreferenzen; andere Konflikte bleiben Fehler.
+- HB: WFS `https://geodienste.bremen.de/wfs_AX_GeoreferenzierteGebaeudeadresse`, Typ `app:adressen`, GetFeature COUNT=176374 im Snapshot. `scripts/adressen/convert_hb.py --file INPUT.gml --output "$ROOT/de.hb/adressen-hb.csv" --expected 176374`; UUID und Anzahl prüfen.
+- BY: Metalink `https://geodaten.bayern.de/odd/a/lod2/citygml/meta/metalink/09.meta4` als `lod2-by.meta4` speichern. `"$PY" scripts/adressen/download_by.py --folder "$ROOT/de.by" --workers 4`, anschließend `"$PY" scripts/adressen/merge_by.py --folder "$ROOT/de.by"`. Roh-GML-Kacheln werden nach validierter Extraktion gelöscht; Metalink, Manifeste, CSV und Qualitätsberichte erhalten. Adresspunkte liegen auf Gebäudegrundflächen, PLZ, AGS und ARS wurden nicht ergänzt.
+- SL: `"$PY" scripts/adressen/download_sl.py --folder "$ROOT/de.sl" --limit 15000`; anschließend `"$PY" scripts/adressen/convert_inspire.py --folder "$ROOT/de.sl" --land sl --expected 335602`. WFS-Referenzen inkl. PostalDescriptor; EPSG:4258 Achsenfolge im Konverter berücksichtigt.
+- RP: manueller GeoShop-ZIP-Bezug; ursprüngliches Archiv, Metadaten und HK-CSV erhalten.
+- BW: `https://opengeodata.lgl-bw.de/data/hk/hk_bw.zip`, ZIP prüfen, entpacken; Aktualitaet-HK.txt erhalten.
+- TH: `https://opengeodata.thueringen.de/hausko_umr/HK-TH.zip` (neue Download-Domain), ZIP prüfen und nach `de.th/national/` entpacken. Begleitdatei info-th.txt: 624960 HK, EPSG:25832, Auslesedatum 26.03.2026. Profil de.th.json dokumentiert Hashes und Datum. INSPIRE-Rückfallprofil de.th-inspire.json getrennt erhalten: Q1 2025, 623802 Adressen, 66360 ohne Geometrie, nicht importiert. Nationale Quelle wurde deshalb vorgezogen.
+
+## Qualitätsbericht aus dem aktuellen Datenbankbestand
+
+```bash
+"$PY" scripts/adressen/quality_report.py --output "$ROOT/quality-de.json"
+```
+
+Der Bericht liest alle aktuellen Zeilen innerhalb einer konsistenten Nur-Lese-Transaktion. Er gleicht die Anzahl je Land mit dem letzten Import ab, zählt fehlende PLZ/AGS/ARS/Ort/Straße/Hausnummer/Straßenschlüssel/Datenstand, syntaktisch ungültige Schlüssel und geometrisch unplausible Punkte. Er exportiert zusätzlich die beim Import dokumentierte Quelle, Prüfsumme, Originalpfad und Anzahl außerhalb VG25. Ein fehlender Hausnummernzusatz ist **kein** Qualitätsmangel für eine Adresse ohne Zusatz. Die Anzahl syntaktisch suchbarer Adressen ist kein Nachweis einer erfolgreichen Geokodierung oder GemFA-Zuordnung.
+
+Keine implizite PLZ-Ergänzung; fehlende AGS/ARS bleiben NULL. Unvollständige Straßen-/Hausnummernangaben bleiben im Bestand. Landesimporte sind transaktional und ersetzen erst nach bestandener Validierung den jeweiligen Bestand. Der Bericht liefert keinen Nachweis der nationalen fachlichen Vollständigkeit.
+
+## Aktualisierungsprozess (Zielbild; noch nicht als einheitliches all/state/check-only-Kommando implementiert)
+
+1. Neue Lieferung getrennt vom bisherigen Snapshot ablegen; tatsächliche Quelle, Lizenz, Datum, Prüfsumme und Referenzzählung aktualisieren.
+2. ZIP/CSV/GML und Anzahl, Schlüssel, IDs und Geometrien prüfen. Bei nationalem HK-DE ist dieses Format bevorzugt; INSPIRE nur als begründete Alternative.
+3. Quellenspezifische Aufbereitung ausführen und Ergebnis/Fehler dokumentieren; keine stillschweigende Attributanreicherung.
+4. Abweichungen zur bisherigen Lieferung prüfen; neue erwartete Anzahl fachlich bestätigen.
+5. Validierten Landesimport ausführen; anschließend Status und Qualitätsbericht erneut erzeugen und vergleichen.
+6. Später: landesweise und bundesweite Aktualisierung orchestrieren, getrennte Check-only-Validierung ohne Bestandseintrag, eigene Adresssuche, nachvollziehbare räumliche AGS/ARS- und postalische Ergänzungen, GemFA-Regelzuordnung und getrennt gekennzeichnete abgeleitete Zuständigkeitsgeometrien.
