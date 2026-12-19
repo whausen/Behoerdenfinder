@@ -1,0 +1,41 @@
+{
+  "state": "08",
+  "source": "Hauskoordinaten ALKIS Baden-Württemberg ohne postalische Angaben",
+  "url": "https://opengeodata.lgl-bw.de/data/hk/hk_bw.zip",
+  "metadata_url": "https://metadaten.geoportal-bw.de/geonetwork/srv/api/records/209e0375-f7b5-1bd8-e7ba-e5ff8b5efb5f/formatters/xsl-view?output=pdf&language=ger",
+  "license": "dl-de/by-2-0",
+  "license_url": "https://www.govdata.de/dl-de/by-2-0",
+  "attribution": "Datenquelle: LGL, www.lgl-bw.de, dl-de/by-2-0",
+  "download_method": "zip",
+  "format": "csv",
+  "encoding": "utf-8-sig",
+  "delimiter": ";",
+  "crs": 25832,
+  "x": "ostwert",
+  "y": "nordwert",
+  "state_field": "landschl",
+  "zone_field": "zone",
+  "zone": "32",
+  "concat_fields": {
+    "_ags": [
+      "landschl",
+      "regbezschl",
+      "kreisschl",
+      "gmdschl"
+    ]
+  },
+  "fields": {
+    "source_id": "oid",
+    "ags": "_ags",
+    "ort": "gmd",
+    "strasse": "str",
+    "strassenschluessel": "strschl",
+    "hausnummer": "hnr",
+    "hausnummerzusatz": "adz",
+    "plz": "postplz",
+    "datenstand": "aud"
+  },
+  "invalid_plz_policy": "null_and_report",
+  "date_note": "Auslesedatum je Datensatz (aud); Begleitdatei Aktualitaet-HK.txt",
+  "plz_note": "Open-Data-Standard ohne postalische Angaben"
+}
