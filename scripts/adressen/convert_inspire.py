@@ -9,6 +9,7 @@ import re
 import xml.etree.ElementTree as ET
 import zipfile
 from collections import Counter
+from contextlib import nullcontext
 from pathlib import Path
 from urllib.parse import urlsplit, unquote
 
@@ -91,7 +92,7 @@ def reference(kind, e, state):
         keys.update((identifier, reference_key(identifier)))
     return keys, (kind, name, code)
 
-def address(e, refs, state, epsg, counts):
+def address(e, refs, state, epsg, counts, allow_empty_geometry=False):
     gid = e.get(GML + "id") or ""
     sid = (e.findtext(GML + "identifier") or "").strip() or gid
     if not sid or not gid:
@@ -102,24 +103,30 @@ def address(e, refs, state, epsg, counts):
     if len(selected) != 1:
         raise ValueError("Missing or ambiguous address point: " + gid)
     points = selected[0].findall(".//" + GML + "Point")
-    if len(points) != 1:
-        raise ValueError("Expected one point: " + gid)
-    point = points[0]
-    crs = point.get("srsName", "")
-    if not re.fullmatch(r"(?:urn:ogc:def:crs:EPSG::|http://www.opengis.net/def/crs/[Ee][Pp][Ss][Gg]/0/|EPSG:)" + str(epsg), crs):
-        raise ValueError("Unexpected CRS: " + crs)
-    xy = list(map(float, (point.findtext(GML + "pos") or "").split()))
-    if len(xy) != 2 or not all(math.isfinite(v) for v in xy):
-        raise ValueError("Invalid 2D coordinates: " + gid)
-    if epsg == 4258:
-        # GML EPSG:4258 is latitude, longitude; CSV is longitude, latitude.
-        y, x = xy
-        if not (5 < x < 16 and 47 < y < 56):
-            raise ValueError("Invalid geographic axis order: " + gid)
+    geometry = selected[0].find(AD + "geometry")
+    empty = (not points and geometry is not None and not len(geometry)
+             and not geometry.attrib and not (geometry.text or "").strip())
+    if allow_empty_geometry and empty:
+        x = y = ""
     else:
-        x, y = xy
-        if not (100000 < x < 1000000 and 5000000 < y < 6200000):
-            raise ValueError("Invalid UTM32 coordinates: " + gid)
+        if len(points) != 1:
+            raise ValueError("Expected one point: " + gid)
+        point = points[0]
+        crs = point.get("srsName", "")
+        if not re.fullmatch(r"(?:urn:ogc:def:crs:EPSG::|http://www.opengis.net/def/crs/[Ee][Pp][Ss][Gg]/0/|EPSG:)" + str(epsg), crs):
+            raise ValueError("Unexpected CRS: " + crs)
+        xy = list(map(float, (point.findtext(GML + "pos") or "").split()))
+        if len(xy) != 2 or not all(math.isfinite(v) for v in xy):
+            raise ValueError("Invalid 2D coordinates: " + gid)
+        if epsg == 4258:
+            # GML EPSG:4258 is latitude, longitude; CSV is longitude, latitude.
+            y, x = xy
+            if not (5 < x < 16 and 47 < y < 56):
+                raise ValueError("Invalid geographic axis order: " + gid)
+        else:
+            x, y = xy
+            if not (100000 < x < 1000000 and 5000000 < y < 6200000):
+                raise ValueError("Invalid UTM32 coordinates: " + gid)
     nums, extensions = [], []
     for d in e.iter(AD + "LocatorDesignator"):
         t = d.find(AD + "type")
@@ -236,7 +243,9 @@ def resolve_component_conflict(previous, current):
             return current
     return None
 
-def convert(folder, land, expected):
+def convert(folder, land, expected, expected_without_geometry=0):
+    if not 0 <= expected_without_geometry < expected or (expected_without_geometry and land != 'th'):
+        raise ValueError('Explicit empty geometry allowance is only supported for Thüringen')
     state, epsg = STATES[land]
     ref_files, addr_files, expected_refs, hashes = files(folder,land,expected)
     layout = validate_ni_street_collection(folder/"ThoroughfareName.gml") if land == "ni" else None
@@ -285,17 +294,24 @@ def convert(folder, land, expected):
     print("Resolved dummy street identifiers:",len(dummy_resolutions),flush=True)
     target = folder/f"adressen-{land}-inspire.csv"
     tmp = target.with_suffix(".csv.part")
+    missing_target = folder/f"adressen-{land}-without-geometry.csv"
+    missing_tmp = missing_target.with_suffix(".csv.part")
+    missing_context = (missing_tmp.open("w", encoding="utf-8", newline="")
+                       if expected_without_geometry else nullcontext(None))
     seen = {}
-    with tmp.open("w",encoding="utf-8",newline="") as out:
+    with tmp.open("w",encoding="utf-8",newline="") as out, missing_context as missing_out:
         writer=csv.DictWriter(out,fieldnames=FIELDS,delimiter=";")
         writer.writeheader()
+        missing_writer = csv.DictWriter(missing_out, fieldnames=FIELDS, delimiter=";") if missing_out else None
+        if missing_writer:
+            missing_writer.writeheader()
         for path, target_count in addr_files:
             n=0
             for kind,obj in objects(path):
                 if kind != "Address":
                     continue
                 n+=1
-                row=address(obj,refs,state,epsg,counts)
+                row=address(obj,refs,state,epsg,counts,allow_empty_geometry=bool(expected_without_geometry))
                 sid=row["source_id"]
                 fingerprint=hashlib.sha256(json.dumps(row,sort_keys=True,ensure_ascii=False).encode()).digest()
                 if sid in seen:
@@ -304,6 +320,12 @@ def convert(folder, land, expected):
                     counts["identical_tile_duplicates"]+=1
                     continue
                 seen[sid]=fingerprint
+                if row["x"] == "" and row["y"] == "":
+                    if missing_writer is None:
+                        raise ValueError("Empty address geometry: "+sid)
+                    missing_writer.writerow(row)
+                    counts["without_geometry"] += 1
+                    continue
                 writer.writerow(row)
                 counts["exported"]+=1
                 for k in ("ags","ort","strasse","hausnummer","plz"):
@@ -315,10 +337,19 @@ def convert(folder, land, expected):
                 raise ValueError("Address file count mismatch: "+str(path))
     if len(seen)!=expected:
         raise ValueError(f"Expected {expected}, got {len(seen)}")
+    if counts["without_geometry"] != expected_without_geometry or counts["exported"] != expected - expected_without_geometry:
+        raise ValueError(f"Geometry partition mismatch: exported={counts['exported']}, without_geometry={counts['without_geometry']}, expected_source={expected}, expected_without_geometry={expected_without_geometry}")
+    counts["source_total"] = len(seen)
     report=dict(state=state,expected=expected,counts=dict(counts),references=dict(ref_counts),
+                geocoded_complete=not expected_without_geometry,
+                expected_without_geometry=expected_without_geometry,
                 source_sha256=hashes,sha256=digest(tmp),complete=True,
                 reference_quality={"dummy_street_resolutions": list(dummy_resolutions.values()),
                                    "ni_street_wfs_layout": layout})
+    if expected_without_geometry:
+        report["without_geometry_file"] = missing_target.name
+        report["without_geometry_sha256"] = digest(missing_tmp)
+        missing_tmp.replace(missing_target)
     tmp.replace(target)
     (folder/f"quality-{land}-inspire.json").write_text(json.dumps(report,indent=2)+"\n",encoding="utf-8")
     print(json.dumps({k:v for k,v in report.items() if k not in ("source_sha256", "reference_quality")},indent=2))
@@ -329,5 +360,7 @@ if __name__=="__main__":
     p.add_argument("--folder",type=Path,required=True)
     p.add_argument("--land",choices=STATES,required=True)
     p.add_argument("--expected",type=int,required=True)
+    p.add_argument("--expected-without-geometry", type=int, default=0,
+                   help="Explicit expected count of empty geometries in the TH source; preserved separately")
     a=p.parse_args()
-    convert(a.folder,a.land,a.expected)
+    convert(a.folder,a.land,a.expected,a.expected_without_geometry)
