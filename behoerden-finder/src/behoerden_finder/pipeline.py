@@ -146,6 +146,9 @@ class Finder:
                               "genauigkeit": best.precision, "quelle": getattr(self.geocoder, "name", "nominatim"),
                               "mehrdeutig": geo.ambiguous,
                               "alternativen": [a.as_dict() for a in geo.alternatives]}
+        address_metadata = getattr(best, "address_metadata", None)
+        if address_metadata is not None:
+            result["standort"]["adressdaten"] = address_metadata
         if geo.ambiguous:
             result["hinweise"].append(
                 "Die Adresse ist nicht eindeutig (Treffer an weit entfernten Orten); der erste Treffer wurde "
