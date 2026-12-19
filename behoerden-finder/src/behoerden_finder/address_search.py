@@ -39,7 +39,14 @@ SELECT v.bundesland,v.source_id,v.ort_effective AS ort,
        v.he_names_reference_sha256,v.quelle,v.lizenz,v.datenstand,
        ST_X(v.geom) AS lon,ST_Y(v.geom) AS lat
 FROM ids
-JOIN behoerden.adressen_de_search_effective v USING (bundesland,source_id)
+-- Keep the expensive effective view correlated to a single candidate key.
+-- OFFSET 0 prevents flattening the lateral subquery into a full inventory join.
+CROSS JOIN LATERAL (
+    SELECT e.*
+    FROM behoerden.adressen_de_search_effective e
+    WHERE e.bundesland=ids.bundesland AND e.source_id=ids.source_id
+    OFFSET 0
+) v
 WHERE lower(btrim(v.ort_effective))=lower(%(ort)s)
   AND lower(btrim(v.strasse_effective))=lower(%(strasse)s)
   AND lower(btrim(v.hausnummer))=lower(%(hnr)s)
