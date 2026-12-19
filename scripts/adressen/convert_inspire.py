@@ -165,6 +165,33 @@ def address(e, refs, state, epsg, counts):
                             raw, json.dumps(links, ensure_ascii=False),
                             json.dumps(unresolved, ensure_ascii=False))))
 
+def validate_ni_street_collection(path):
+    """Distinguish WFS wrappers from actual street features in the NI snapshot."""
+    wfs = "{http://www.opengis.net/wfs/2.0}"
+    context = ET.iterparse(path, events=("start", "end"))
+    _, root = next(context)
+    if root.tag != wfs + "FeatureCollection":
+        raise ValueError("Not a WFS FeatureCollection: " + str(path))
+    declared = int(root.get("numberReturned", "-1"))
+    members = features = 0
+    empty = []
+    for event, elem in context:
+        if event != "end" or elem.tag != wfs + "member":
+            continue
+        members += 1
+        if not len(elem):
+            empty.append(dict(elem.attrib))
+        elif len(elem) == 1 and elem[0].tag == AD + "ThoroughfareName":
+            features += 1
+        else:
+            raise ValueError("Unexpected NI street member structure")
+        root.remove(elem)
+    if members != 491535 or features != declared or features != 491526 or len(empty) != 9:
+        raise ValueError(f"NI street snapshot mismatch: members={members}, features={features}, "
+                         f"numberReturned={declared}, empty={len(empty)}")
+    return dict(wfs_members=members, number_returned=declared, street_features=features,
+                empty_members=len(empty), empty_member_attributes=empty)
+
 def files(folder, land, expected):
     refs, addresses, expected_refs = [], [], {}
     checks = {}
@@ -176,8 +203,8 @@ def files(folder, land, expected):
             p = folder/entry["file"]
             addresses.append((p, entry["count"]))
             checks[p] = entry["sha256"]
-        refs = [(folder/"AdminUnitName.gml", 1202), (folder/"ThoroughfareName.gml", 491535)]
-        expected_refs = {"AdminUnitName": 1202, "ThoroughfareName": 491535}
+        refs = [(folder/"AdminUnitName.gml", 1202), (folder/"ThoroughfareName.gml", 491526)]
+        expected_refs = {"AdminUnitName": 1202, "ThoroughfareName": 491526}
     elif land == "sl":
         m = json.loads((folder/"paging-manifest.json").read_text())
         if not m.get("complete") or m["expected"] != m["final"] or m["expected"]["Address"] != expected:
@@ -212,6 +239,10 @@ def resolve_component_conflict(previous, current):
 def convert(folder, land, expected):
     state, epsg = STATES[land]
     ref_files, addr_files, expected_refs, hashes = files(folder,land,expected)
+    layout = validate_ni_street_collection(folder/"ThoroughfareName.gml") if land == "ni" else None
+    if layout:
+        print("NI street WFS members:", layout["wfs_members"], "features:", layout["street_features"],
+              "empty:", layout["empty_members"], flush=True)
     refs, ref_counts, counts = {}, Counter(), Counter()
     dummy_resolutions, conflicts = {}, {}
     for path, target in ref_files:
@@ -239,7 +270,7 @@ def convert(folder, land, expected):
             ref_counts[kind] += 1
             n += 1
         if target is not None and n != target:
-            raise ValueError("Reference file count mismatch: "+str(path))
+            raise ValueError(f"Reference file count mismatch: {path}; expected={target}, read={n}")
     if dict(ref_counts) != expected_refs:
         raise ValueError("Reference count mismatch: "+str(dict(ref_counts)))
     if conflicts:
@@ -286,10 +317,11 @@ def convert(folder, land, expected):
         raise ValueError(f"Expected {expected}, got {len(seen)}")
     report=dict(state=state,expected=expected,counts=dict(counts),references=dict(ref_counts),
                 source_sha256=hashes,sha256=digest(tmp),complete=True,
-                reference_quality={"dummy_street_resolutions": list(dummy_resolutions.values())})
+                reference_quality={"dummy_street_resolutions": list(dummy_resolutions.values()),
+                                   "ni_street_wfs_layout": layout})
     tmp.replace(target)
     (folder/f"quality-{land}-inspire.json").write_text(json.dumps(report,indent=2)+"\n",encoding="utf-8")
-    print(json.dumps({k:v for k,v in report.items() if k!="source_sha256"},indent=2))
+    print(json.dumps({k:v for k,v in report.items() if k not in ("source_sha256", "reference_quality")},indent=2))
     return report
 
 if __name__=="__main__":
