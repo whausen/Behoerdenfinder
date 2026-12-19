@@ -1,0 +1,32 @@
+{
+  "state": "09",
+  "source": "Bayerische Vermessungsverwaltung – aus LoD2-Gebäudemodellen abgeleitete Adresspunkte (keine amtlichen Hauskoordinaten)",
+  "url": "https://geodaten.bayern.de/opengeodata/OpenDataDetail.html?pn=lod2",
+  "metadata_url": "https://geodaten.bayern.de/odd/m/3/pdf/hinweise_daten_lod2_download.pdf",
+  "license": "CC-BY-4.0",
+  "license_url": "https://creativecommons.org/licenses/by/4.0/",
+  "attribution": "Geobasisdaten: Bayerische Vermessungsverwaltung – www.geodaten.bayern.de (Daten verändert), Lizenz: CC BY 4.0",
+  "download_method": "metalink_tile_stream_extract_delete",
+  "metalink_url": "https://geodaten.bayern.de/odd/a/lod2/citygml/meta/metalink/09.meta4",
+  "format": "csv",
+  "encoding": "utf-8",
+  "delimiter": ";",
+  "crs": 25832,
+  "x": "ostwert",
+  "y": "nordwert",
+  "fields": {
+    "source_id": "source_id",
+    "ort": "ort",
+    "strasse": "strasse",
+    "hausnummer": "hausnummer",
+    "hausnummerzusatz": "hausnummerzusatz"
+  },
+  "geometry_method": "point_on_surface",
+  "identifier_note": "Extraktions-ID aus Kachel, Original-Gebäude-ID und Adressindex; keine HK-ID",
+  "date_note": "Kein einheitlicher fachlicher Datenstand der Gebäude im Extrakt vorhanden; Metalink-Snapshot und Qualitätsberichte separat erhalten",
+  "missing_fields_note": "PLZ, AGS, ARS und Straßenschlüssel fehlen im Extrakt; keine implizite Ergänzung",
+  "quality_report": "quality-by-lod2-merge.json",
+  "source_quality_report": "quality-by.json",
+  "download_script": "scripts/adressen/download_by.py",
+  "merge_script": "scripts/adressen/merge_by.py"
+}
