@@ -133,8 +133,10 @@ def resolve(value, lon, lat, dsn=None, include_geometry=True, exclude_sources=No
         matches = _aktualisiere_datenbezugsjahr(matches)
         boundary = conn.execute("""WITH p AS (SELECT ST_SetSRID(ST_Point(%s,%s),4326) AS geom)
           SELECT b.area_name,b.source_id,b.properties FROM behoerden.boundaries b CROSS JOIN p
-          WHERE b.category=%s AND b.geom && p.geom AND ST_Covers(b.geom,p.geom)
-          ORDER BY b.area_name,b.source_key""", (lon,lat,c["id"])).fetchall()
+          WHERE b.category=%s AND NOT (b.source_id=ANY(%s::text[]))
+            AND b.geom && p.geom AND ST_Covers(b.geom,p.geom)
+          ORDER BY b.area_name,b.source_key""", (lon,lat,c["id"],
+             [s["id"] for s in sources() if s.get("pvog_ars_only")])).fetchall()
         count = conn.execute("SELECT count(*) AS n FROM behoerden.authorities WHERE category=%s", (c["id"],)).fetchone()["n"]
     # Restricted/supplementary sources only fill gaps: if an official source of the
     # same category covers the point, the supplementary duplicate is dropped.

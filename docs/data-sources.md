@@ -17,6 +17,10 @@ Maßgeblich für einzelne Resolver-Quellen ist das maschinenlesbare [Quellenmani
 
 Der redaktionelle Fallkatalog und die Themenregeln des Finders sind projektspezifische Heuristiken. Testanfragen und erwartete Kategorien sind redaktionelle Annahmen, kein amtlicher Goldstandard. Rechtszuordnungen stehen separat in `category_mappings.json` mit Belegstufe und Prüfdaten.
 
+Die Ebene `vg25_vwg` (Verwaltungsgemeinschaften, darunter Verbandsgemeinden in Rheinland-Pfalz) wird separat als Grenzreferenz importiert. Sie ist keine eigenständige Fachzuständigkeitsquelle und erscheint nicht als allgemeine Gemeinde-Grenzreferenz. Die leistungsspezifische PVOG-ARS-Verknüpfung kann sie verwenden, wenn der ausdrücklich gemeldete ARS mit dem VG25-ARS übereinstimmt und die Fläche den Anfragepunkt umfasst. Vorhandene bestätigte Fachflächen bleiben unverändert.
+
+Gezielter Nachimport (aus der Resolver-Python-Umgebung): `python -m behoerden_resolver sync --source vg25_vwg`. Dabei prüft der Import den Live-WFS und speichert einen versionierten Snapshot. Der Import ersetzt nur diese Quelle.
+
 ## Netzwerkzugriffe und Datenweitergabe
 
 | Zugriff | Übertragene Informationen |

@@ -4,7 +4,7 @@ import re
 import unicodedata
 
 ROLES = {"Zuständige Stelle", "Zuständige Stelle und Ansprechpunkt"}
-LAYERS = ("vg25_gem", "vg25_krs", "vg25_rbz")
+LAYERS = ("vg25_gem", "vg25_vwg", "vg25_krs", "vg25_rbz")
 
 
 def lokale_gebiete(ars, lon, lat, dsn=None):
