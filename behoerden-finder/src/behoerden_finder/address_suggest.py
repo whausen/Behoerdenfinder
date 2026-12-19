@@ -36,10 +36,26 @@ FROM (
 WHERE true
 ON CONFLICT DO NOTHING
 """
-STREETS = f"""
+ALIASES = "behoerden.adressen_de_suggest_street_aliases"
+STREETS_BASE = f"""
 SELECT ort,strasse FROM {CATALOG}
 WHERE strasse_key LIKE %(street)s AND ort_key LIKE %(city)s
 ORDER BY strasse_key,ort_key,strasse,ort LIMIT 12
+"""
+STREETS = f"""
+WITH hits AS (
+    (SELECT ort,strasse,CASE WHEN strasse_key=%(exact)s THEN 0 ELSE 2 END AS priority
+     FROM {CATALOG}
+     WHERE strasse_key LIKE %(street)s AND ort_key LIKE %(city)s
+     ORDER BY priority,strasse_key,ort_key,strasse,ort LIMIT 12)
+    UNION ALL
+    (SELECT ort,strasse,CASE WHEN alias_key=%(exact)s THEN 1 ELSE 3 END AS priority
+     FROM {ALIASES}
+     WHERE alias_key LIKE %(street)s AND ort_key LIKE %(city)s
+     ORDER BY priority,alias_key,ort_key,strasse,ort LIMIT 12)
+)
+SELECT ort,strasse FROM hits
+GROUP BY ort,strasse ORDER BY min(priority),strasse,ort LIMIT 12
 """
 CITIES = f"""
 SELECT DISTINCT properties->>'gen' AS ort
@@ -89,6 +105,35 @@ def prepare_catalog(conn):
         raise ValueError("Leerer Suchkatalog")
     return n
 
+def prepare_aliases(conn):
+    conn.execute("SELECT pg_advisory_xact_lock(hashtext('adressen_de_suggest_streets'))")
+    conn.execute(f"""CREATE TABLE IF NOT EXISTS {ALIASES} (
+        ort text NOT NULL,strasse text NOT NULL,ort_key text NOT NULL,alias_key text NOT NULL,
+        PRIMARY KEY(alias_key,ort,strasse))""")
+    conn.execute(f"DELETE FROM {ALIASES}")
+    print("Weitere Wortanfänge aus Straßenkatalog ableiten",flush=True)
+    conn.execute(f"""
+        WITH split AS (
+            SELECT ort,strasse,ort_key,regexp_split_to_array(strasse_key,' +') AS words
+            FROM {CATALOG}
+        ), suffixes AS (
+            SELECT ort,strasse,ort_key,
+                array_to_string(words[part.n:cardinality(words)],' ') AS alias_key
+            FROM split CROSS JOIN LATERAL generate_subscripts(words,1) AS part(n)
+            WHERE part.n>1
+        )
+        INSERT INTO {ALIASES} (ort,strasse,ort_key,alias_key)
+        SELECT ort,strasse,ort_key,alias_key FROM suffixes
+        WHERE length(alias_key)>=3 AND alias_key<>''
+        ON CONFLICT DO NOTHING
+    """)
+    conn.execute(f"""CREATE INDEX IF NOT EXISTS adressen_de_suggest_alias_prefix_idx
+        ON {ALIASES} (alias_key text_pattern_ops,ort_key text_pattern_ops)""")
+    conn.execute(f"""CREATE INDEX IF NOT EXISTS adressen_de_suggest_alias_city_idx
+        ON {ALIASES} (ort_key text_pattern_ops,alias_key text_pattern_ops)""")
+    conn.execute(f"ANALYZE {ALIASES}")
+    return conn.execute(f"SELECT count(*) AS n FROM {ALIASES}").fetchone()["n"]
+
 def parse(query):
     parts=[s.strip() for s in query.split(",")]
     pairs=[(parts[0],"")] if len(parts)==1 else [(parts[0],parts[1]),(parts[1],parts[0])] if len(parts)==2 else []
@@ -106,15 +151,18 @@ def suggest(conn,query,limit=6):
     if not 3<=len(query)<=200:
         return []
     limit=max(1,min(6,limit))
-    if not conn.execute("SELECT to_regclass(%s) IS NOT NULL AS ready",(CATALOG,)).fetchone()["ready"]:
+    ready=conn.execute("""SELECT to_regclass(%s) IS NOT NULL AS ready,
+        to_regclass(%s) IS NOT NULL AS aliases_ready""",(CATALOG,ALIASES)).fetchone()
+    if not ready["ready"]:
         return []
+    street_sql=STREETS if ready["aliases_ready"] else STREETS_BASE
     result={}
     if "," not in query and not any(c.isdigit() for c in query):
         for row in conn.execute(CITIES,dict(city=prefix(query))).fetchall():
             if row["ort"]:
                 result[row["ort"]]=dict(text=row["ort"],genauigkeit="ort")
     for road,city,number in parse(query):
-        rows=conn.execute(STREETS,dict(street=prefix(road),city=prefix(city))).fetchall()
+        rows=conn.execute(street_sql,dict(street=prefix(road),city=prefix(city),exact=key(road))).fetchall()
         for row in rows:
             ort,street=row["ort"],row["strasse"]
             if number is None:
@@ -133,12 +181,17 @@ def suggest(conn,query,limit=6):
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dsn")
-    parser.add_argument("--prepare",action="store_true",required=True)
+    mode=parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--prepare",action="store_true")
+    mode.add_argument("--prepare-aliases",action="store_true")
     args=parser.parse_args()
     from behoerden_resolver.db import connect
     with connect(args.dsn) as conn:
-        n=prepare_catalog(conn)
-    print(f"Lokaler Vorschlagskatalog bereit: {n} Straßen-Ort-Kombinationen",flush=True)
+        n=prepare_catalog(conn) if args.prepare else None
+        aliases=prepare_aliases(conn)
+    if n is not None:
+        print(f"Lokaler Vorschlagskatalog bereit: {n} Straßen-Ort-Kombinationen",flush=True)
+    print(f"Suchalias-Katalog bereit: {aliases} weitere Wortanfänge",flush=True)
 
 if __name__=="__main__":
     main()
