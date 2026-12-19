@@ -97,3 +97,19 @@ Keine implizite PLZ-Ergänzung; fehlende AGS/ARS bleiben NULL. Unvollständige S
 4. Abweichungen zur bisherigen Lieferung prüfen; neue erwartete Anzahl fachlich bestätigen.
 5. Validierten Landesimport ausführen; anschließend Status und Qualitätsbericht erneut erzeugen und vergleichen.
 6. Später: landesweise und bundesweite Aktualisierung orchestrieren, getrennte Check-only-Validierung ohne Bestandseintrag, eigene Adresssuche, nachvollziehbare räumliche AGS/ARS- und postalische Ergänzungen, GemFA-Regelzuordnung und getrennt gekennzeichnete abgeleitete Zuständigkeitsgeometrien.
+
+## Postalische Referenz (ODbL, getrennt vom Adressbestand)
+
+Quelle: [daimpad/PLZ](https://github.com/daimpad/PLZ), aus OpenStreetMap abgeleitete Zustell-PLZ-Flächen (keine amtliche postalische Bestätigung). Lizenz: ODbL 1.0; © OpenStreetMap-Mitwirkende, https://www.openstreetmap.org/copyright. Datenstand: Release `daten-2026-12-10`, 8175 eindeutige PLZ, 8175 gültige MultiPolygone; SHA256 `6204ba12e5d8c9932f1d8e9d446ec21b528e835db5e15a523e6e1a701894f087`. GeoJSON WGS84. Auch deutsche Postleitzahlen im Ausland können enthalten sein. Keine Postfach-/Großempfänger-PLZ ohne Flächen.
+
+Reproduzierbarer Bezug des geprüften Snapshots:
+
+```bash
+PLZ=/opt/behoerdenfinder-dev/geodaten/plz/osm
+mkdir -p "$PLZ"
+curl -fsSL --retry 3 'https://api.github.com/repos/daimpad/PLZ/releases/tags/daten-2026-12-10' -o "$PLZ/release.json"
+curl -fL --retry 3 'https://github.com/daimpad/PLZ/releases/download/daten-2026-12-10/odbl_plz_gebiete_voll.geojson' -o "$PLZ/odbl_plz_gebiete_voll.geojson.part" && mv "$PLZ/odbl_plz_gebiete_voll.geojson.part" "$PLZ/odbl_plz_gebiete_voll.geojson"
+"$PY" scripts/adressen/import_plz_osm.py --file "$PLZ/odbl_plz_gebiete_voll.geojson" --release "$PLZ/release.json" --expected 8175 --output "$PLZ/import-report.json" --apply
+```
+
+Der Importer prüft Release-Asset, Größe, SHA256, PLZ, Objektanzahl, Geometrietyp und PostGIS-Geometriegültigkeit. Er ersetzt ausschließlich `behoerden.plz_gebiete_osm` samt Metadaten in `behoerden.plz_gebiete_osm_import` transaktional. Keine automatische Anreicherung, keine öffentliche Schnittstelle. Vor einer räumlichen Zuordnung: Abgleich mit vorhandenen PLZ, Prüfung von Lücken/Mehrdeutigkeiten und Klärung der Lizenzpflichten; getrennte Tabellen allein garantieren keine lizenzrechtliche Unabhängigkeit. Bei späteren Releases aktualisierte Referenzzählung bewusst bestätigen.
