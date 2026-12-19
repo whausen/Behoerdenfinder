@@ -21,7 +21,7 @@ class SuggestionsTest(unittest.TestCase):
             elif sql==a.FUZZY_CITIES:
                 r.fetchall.return_value=[{"ort":"Mainz","matched_key":"mainz","score":0.65}] if params["exact"]=="mianz" else []
             elif sql==a.POSTAL_CITIES:
-                r.fetchall.return_value=[{"ort":"Nieder-Olm"}] if params["plz"]=="55268" and params["city"] in ("%","nieder%") else []
+                r.fetchall.return_value=[{"ort":"Nieder-Olm","address_count":100,"source_plz_count":0}] if params["plz"]=="55268" and params["city"] in ("%","nieder%") else []
             elif sql==a.POSTAL_STREETS:
                 r.fetchall.return_value=[]
                 if params["plz"]=="55268" and params["street"]=="hubertus%":
@@ -143,7 +143,22 @@ class SuggestionsTest(unittest.TestCase):
 
     def test_postal_only(self):
         self.assertEqual(a.suggest(self.connection(),"55268"),
-            [{"text":"55268 Nieder-Olm","genauigkeit":"ort","plz_method":"osm_area_intersection"}])
+            [{"text":"55268 Nieder-Olm","genauigkeit":"ort","plz_method":"osm_address_points","address_count":100,"source_plz_count":0}])
+
+    def test_postal_cities_require_address_evidence(self):
+        c=Mock()
+        c.execute.return_value.fetchall.return_value=[
+            {"ort":"Sliver","address_count":0,"source_plz_count":0},
+            {"ort":"Quellort","address_count":20,"source_plz_count":20},
+            {"ort":"Gemischt","address_count":20,"source_plz_count":10},
+        ]
+        rows=a.suggest_postal(c,("12345","","",True),6)
+        self.assertEqual([r["text"] for r in rows],["12345 Quellort","12345 Gemischt"])
+        self.assertEqual([r["plz_method"] for r in rows],
+                         ["source_address_points","source_and_osm_address_points"])
+        self.assertIn("JOIN points a",a.POSTAL_CITIES)
+        self.assertIn("a.plz IS NULL",a.POSTAL_CITIES)
+        self.assertIn("ORDER BY source_plz_count DESC,address_count DESC",a.POSTAL_CITIES)
 
     def test_missing_catalog(self):
         c=Mock()

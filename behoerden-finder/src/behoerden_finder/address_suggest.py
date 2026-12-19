@@ -155,14 +155,40 @@ WHERE p.plz=%(plz)s AND i.singleton
 AND i.metadata->>'complete'='true' AND i.metadata->>'license'='ODbL-1.0'
 """
 POSTAL_CITIES = f"""
-WITH area AS MATERIALIZED ({POSTAL_AREA})
-SELECT DISTINCT b.properties->>'gen' AS ort
-FROM area JOIN behoerden.boundaries b ON b.geom && area.geom
-WHERE b.source_id='vg25_gem'
-AND {db_key("b.properties->>'gen'")} LIKE %(city)s
-AND ST_Intersects(b.geom,area.geom)
-AND ST_Area(ST_CollectionExtract(ST_Intersection(b.geom,area.geom),3))>0
-ORDER BY ort LIMIT 6
+WITH area AS MATERIALIZED ({POSTAL_AREA}),
+municipalities AS MATERIALIZED (
+    SELECT b.properties->>'ags' AS ags,b.properties->>'gen' AS ort,b.geom
+    FROM area JOIN behoerden.boundaries b ON b.geom && area.geom
+    WHERE b.source_id='vg25_gem'
+      AND {db_key("b.properties->>'gen'")} LIKE %(city)s
+      AND ST_Intersects(b.geom,area.geom)
+      AND ST_Area(ST_CollectionExtract(ST_Intersection(b.geom,area.geom),3))>0
+), parts AS MATERIALIZED (
+    SELECT ST_Subdivide(geom,256) AS geom FROM area
+), points AS MATERIALIZED (
+    SELECT a.bundesland,a.source_id,a.ags,a.geom,a.plz
+    FROM behoerden.adressen_de a WHERE a.plz=%(plz)s
+    UNION ALL
+    SELECT a.bundesland,a.source_id,a.ags,a.geom,a.plz
+    FROM parts JOIN behoerden.adressen_de a ON a.geom && parts.geom
+    WHERE a.plz IS NULL AND ST_Covers(parts.geom,a.geom)
+), supported AS (
+    SELECT m.ort,a.bundesland,a.source_id,a.plz
+    FROM municipalities m JOIN points a ON (
+        a.ags=m.ags OR (a.ags IS NULL AND a.bundesland=left(m.ags,2)
+                        AND a.geom && m.geom AND ST_Covers(m.geom,a.geom))
+    )
+    WHERE a.plz IS NOT NULL OR NOT EXISTS (
+        SELECT 1 FROM behoerden.plz_gebiete_osm p
+        WHERE p.plz<>%(plz)s AND p.geom && a.geom AND ST_Covers(p.geom,a.geom)
+    )
+)
+SELECT ort,count(DISTINCT (bundesland,source_id)) AS address_count,
+       count(DISTINCT (bundesland,source_id)) FILTER (WHERE plz IS NOT NULL) AS source_plz_count
+FROM supported
+WHERE ort IS NOT NULL
+GROUP BY ort
+ORDER BY source_plz_count DESC,address_count DESC,ort LIMIT 6
 """
 POSTAL_STREETS = f"""
 WITH area AS MATERIALIZED ({POSTAL_AREA}),
@@ -329,7 +355,15 @@ def suggest_postal(conn,parsed,limit):
         for row in conn.execute(POSTAL_CITIES,dict(plz=plz,city=prefix(road))).fetchall():
             if row["ort"]:
                 text=f"{plz} {row['ort']}"
-                result[text]=dict(text=text,genauigkeit="ort",plz_method="osm_area_intersection")
+                source_count=row["source_plz_count"]
+                address_count=row["address_count"]
+                if not address_count:
+                    continue
+                method=("source_address_points" if source_count==address_count
+                        else "source_and_osm_address_points" if source_count
+                        else "osm_address_points")
+                result[text]=dict(text=text,genauigkeit="ort",plz_method=method,
+                                  address_count=address_count,source_plz_count=source_count)
     if len(result)>=limit or not road:
         return list(result.values())[:limit]
     m=NUMBER.fullmatch(road)
