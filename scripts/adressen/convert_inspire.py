@@ -200,27 +200,58 @@ def files(folder, land, expected):
         hashes[str(p.relative_to(folder))] = h
     return refs, addresses, expected_refs, hashes
 
+def resolve_component_conflict(previous, current):
+    """Prefer a regular street name only over its explicitly marked dummy twin."""
+    if previous[0] == current[0] == "ThoroughfareName" and previous[2] == current[2]:
+        if previous[1] and current[1] == previous[1] + " (Dummy)":
+            return previous
+        if current[1] and previous[1] == current[1] + " (Dummy)":
+            return current
+    return None
+
 def convert(folder, land, expected):
     state, epsg = STATES[land]
     ref_files, addr_files, expected_refs, hashes = files(folder,land,expected)
     refs, ref_counts, counts = {}, Counter(), Counter()
+    dummy_resolutions, conflicts = {}, {}
     for path, target in ref_files:
         n = 0
         for kind, obj in objects(path):
             if kind == "Address":
                 continue
             keys, item = reference(kind,obj,state)
-            for key in keys:
-                if key in refs and refs[key] != item:
-                    raise ValueError("Ambiguous component identifier: "+key)
-                refs[key] = item
+            for key in sorted(keys):
+                previous = refs.get(key)
+                if previous is not None and previous != item:
+                    resolved = resolve_component_conflict(previous, item) if land == "ni" else None
+                    if resolved is None:
+                        conflicts.setdefault(key, set()).update((previous, item))
+                        continue
+                    gid = obj.get(GML + "id")
+                    dummy_resolutions[gid] = {
+                        "gml_id": gid,
+                        "names": sorted({previous[1], item[1]}),
+                        "chosen": resolved[1],
+                    }
+                    refs[key] = resolved
+                else:
+                    refs[key] = item
             ref_counts[kind] += 1
             n += 1
         if target is not None and n != target:
             raise ValueError("Reference file count mismatch: "+str(path))
     if dict(ref_counts) != expected_refs:
         raise ValueError("Reference count mismatch: "+str(dict(ref_counts)))
+    if conflicts:
+        conflict_file = folder / f"reference-conflicts-{land}.json"
+        conflict_file.write_text(json.dumps(
+            {key: sorted(items) for key, items in sorted(conflicts.items())},
+            indent=2, ensure_ascii=False
+        )+"\n", encoding="utf-8")
+        raise ValueError(f"{len(conflicts)} ambiguous component keys; see {conflict_file}")
+    counts["dummy_street_resolutions"] = len(dummy_resolutions)
     print("Components:",dict(ref_counts),flush=True)
+    print("Resolved dummy street identifiers:",len(dummy_resolutions),flush=True)
     target = folder/f"adressen-{land}-inspire.csv"
     tmp = target.with_suffix(".csv.part")
     seen = {}
@@ -254,7 +285,8 @@ def convert(folder, land, expected):
     if len(seen)!=expected:
         raise ValueError(f"Expected {expected}, got {len(seen)}")
     report=dict(state=state,expected=expected,counts=dict(counts),references=dict(ref_counts),
-                source_sha256=hashes,sha256=digest(tmp),complete=True)
+                source_sha256=hashes,sha256=digest(tmp),complete=True,
+                reference_quality={"dummy_street_resolutions": list(dummy_resolutions.values())})
     tmp.replace(target)
     (folder/f"quality-{land}-inspire.json").write_text(json.dumps(report,indent=2)+"\n",encoding="utf-8")
     print(json.dumps({k:v for k,v in report.items() if k!="source_sha256"},indent=2))
