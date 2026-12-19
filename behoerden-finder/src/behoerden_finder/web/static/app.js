@@ -377,13 +377,6 @@ async function zeige(d) {
     const s = d.standort;
     const geoLabel=geocoderLabel(s.quelle);
     teile.push(el("p", { class: "meta anfrageort" }, el("b", { text: "Ihr Anfrageort: " }), s.anzeige_name || `${s.lat.toFixed(5)}, ${s.lon.toFixed(5)}`, geoLabel?" ":null, geoLabel?quellenBadge(geoLabel):null));
-    if (s.quelle === "local" && s.adressdaten) {
-      const a = s.adressdaten;
-      teile.push(el("p", {class:"meta"}, "Adressquelle: ", a.quelle || "Lokaler Adressbestand", a.lizenz ? " · " + a.lizenz : ""));
-      if (a.postal?.plz_method === "osm_point_in_polygon" && a.postal?.plz) {
-        teile.push(el("p", {class:"meta"}, "PLZ räumlich abgeleitet (nicht amtlich): ", link("https://www.openstreetmap.org/copyright", "© OpenStreetMap-Mitwirkende"), " · ", link("https://opendatacommons.org/licenses/odbl/1-0/", "ODbL 1.0")));
-      }
-    }
   }
   const technik = el("details", { class: "leistung" }, el("summary", { text: "Datenquellen, Leistungskennungen und Lizenzinformationen" }));
   const technischeEintraege = new Set();
@@ -418,6 +411,8 @@ async function zeige(d) {
     info("Datenstand Adresse", ad.datenstand);
     info("AGS/ARS", [ad.ags, ad.ars].filter(Boolean).join(" / "));
     info("PLZ-Methode", ad.postal?.plz_method);
+    if (ad.postal?.plz_method === "osm_point_in_polygon") info("PLZ-Herkunft", "Räumlich abgeleitet (nicht amtlich)");
+    info("PLZ-Quelle", ad.postal?.plz_source);
     info("PLZ-Referenz", ad.postal?.plz_reference_version);
     info("PLZ-Lizenz", ad.postal?.plz_license);
   }
@@ -635,6 +630,9 @@ async function zeige(d) {
     teile.push(block);
   }
   teile.push(technik);
+  if (ad?.postal?.plz_method === "osm_point_in_polygon" && ad.postal.plz) {
+    teile.push(el("p", {class:"quelle"}, "PLZ räumlich abgeleitet (nicht amtlich): ", link("https://www.openstreetmap.org/copyright", "© OpenStreetMap-Mitwirkende"), " · ", link("https://opendatacommons.org/licenses/odbl/1-0/", "ODbL 1.0")));
+  }
   out.replaceChildren(...teile, ...ergaenzungen);
   karte.invalidateSize({pan:false});
   zeichne({...d,pvogBestaetigt:pvogStellen.length>0}, treffer, geoDetails);
