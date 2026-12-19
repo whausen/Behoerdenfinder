@@ -121,3 +121,13 @@ Nach dem erfolgreichen DEV-Import (8175 Objekte, 19.12.2026) kann der bundesweit
 ```
 
 Der Audit arbeitet in einer konsistenten Transaktion mit explizitem Rollback und temporärem GiST-Index auf unterteilten PLZ-Polygonen. Er zählt pro Land Übereinstimmungen, Konflikte, Mehrdeutigkeiten und fehlende Treffer bei vorhandener PLZ sowie eindeutige, mehrdeutige und fehlende Kandidaten bei fehlender PLZ. Es werden nur aggregierte Ergebnisse gespeichert, keine adressbezogenen PLZ-Zuordnungen. Übereinstimmung ist keine postalische Validierung; Punktambiguität ist keine Prüfung der gesamten Flächentopologie.
+
+Bestätigter Audit DEV (19.12.2026): 22940729 Adressen; 4016127 mit Quell-PLZ, davon 4008438 Übereinstimmungen, 7683 Konflikte, 6 ohne Treffer; 18924602 ohne Quell-PLZ, davon 18924583 eindeutige Kandidaten, 13 ohne Treffer und 6 mehrdeutig. Diese Zahlen sind keine unabhängige postalische Validierung.
+
+Interne Einzelabfrage (noch keine Einbindung in öffentliche API oder UI):
+
+```bash
+"$PY" -m behoerden_finder.plz_osm --lon 11.5712388 --lat 48.1406966
+```
+
+Eine vorhandene fünfstellige Quell-PLZ (`--source-plz`) hat Vorrang. Nur bei fehlender Quell-PLZ wird die separate OSM-Referenz per ST_Covers räumlich abgefragt. Keine dauerhafte Übernahme, keine Wahl einer nächstgelegenen PLZ, keine Entscheidung bei mehreren Treffern. Bei einem OSM-Ergebnis werden Herkunft, Release, Lizenz und Nichtamtlichkeit mitgeliefert.
