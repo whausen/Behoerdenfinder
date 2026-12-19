@@ -1,5 +1,6 @@
 import unittest
-from behoerden_finder.ars_gebiete import ergaenze, LAYERS
+from unittest.mock import patch
+from behoerden_finder.ars_gebiete import ergaenze, LAYERS, pvog_ars, vwg_quellschluessel, lokale_gebiete
 
 ARS = "110000000000"
 GEOM = {"type":"Polygon","coordinates":[[[13,52],[14,52],[14,53],[13,53],[13,52]]]}
@@ -46,11 +47,46 @@ class ArsTests(unittest.TestCase):
                 {"authority_name": "Nieder-Olm", "source_id": "vg25_gem",
                  "properties": {"ars": "073395006042"}, "geometry": GEOM},
                 {"authority_name": "Nieder-Olm", "source_id": "vg25_vwg",
-                 "properties": {"ars": vwg_ars}, "geometry": GEOM},
+                 "properties": {"ars": "073395006", "bez": "Verbandsgemeinde"}, "geometry": GEOM},
             ]
         ergaenze(d, pv, gebiete=gebiete)
         matches = d["zustaendigkeit"]["matches"]
         self.assertEqual(len(matches), 1)
         self.assertEqual(matches[0]["source_id"], "vg25_vwg")
         self.assertEqual(matches[0]["zustaendigkeits_ars"], vwg_ars)
+        self.assertEqual(matches[0]["properties"]["ars"], "073395006")
+        self.assertEqual(matches[0]["vg25_ars"], "073395006")
+        self.assertEqual(matches[0]["ars_match_method"], "vg25_vwg_zero_padded")
+        self.assertEqual(matches[0]["authority_name"], "Verbandsgemeinde Nieder-Olm")
         self.assertFalse(matches[0]["case_competence_verified"])
+
+    def test_only_explicit_association_keys_are_shortened(self):
+        self.assertEqual(vwg_quellschluessel(["073395006000", "073395006042",
+                                             "091620000000", "073395006", "073395006001"]),
+                         ["073395006"])
+        self.assertEqual(pvog_ars({"source_id": "vg25_gem", "properties": {"ars": "073395006"}}),
+                         "073395006")
+        self.assertEqual(pvog_ars({"source_id": "vg25_vwg", "properties": {"ars": "073395006000"}}),
+                         "073395006000")
+        self.assertEqual(pvog_ars({"source_id": "vg25_vwg", "properties": {"ars": "091620000"}}),
+                         "091620000")
+
+    def test_municipality_ars_does_not_match_parent_association(self):
+        d = result()
+        pv = FakePvog()
+        pv.zustaendigkeits_ars = lambda *a: ["073395006042"]
+        ergaenze(d, pv, gebiete=lambda *a: [
+            {"authority_name": "Nieder-Olm", "source_id": "vg25_vwg",
+             "properties": {"ars": "073395006"}, "geometry": GEOM}])
+        self.assertEqual(d["zustaendigkeit"]["matches"], [])
+
+    def test_database_query_requests_short_keys_for_vwg_only(self):
+        with patch("behoerden_resolver.db.connect") as connect:
+            conn = connect.return_value.__enter__.return_value
+            conn.execute.return_value.fetchall.return_value = []
+            lokale_gebiete(["073395006000", "073395006042"], 8.2, 49.9)
+            sql, params = conn.execute.call_args.args
+            self.assertIn("b.source_id='vg25_vwg'", sql)
+            self.assertIn("ST_Covers(b.geom,p.geom)", sql)
+            self.assertEqual(params[-2], ["073395006000", "073395006042"])
+            self.assertEqual(params[-1], ["073395006"])

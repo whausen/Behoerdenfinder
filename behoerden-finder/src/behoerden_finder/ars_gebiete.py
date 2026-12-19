@@ -7,6 +7,21 @@ ROLES = {"Zuständige Stelle", "Zuständige Stelle und Ansprechpunkt"}
 LAYERS = ("vg25_gem", "vg25_vwg", "vg25_krs", "vg25_rbz")
 
 
+def vwg_quellschluessel(ars):
+    """PVOG 12-digit ARS for actual associations -> VG25 9-digit ARS."""
+    return sorted({a[:9] for a in ars if isinstance(a, str)
+                   and re.fullmatch(r"[0-9]{5}5[0-9]{3}000", a)})
+
+
+def pvog_ars(row):
+    """Convert only genuine VG25 association keys, never municipality prefixes."""
+    key = (row.get("properties") or {}).get("ars")
+    if (row.get("source_id") == "vg25_vwg" and isinstance(key, str)
+            and re.fullmatch(r"[0-9]{5}5[0-9]{3}", key)):
+        return key + "000"
+    return key
+
+
 def lokale_gebiete(ars, lon, lat, dsn=None):
     from behoerden_resolver.db import connect
     with connect(dsn) as conn:
@@ -17,9 +32,11 @@ def lokale_gebiete(ars, lon, lat, dsn=None):
                    i.manifest->'source'->>'attribution' AS attribution,
                    i.manifest->>'completed_at' AS fetched_at
             FROM behoerden.boundaries b JOIN behoerden.import_runs i ON i.run_id=b.run_id CROSS JOIN p
-            WHERE b.source_id=ANY(%s::text[]) AND b.properties->>'ars'=ANY(%s::text[])
+            WHERE b.source_id=ANY(%s::text[])
+              AND (b.properties->>'ars'=ANY(%s::text[])
+                   OR (b.source_id='vg25_vwg' AND b.properties->>'ars'=ANY(%s::text[])))
               AND b.geom && p.geom AND ST_Covers(b.geom,p.geom)
-            ORDER BY b.source_id,b.source_key""", (lon, lat, list(LAYERS), list(ars))).fetchall()
+            ORDER BY b.source_id,b.source_key""", (lon, lat, list(LAYERS), list(ars), vwg_quellschluessel(ars))).fetchall()
 
 
 def normalname(name):
@@ -117,7 +134,7 @@ def ergaenze(result, pvog, dsn=None, gebiete=lokale_gebiete, resolve_fn=None):
     from shapely.geometry import shape
     by_ars = {}
     for row in rows:
-        a = (row.get("properties") or {}).get("ars")
+        a = pvog_ars(row)
         if a in ars and (row.get("geometry") or {}).get("type") in ("Polygon", "MultiPolygon"):
             by_ars.setdefault(a, []).append(row)
     matches = []
@@ -126,7 +143,15 @@ def ergaenze(result, pvog, dsn=None, gebiete=lokale_gebiete, resolve_fn=None):
         if any(not shape(first["geometry"]).equals(shape(r["geometry"])) for r in candidates[1:]):
             continue
         row = dict(first)
-        row.update(category=(result.get("kategorie") or {}).get("id"), kind="boundary_reference",
+        original_ars = (row.get("properties") or {}).get("ars")
+        if row.get("source_id") == "vg25_vwg":
+            bez = str((row.get("properties") or {}).get("bez") or "").strip()
+            name = row.get("authority_name") or ""
+            if bez and bez != "--" and not normalname(name).startswith(normalname(bez) + " "):
+                row["authority_name"] = f"{bez} {name}".strip()
+        row.update(vg25_ars=original_ars,
+                   ars_match_method="vg25_vwg_zero_padded" if original_ars != a else "exact",
+                   category=(result.get("kategorie") or {}).get("id"), kind="boundary_reference",
                    match_type="pvog_ars_boundary", territorial_match_verified=True,
                    case_competence_verified=False, geometry_completeness="reported_ars_at_query_point",
                    zustaendigkeits_ars=a, leika=leika,
