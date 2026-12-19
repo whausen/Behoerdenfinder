@@ -57,6 +57,63 @@ WITH hits AS (
 SELECT ort,strasse FROM hits
 GROUP BY ort,strasse ORDER BY min(priority),strasse,ort LIMIT 12
 """
+# pg_trgm narrows the indexed candidate set; Python checks actual edit distance.
+# %% is the escaped PostgreSQL % operator in psycopg parameterized SQL.
+FUZZY_STREETS = f"""
+(SELECT ort,strasse,strasse_key AS matched_key,
+        similarity(strasse_key,%(exact)s) AS score
+ FROM {CATALOG}
+ WHERE strasse_key %% %(exact)s AND ort_key LIKE %(city)s
+ ORDER BY score DESC,strasse_key,ort,strasse LIMIT 48)
+UNION ALL
+(SELECT ort,strasse,alias_key AS matched_key,
+        similarity(alias_key,%(exact)s) AS score
+ FROM {ALIASES}
+ WHERE alias_key %% %(exact)s AND ort_key LIKE %(city)s
+ ORDER BY score DESC,alias_key,ort,strasse LIMIT 48)
+"""
+FUZZY_INDEXES = (
+    "behoerden.adressen_de_suggest_street_trgm_idx",
+    "behoerden.adressen_de_suggest_alias_trgm_idx",
+)
+
+def edit_distance(a,b):
+    """Optimal string alignment distance, including adjacent transpositions."""
+    prevprev=None
+    prev=list(range(len(b)+1))
+    for i,x in enumerate(a,1):
+        curr=[i]
+        for j,y in enumerate(b,1):
+            v=min(curr[j-1]+1,prev[j]+1,prev[j-1]+(x!=y))
+            if i>=2 and j>=2 and x==b[j-2] and a[i-2]==y:
+                v=min(v,prevprev[j-2]+1)
+            curr.append(v)
+        prevprev,prev=prev,curr
+    return prev[-1]
+
+def fuzzy_budget(value):
+    return 0 if not 6<=len(value)<=80 else 1 if len(value)<10 else 2
+
+def fuzzy_rows(conn,road,city):
+    exact=key(road)
+    budget=fuzzy_budget(exact)
+    if not budget:
+        return []
+    conn.execute("SELECT set_config('pg_trgm.similarity_threshold','0.3',true)")
+    rows=conn.execute(FUZZY_STREETS,dict(exact=exact,city=prefix(city))).fetchall()
+    ranked=[]
+    for row in rows:
+        candidate=row["matched_key"]
+        if abs(len(candidate)-len(exact))>budget:
+            continue
+        distance=edit_distance(exact,candidate)
+        if distance<=budget:
+            ranked.append((distance,-row["score"],row["strasse"],row["ort"]))
+    unique={}
+    for _,_,street,ort in sorted(ranked):
+        unique.setdefault((street,ort),dict(strasse=street,ort=ort))
+    return list(unique.values())[:12]
+
 CITIES = f"""
 SELECT DISTINCT properties->>'gen' AS ort
 FROM behoerden.boundaries WHERE source_id='vg25_gem'
@@ -134,6 +191,17 @@ def prepare_aliases(conn):
     conn.execute(f"ANALYZE {ALIASES}")
     return conn.execute(f"SELECT count(*) AS n FROM {ALIASES}").fetchone()["n"]
 
+def prepare_fuzzy(conn):
+    conn.execute("SELECT pg_advisory_xact_lock(hashtext('adressen_de_suggest_streets'))")
+    conn.execute("CREATE EXTENSION IF NOT EXISTS pg_trgm")
+    print("Trigramm-Indizes für Straßen und Suchaliase vorbereiten",flush=True)
+    conn.execute(f"""CREATE INDEX IF NOT EXISTS adressen_de_suggest_street_trgm_idx
+        ON {CATALOG} USING gin (strasse_key gin_trgm_ops)""")
+    conn.execute(f"""CREATE INDEX IF NOT EXISTS adressen_de_suggest_alias_trgm_idx
+        ON {ALIASES} USING gin (alias_key gin_trgm_ops)""")
+    for table in (CATALOG,ALIASES):
+        conn.execute(f"ANALYZE {table}")
+
 def parse(query):
     parts=[s.strip() for s in query.split(",")]
     pairs=[(parts[0],"")] if len(parts)==1 else [(parts[0],parts[1]),(parts[1],parts[0])] if len(parts)==2 else []
@@ -145,6 +213,19 @@ def parse(query):
         if len(key(road))>=3 and (not city or len(key(city))>=2):
             result.append((road,city,number))
     return result
+
+def add_street_rows(conn,result,rows,number,limit):
+    for row in rows:
+        ort,street=row["ort"],row["strasse"]
+        if number is None:
+            text=f"{street}, {ort}"
+            result[text]=dict(text=text,genauigkeit="strasse")
+        elif len(result)<limit:
+            for h in conn.execute(HOUSES,dict(ort=ort,street=street,number=prefix(number))).fetchall():
+                text=f"{street} {h['hnr']}{h['suffix']}, {ort}"
+                result[text]=dict(text=text,genauigkeit="hausnummer")
+        if len(result)>=limit:
+            break
 
 def suggest(conn,query,limit=6):
     query=" ".join(query.split())
@@ -161,21 +242,24 @@ def suggest(conn,query,limit=6):
         for row in conn.execute(CITIES,dict(city=prefix(query))).fetchall():
             if row["ort"]:
                 result[row["ort"]]=dict(text=row["ort"],genauigkeit="ort")
-    for road,city,number in parse(query):
+    candidates=parse(query)
+    found_street=False
+    for road,city,number in candidates:
         rows=conn.execute(street_sql,dict(street=prefix(road),city=prefix(city),exact=key(road))).fetchall()
-        for row in rows:
-            ort,street=row["ort"],row["strasse"]
-            if number is None:
-                text=f"{street}, {ort}"
-                result[text]=dict(text=text,genauigkeit="strasse")
-            elif len(result)<limit:
-                for h in conn.execute(HOUSES,dict(ort=ort,street=street,number=prefix(number))).fetchall():
-                    text=f"{street} {h['hnr']}{h['suffix']}, {ort}"
-                    result[text]=dict(text=text,genauigkeit="hausnummer")
-            if len(result)>=limit:
-                break
+        found_street=found_street or bool(rows)
+        add_street_rows(conn,result,rows,number,limit)
         if len(result)>=limit:
             break
+    # Never substitute another street to make a missing house number fit.
+    if not result and not found_street and ready["aliases_ready"] and any(fuzzy_budget(key(road)) for road,_,_ in candidates):
+        enabled=conn.execute("""SELECT count(*)=2 AS ready FROM pg_index
+            WHERE indexrelid IN (to_regclass(%s),to_regclass(%s))
+              AND indisvalid AND indisready""",FUZZY_INDEXES).fetchone()["ready"]
+        if enabled:
+            for road,city,number in candidates:
+                add_street_rows(conn,result,fuzzy_rows(conn,road,city),number,limit)
+                if len(result)>=limit:
+                    break
     return list(result.values())[:limit]
 
 def main():
@@ -184,9 +268,14 @@ def main():
     mode=parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--prepare",action="store_true")
     mode.add_argument("--prepare-aliases",action="store_true")
+    mode.add_argument("--prepare-fuzzy",action="store_true")
     args=parser.parse_args()
     from behoerden_resolver.db import connect
     with connect(args.dsn) as conn:
+        if args.prepare_fuzzy:
+            prepare_fuzzy(conn)
+            print("Tippfehlertoleranz-Indizes bereit",flush=True)
+            return
         n=prepare_catalog(conn) if args.prepare else None
         aliases=prepare_aliases(conn)
     if n is not None:
