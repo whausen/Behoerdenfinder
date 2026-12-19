@@ -29,5 +29,6 @@
   "identifier_note": "gml:identifier, ersatzweise gml:id; originale INSPIRE-Referenzen bleiben im CSV",
   "ags_note": "Aus eindeutigem achtstelligem Gemeindecode der referenzierten AdminUnitName-Komponente; keine räumliche oder postalische Ergänzung",
   "plz_note": "Ausschließlich aus aufgelöster PostalDescriptor-Komponente, sofern geliefert; kein postalischer Abgleich",
-  "missing_fields_note": "Keine implizite Ergänzung von ARS, Straßenschlüssel oder fehlenden Adressattributen."
+  "missing_fields_note": "Keine implizite Ergänzung von ARS, Straßenschlüssel oder fehlenden Adressattributen.",
+  "geometry_note": "Snapshot Q1 2025: 623802 source addresses, 557442 with point, 66360 explicitly empty geometries. Only point addresses are imported; records without geometry are retained in adressen-th-without-geometry.csv. Counts and checksums recorded in quality-th-inspire.json; do not infer coordinates."
 }
