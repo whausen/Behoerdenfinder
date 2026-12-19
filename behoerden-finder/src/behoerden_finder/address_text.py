@@ -50,24 +50,55 @@ def parse_candidates(text):
         raise ValueError("Bitte Straße Hausnummer, [PLZ] Ort eingeben")
     return unique
 
-def search_text(conn,text):
-    candidates=parse_candidates(text)
+# Only an unambiguous street-type suffix is expanded. Internal punctuation,
+# other street-name words, house number, city and postcode stay unchanged.
+STREET_SUFFIX = re.compile(r"(straße|strasse|str\.|(?<=[ -])str)$", re.IGNORECASE)
+
+def street_variants(value):
+    m=STREET_SUFFIX.search(value)
+    if not m or not m.start():
+        return []
+    prefix=value[:m.start()]
+    alternatives=["straße","strasse","str."]
+    if prefix.endswith((" ","-")):
+        alternatives.append("str")
+    return [prefix+suffix for suffix in alternatives
+            if (prefix+suffix).lower()!=value.lower()]
+
+def _lookup_candidates(conn,candidates,method):
     matches={}
     unresolved=False
     examined=0
     for p in candidates:
         result=search(conn,**p)
         if result["status"]=="too_many_candidates":
-            return dict(status="too_many_candidates",matches=[],parsed_candidates=candidates)
+            return dict(status="too_many_candidates",matches=[],examined=examined,
+                        has_unresolved_postal_candidates=unresolved)
         examined+=result["examined"]
         unresolved |= bool(result["unresolved_postal_candidates"])
         for item in result["matches"]:
-            matches[(item["bundesland"],item["source_id"])]=item
+            matches[(item["bundesland"],item["source_id"])]=dict(
+                item,street_match_method=method)
     items=[matches[k] for k in sorted(matches)]
     status=("unique_match" if len(items)==1 and not unresolved else
             "ambiguous_match" if items else "postal_unresolved" if unresolved else "no_match")
-    return dict(status=status,matches=items,parsed_candidates=candidates,examined=examined,
+    return dict(status=status,matches=items,examined=examined,
                 has_unresolved_postal_candidates=unresolved)
+
+def search_text(conn,text):
+    candidates=parse_candidates(text)
+    result=_lookup_candidates(conn,candidates,"exact")
+    # Prefer the exact spelling; never normalize away an ambiguity or an
+    # unresolved postcode. Collect all alternative spellings before deciding.
+    if result["status"]=="no_match":
+        variants=[dict(p,strasse=v) for p in candidates for v in street_variants(p["strasse"])]
+        variants=list({tuple(p.items()):p for p in variants}.values())
+        if variants:
+            alternative=_lookup_candidates(conn,variants,"street_suffix_variant")
+            alternative["examined"]+=result["examined"]
+            result=alternative
+    result["parsed_candidates"]=candidates
+    return result
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
