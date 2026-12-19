@@ -131,3 +131,15 @@ Interne Einzelabfrage (noch keine Einbindung in öffentliche API oder UI):
 ```
 
 Eine vorhandene fünfstellige Quell-PLZ (`--source-plz`) hat Vorrang. Nur bei fehlender Quell-PLZ wird die separate OSM-Referenz per ST_Covers räumlich abgefragt. Keine dauerhafte Übernahme, keine Wahl einer nächstgelegenen PLZ, keine Entscheidung bei mehreren Treffern. Bei einem OSM-Ergebnis werden Herkunft, Release, Lizenz und Nichtamtlichkeit mitgeliefert.
+
+## Interne exakte Adresssuche (erste Geocoder-Stufe)
+
+Die Einzelabfrage des OSM-PLZ-Ersatzwertes hat auf DEV für die LoD2-Koordinaten der Pacellistraße 8 in München den eindeutigen Kandidaten 80333 geliefert. Der nächste Baustein sucht zunächst exakt in den vorhandenen Landesdaten und amtlichen Anreicherungen, einschließlich der hessischen Namensreferenz. Nur für einzelne gefundene Adressen ohne Quell-PLZ erfolgt eine dynamische OSM-Abfrage.
+
+```bash
+"$PY" -m behoerden_finder.address_search prepare-indexes
+"$PY" -m behoerden_finder.address_search search --ort München --strasse Pacellistraße --hausnummer 8
+"$PY" -m behoerden_finder.address_search search --ort Erfurt --strasse Johannesstraße --hausnummer 77
+```
+
+Der erste Aufruf erzeugt zwei B-Tree-Suchindizes (kann Import-Schreibzugriffe während des Aufbaus blockieren; keine Adresszeilen verändert). Die Suche ist lesend, berücksichtigt Groß-/Kleinschreibung unabhängig, verlangt getrennte Felder für Gemeinde/Ort, Straße und Hausnummer; optional `--zusatz` und `--plz`. Mehrdeutige Ergebnisse werden nicht willkürlich ausgewählt; bei über 1000 Treffern wird eine Präzisierung verlangt. Keine Freitextanalyse, Tippfehlertoleranz oder öffentliche Schnittstelle in dieser Stufe. Die ODbL-Herkunft bleibt gekennzeichnet; keine Bulk-Verknüpfung.
