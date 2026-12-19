@@ -1,0 +1,37 @@
+{
+  "state": "04",
+  "source": "ALKIS Gebäudeadressen Land Bremen (WFS)",
+  "url": "https://geodienste.bremen.de/wfs_AX_GeoreferenzierteGebaeudeadresse",
+  "metadata_url": "https://www.geoportal.de/info/c6401814-c7ee-4136-93f8-2ba17bf0e428",
+  "license": "CC-BY-4.0",
+  "license_url": "https://creativecommons.org/licenses/by/4.0/",
+  "attribution": "Landesamt GeoInformation Bremen (Daten aufbereitet), CC BY 4.0",
+  "format": "csv",
+  "encoding": "utf-8",
+  "delimiter": ";",
+  "crs": 25832,
+  "x": "ostwert",
+  "y": "nordwert",
+  "state_field": "lan",
+  "concat_fields": {
+    "_ags": [
+      "lan",
+      "rbz",
+      "krs",
+      "gmd"
+    ]
+  },
+  "fields": {
+    "source_id": "uuid",
+    "ags": "_ags",
+    "ort": "onm",
+    "strasse": "stn",
+    "strassenschluessel": "sss",
+    "hausnummer": "hnr",
+    "hausnummerzusatz": "adz",
+    "plz": "plz"
+  },
+  "invalid_plz_policy": "null_and_report",
+  "convert_script": "scripts/adressen/convert_hb.py",
+  "plz_note": "PLZ aus tatsächlich gelieferten WFS-Feldern, kein unabhängiger postalischer Abgleich"
+}
