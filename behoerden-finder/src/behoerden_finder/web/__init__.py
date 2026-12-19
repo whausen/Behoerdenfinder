@@ -1,10 +1,10 @@
 """Minimale Weboberfläche des Behörden-Finders (nur Standardbibliothek + vorhandene Pipeline).
 
-    behoerden-finder-web [--port 8765] [--backend auto|local|wfs] [--no-live] [--no-semantic]
+    behoerden-finder-web [--port 8765] [--backend auto|local|wfs] [--no-live] [--no-semantic] [--local-geocoder]
 
 Läuft lokal auf http://127.0.0.1:8765. Endpunkte:
     GET  /                      Oberfläche (index.html)
-    POST /api/suche             {"anliegen", "adresse", "geocoder": "nominatim"|"photon", optional "lat"/"lon",
+    POST /api/suche             {"anliegen", "adresse", "geocoder": "nominatim"|"photon"|"local" (opt-in), optional "lat"/"lon",
                                  optional "kategorie" (z. B. nach Auswahl bei mehrdeutigem Ergebnis)}
     POST /api/behoerde-details  {"name", "adresse", "lat", "lon", "punkt"} -> Öffnungszeiten, Anschrift, Telefon ...
                                  aus OpenStreetMap (Standard) oder Google Places (mit GOOGLE_MAPS_API_KEY)
@@ -72,10 +72,13 @@ def details_client(quelle: str = "auto"):
 
 class App:
     def __init__(self, *, matcher=None, geocoders=None, options=None, resolve_fn=None, places=None, pvog=None,
-                 webseiten=None, hessen=None):
+                 webseiten=None, hessen=None, enable_local_geocoder=False):
         self.matcher = matcher
         self.geocoders = geocoders or {"nominatim": make_geocoder("nominatim"), "photon": make_geocoder("photon")}
         self.options = options or ResolveOptions()
+        if geocoders is None and enable_local_geocoder:
+            from ..geocode_local import LocalAddressGeocoder
+            self.geocoders["local"] = LocalAddressGeocoder(dsn=self.options.dsn)
         self.resolve_fn = resolve_fn
         self.places = (places or None) if places is not None else details_client("auto")
         self.pvog = (pvog or None) if pvog is not None else PvogClient()
@@ -90,6 +93,8 @@ class App:
         kategorie = str(payload.get("kategorie") or "").strip() or None
         if geocoder not in self.geocoders:
             return 400, {"fehler": f"Unbekannter Geocoder: {geocoder}"}
+        if geocoder == "local" and (payload.get("lat") is not None or payload.get("lon") is not None):
+            return 400, {"fehler": "Die lokale Adresssuche benötigt eine vollständige Adresse ohne vorgegebene Koordinaten."}
         coords = None
         if payload.get("lat") is not None and payload.get("lon") is not None:
             try:
@@ -322,7 +327,12 @@ def make_handler(app: App):
             path = (STATIC / name).resolve()
             if STATIC not in path.parents or not path.is_file() or path.suffix not in TYPES:
                 return self._json(404, {"fehler": "nicht gefunden"})
-            self._send(200, path.read_bytes(), TYPES[path.suffix])
+            body = path.read_bytes()
+            if path == STATIC / "index.html":
+                local_option = (b'<label><input type="radio" name="geocoder" value="local"> Eigene Adresssuche</label>'
+                                if "local" in app.geocoders else b"")
+                body = body.replace(b"<!-- optional-local-geocoder -->", local_option)
+            self._send(200, body, TYPES[path.suffix])
 
         def do_POST(self):
             path = urlparse(self.path).path
@@ -349,13 +359,16 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--backend", choices=["auto", "local", "wfs"], default="auto")
     p.add_argument("--no-live", action="store_true", help="Keine PVOG-Abfrage, nur Cache")
     p.add_argument("--no-semantic", action="store_true")
+    p.add_argument("--local-geocoder", action="store_true",
+                   help="Eigene Adresssuche optional anbieten (vollständige Adresse erforderlich)")
     p.add_argument("--matcher-vorrang", action="store_true")
     p.add_argument("--zusatzinfos", choices=["auto", "osm", "google", "aus"], default="auto",
                    help="Öffnungszeiten usw.: OpenStreetMap (Open Data), Google Places (Schlüssel) oder aus; "
                         "auto = Google mit Schlüssel, sonst OSM")
     a = p.parse_args(argv)
     matcher = AuthorityMatcher(semantic=not a.no_semantic, live=not a.no_live, faelle_vorrang=not a.matcher_vorrang)
-    app = App(matcher=matcher, options=ResolveOptions(backend=a.backend), places=details_client(a.zusatzinfos) or False)
+    app = App(matcher=matcher, options=ResolveOptions(backend=a.backend), places=details_client(a.zusatzinfos) or False,
+              enable_local_geocoder=a.local_geocoder)
     server = ThreadingHTTPServer((a.host, a.port), make_handler(app))
     quelle = {"osm": "OpenStreetMap (Overpass)", "google": "Google Places"}.get(getattr(app.places, "name", None), "aus")
     print(f"Zusatzinfos (Öffnungszeiten usw.): {quelle}", flush=True)

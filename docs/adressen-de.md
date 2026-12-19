@@ -165,3 +165,9 @@ Erster Pipeline-Adapter (nur explizit gewählter CLI-Anbieter, Standard Nominati
 ```
 
 Der lokale Geocoder akzeptiert genau einen eindeutigen Adresstreffer, sonst stoppt er. Er übergibt WGS84-Koordinaten an den bestehenden Resolver und hält die vollständige Herkunft unter `standort.adressdaten` fest. Keine externe Fallback-Abfrage, keine Änderung der Web-/MCP-Defaults; noch kein öffentlicher Geocoder oder Bulk-Export. Die Weitergabe von PLZ/Adresse an fachliche GemFA-Regelprüfungen ist ein gesonderter Schritt.
+
+### Optionale lokale Adresssuche in der Webapp (DEV)
+
+`behoerden-finder-web --local-geocoder` ergänzt die Anbieterauswahl um „Eigene Adresssuche“. Ohne Startoption bleibt die Webapp unverändert (Nominatim als Standard, Photon als Alternative). Vollständige eindeutige Adressen erforderlich; keine Autovervollständigung, kein impliziter Anbieterwechsel. API: `POST /api/suche` mit `geocoder: "local"`; vorgegebene Koordinaten sind bei diesem Anbieter unzulässig. Quell- und Lizenzinformationen erscheinen am Anfrageort und im technischen Ergebnis. OSM-PLZ bleiben räumlich abgeleitete, nicht amtliche Einzelabfragen. Vor öffentlicher Aktivierung Lizenzbedingungen und Betriebsfreigabe klären.
+
+Interner Loopback-Test: `behoerden-finder-web --host 127.0.0.1 --port 8766 --backend local --local-geocoder`. Bestehenden DEV-Dienst dafür nicht neu starten.

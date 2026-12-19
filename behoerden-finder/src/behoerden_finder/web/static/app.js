@@ -178,7 +178,7 @@ function popupOnline(d, extra = []) {
 }
 function geocoderLabel(quelle) {
   const name=String(quelle||"").trim().toLowerCase();
-  return name==="nominatim"?"Nominatim":name==="photon"?"Photon":null;
+  return name==="nominatim"?"Nominatim":name==="photon"?"Photon":name==="local"?"Eigene Adresssuche":null;
 }
 function quellenBadge(label) {
   return el("span",{class:"badge quelle-bestaetigt",text:label});
@@ -262,7 +262,7 @@ adresse.addEventListener("input", () => {
     try {
       const r = await fetch("/api/vorschlaege?q=" + encodeURIComponent(adresse.value.trim()));
       const d = await r.json();
-      if (nr === letzteAnfrage) zeigeVorschlaege(d.vorschlaege || []);
+      if (nr === letzteAnfrage && geocoder() === "photon") zeigeVorschlaege(d.vorschlaege || []);
     } catch { schliessen(); }
   }, 300);
 });
@@ -289,7 +289,7 @@ adresse.addEventListener("keydown", (e) => {
   } else if (e.key === "Escape") schliessen();
 });
 adresse.addEventListener("blur", () => setTimeout(schliessen, 100));
-form.elements.geocoder.forEach((r) => r.addEventListener("change", () => { gewaehlt = null; schliessen(); }));
+form.elements.geocoder.forEach((r) => r.addEventListener("change", () => { gewaehlt = null; clearTimeout(timer); ++letzteAnfrage; schliessen(); }));
 
 // --- Lade-Animation (Amtsstempel mit wechselnden Sprüchen) ---------------------------------------------------
 const SPRUECHE = [
@@ -322,7 +322,7 @@ form.addEventListener("submit", (e) => { e.preventDefault(); suche(); });
 async function suche(kategorie) {
   const body = { anliegen: $("anliegen").value.trim(), adresse: adresse.value.trim(), geocoder: geocoder() };
   if (kategorie) body.kategorie = kategorie;
-  if (gewaehlt && gewaehlt.text === body.adresse) { body.lat = gewaehlt.lat; body.lon = gewaehlt.lon; }
+  if (body.geocoder === "photon" && gewaehlt && gewaehlt.text === body.adresse) { body.lat = gewaehlt.lat; body.lon = gewaehlt.lon; }
   los.disabled = true; los.textContent = "Suche läuft …";
   const stoppen = ladeAnimation();
   try {
@@ -373,6 +373,13 @@ async function zeige(d) {
     const s = d.standort;
     const geoLabel=geocoderLabel(s.quelle);
     teile.push(el("p", { class: "meta anfrageort" }, el("b", { text: "Ihr Anfrageort: " }), s.anzeige_name || `${s.lat.toFixed(5)}, ${s.lon.toFixed(5)}`, geoLabel?" ":null, geoLabel?quellenBadge(geoLabel):null));
+    if (s.quelle === "local" && s.adressdaten) {
+      const a = s.adressdaten;
+      teile.push(el("p", {class:"meta"}, "Adressquelle: ", a.quelle || "Lokaler Adressbestand", a.lizenz ? " · " + a.lizenz : ""));
+      if (a.postal?.plz_method === "osm_point_in_polygon" && a.postal?.plz) {
+        teile.push(el("p", {class:"meta"}, "PLZ räumlich abgeleitet (nicht amtlich): ", link("https://www.openstreetmap.org/copyright", "© OpenStreetMap-Mitwirkende"), " · ", link("https://opendatacommons.org/licenses/odbl/1-0/", "ODbL 1.0")));
+      }
+    }
   }
   const technik = el("details", { class: "leistung" }, el("summary", { text: "Datenquellen, Leistungskennungen und Lizenzinformationen" }));
   const technischeEintraege = new Set();
@@ -400,6 +407,16 @@ async function zeige(d) {
   info("Behördenart", kat.label || kat.id);
   info("Quelle der Behördenart", kat.quelle ? (QUELLE_TEXT[kat.quelle]?.[0] || kat.quelle) : null);
   info("Geocoding", d.standort?.quelle);
+  const ad = d.standort?.adressdaten;
+  if (ad) {
+    info("Adressquelle", ad.quelle);
+    info("Adresslizenz", ad.lizenz);
+    info("Datenstand Adresse", ad.datenstand);
+    info("AGS/ARS", [ad.ags, ad.ars].filter(Boolean).join(" / "));
+    info("PLZ-Methode", ad.postal?.plz_method);
+    info("PLZ-Referenz", ad.postal?.plz_reference_version);
+    info("PLZ-Lizenz", ad.postal?.plz_license);
+  }
   const ergebnisTitel = el("h2", { text: d.ueberschrift || "Kein Ergebnis" });
   teile.push(ergebnisTitel);
 
