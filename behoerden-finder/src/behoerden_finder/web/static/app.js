@@ -278,7 +278,7 @@ adresse.addEventListener("input", () => {
 });
 function zeigeVorschlaege(v) {
   liste.replaceChildren(...v.map((s, i) => {
-    const li = el("li", { role: "option", id: "v" + i, text: s.text });
+    const li = el("li", { role: "option", id: "v" + i, text: s.label || s.text });
     li.addEventListener("mousedown", (e) => { e.preventDefault(); waehle(s); });
     return li;
   }));

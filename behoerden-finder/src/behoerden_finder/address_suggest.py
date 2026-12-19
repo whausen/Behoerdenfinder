@@ -218,23 +218,31 @@ points AS MATERIALIZED (
     SELECT btrim(ort) AS ort,btrim(strasse) AS strasse,
            CASE WHEN %(number)s::text IS NULL THEN NULL ELSE hnr END AS hnr,
            CASE WHEN %(number)s::text IS NULL THEN NULL ELSE suffix END AS suffix,
-           geom,plz,{db_key("strasse")} AS street_key
+           geom,plz,{db_key("strasse")} AS street_key,
+           {db_key("ort")} LIKE %(city)s AS city_match
     FROM names
     WHERE ort IS NOT NULL AND strasse IS NOT NULL AND hnr IS NOT NULL
       AND btrim(ort)<>'' AND btrim(strasse)<>''
-      AND {db_key("ort")} LIKE %(city)s
+      AND ({db_key("ort")} LIKE %(city)s OR
+           (%(allow_other)s AND {db_key("strasse")}=%(exact)s
+            AND lower(hnr||suffix)=%(number_exact)s::text))
       AND ({db_key("strasse")} LIKE %(street)s OR {db_key("strasse")} LIKE %(word)s)
       AND (%(number)s::text IS NULL OR
            (hnr ~ '^[0-9]+$' AND suffix ~ '^[A-Za-z]?$' AND lower(hnr||suffix) LIKE %(number)s))
 )
-SELECT ort,strasse,hnr,suffix, bool_or(plz IS NOT NULL) AS has_source_plz
+SELECT ort,strasse,hnr,suffix, bool_or(plz IS NOT NULL) AS has_source_plz,
+       bool_or(city_match) AS matches_city
 FROM filtered f
 WHERE f.plz IS NOT NULL OR NOT EXISTS (
     SELECT 1 FROM behoerden.plz_gebiete_osm p
     WHERE p.plz<>%(plz)s AND p.geom && f.geom AND ST_Covers(p.geom,f.geom)
 )
 GROUP BY ort,strasse,hnr,suffix
-ORDER BY min(CASE WHEN street_key=%(exact)s THEN 0
+ORDER BY min(CASE WHEN street_key=%(exact)s AND lower(hnr||suffix)=%(number_exact)s::text
+                       AND city_match THEN 0
+                  WHEN street_key=%(exact)s AND lower(hnr||suffix)=%(number_exact)s::text THEN 1
+                  WHEN city_match THEN 2 ELSE 3 END),
+         min(CASE WHEN street_key=%(exact)s THEN 0
                   WHEN street_key LIKE %(street)s THEN 1 ELSE 2 END),
          strasse,ort,length(hnr),hnr,suffix LIMIT 6
 """
@@ -362,18 +370,24 @@ def suggest_postal(conn,parsed,limit):
                 method=("source_address_points" if source_count==address_count
                         else "source_and_osm_address_points" if source_count
                         else "osm_address_points")
-                result[text]=dict(text=text,genauigkeit="ort",plz_method=method,
+                result[text]=dict(text=text,label=f"{plz} – Gemeinde {row['ort']}",
+                                  genauigkeit="ort",plz_method=method,
                                   address_count=address_count,source_plz_count=source_count)
     if len(result)>=limit or not road:
         return list(result.values())[:limit]
     m=NUMBER.fullmatch(road)
-    number=prefix(m[2]+m[3]) if m else None
+    number_exact=(m[2]+m[3]).lower() if m else None
+    number=prefix(number_exact) if number_exact is not None else None
     street=m[1] if m else road
     if len(key(street))<3:
         return list(result.values())[:limit]
     pat=prefix(street)
+    # Only a complete street and exact house number may surface an address
+    # outside the supplied locality. Keep that locality distinction visible;
+    # neither infer a postal locality nor change the stored municipality.
     rows=conn.execute(POSTAL_STREETS,dict(plz=plz,city=prefix(city),street=pat,
-                       word="% "+pat,exact=key(street),number=number)).fetchall()
+                       word="% "+pat,exact=key(street),number=number,
+                       number_exact=number_exact,allow_other=bool(city and number_exact))).fetchall()
     for row in rows:
         roadname=row["strasse"]
         if number is not None:
@@ -381,6 +395,9 @@ def suggest_postal(conn,parsed,limit):
         text=f"{roadname}, {plz} {row['ort']}"
         result[text]=dict(text=text,genauigkeit="hausnummer" if number is not None else "strasse",
                           plz_method="source" if row["has_source_plz"] else "osm_point_in_polygon")
+        if not row["matches_city"]:
+            result[text].update(label=f"{roadname}, {plz} – Adressort im Datenbestand: {row['ort']}",
+                                ort_match_method="alternative_address_place")
         if len(result)>=limit:
             break
     return list(result.values())[:limit]

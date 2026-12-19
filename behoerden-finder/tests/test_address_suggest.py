@@ -26,7 +26,14 @@ class SuggestionsTest(unittest.TestCase):
                 r.fetchall.return_value=[]
                 if params["plz"]=="55268" and params["street"]=="hubertus%":
                     r.fetchall.return_value=[{"ort":"Nieder-Olm","strasse":"An der Hubertusmühle",
-                         "hnr":"3","suffix":"","has_source_plz":False}]
+                         "hnr":"3","suffix":"","has_source_plz":False,"matches_city":True}]
+                if params["plz"]=="55268" and params["exact"]=="muehlweg":
+                    if params["city"]=="ober olm%":
+                        r.fetchall.return_value=[{"ort":"Ober-Olm","strasse":"Mühlweg",
+                            "hnr":"25","suffix":"","has_source_plz":False,"matches_city":True}]
+                    elif params["allow_other"] and params["number_exact"]=="25":
+                        r.fetchall.return_value=[{"ort":"Ober-Olm","strasse":"Mühlweg",
+                            "hnr":"25","suffix":"","has_source_plz":False,"matches_city":False}]
             elif sql==a.FUZZY_STREETS:
                 r.fetchall.return_value=[
                     {"ort":"Nieder-Olm","strasse":"An der Hubertusmühle","matched_key":"hubertusmuehle","score":0.8},
@@ -143,7 +150,7 @@ class SuggestionsTest(unittest.TestCase):
 
     def test_postal_only(self):
         self.assertEqual(a.suggest(self.connection(),"55268"),
-            [{"text":"55268 Nieder-Olm","genauigkeit":"ort","plz_method":"osm_address_points","address_count":100,"source_plz_count":0}])
+            [{"text":"55268 Nieder-Olm","label":"55268 – Gemeinde Nieder-Olm","genauigkeit":"ort","plz_method":"osm_address_points","address_count":100,"source_plz_count":0}])
 
     def test_postal_cities_require_address_evidence(self):
         c=Mock()
@@ -159,6 +166,27 @@ class SuggestionsTest(unittest.TestCase):
         self.assertIn("JOIN points a",a.POSTAL_CITIES)
         self.assertIn("a.plz IS NULL",a.POSTAL_CITIES)
         self.assertIn("ORDER BY source_plz_count DESC,address_count DESC",a.POSTAL_CITIES)
+
+    def test_postal_locality_alternative_exact_address(self):
+        c=self.connection()
+        self.assertEqual(a.suggest(c,"Mühlweg 25, 55268 Nieder-Olm"),[
+            {"text":"Mühlweg 25, 55268 Ober-Olm",
+             "label":"Mühlweg 25, 55268 – Adressort im Datenbestand: Ober-Olm",
+             "genauigkeit":"hausnummer","plz_method":"osm_point_in_polygon",
+             "ort_match_method":"alternative_address_place"}])
+        c.execute.assert_any_call(a.POSTAL_STREETS,dict(plz="55268",city="nieder olm%",
+            street="muehlweg%",word="% muehlweg%",exact="muehlweg",number="25%",
+            number_exact="25",allow_other=True))
+
+    def test_postal_locality_exact_source_place(self):
+        self.assertEqual(a.suggest(self.connection(),"Mühlweg 25, 55268 Ober-Olm"),[
+            {"text":"Mühlweg 25, 55268 Ober-Olm","genauigkeit":"hausnummer",
+             "plz_method":"osm_point_in_polygon"}])
+
+    def test_no_other_place_without_exact_house_number(self):
+        self.assertEqual(a.suggest(self.connection(),"Mühlweg, 55268 Nieder-Olm"),[])
+        self.assertEqual(a.suggest(self.connection(),"Mühlweg 2, 55268 Nieder-Olm"),[])
+        self.assertIn('lower(hnr||suffix)=%(number_exact)s::text',a.POSTAL_STREETS)
 
     def test_missing_catalog(self):
         c=Mock()
