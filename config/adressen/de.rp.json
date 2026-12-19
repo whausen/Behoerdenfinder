@@ -1,0 +1,38 @@
+{
+  "state": "07",
+  "source": "Amtliche Gebäudereferenzen Rheinland-Pfalz (HK ohne postalische Anreicherung)",
+  "url": "https://lvermgeo.rlp.de/geodaten-geoshop/open-data",
+  "metadata_url": "https://www.distributions.informationgrid.eu/trefferanzeige?docuuid=0e37304d-216f-4394-a196-36dde6ca0503",
+  "license": "dl-de/by-2-0",
+  "license_url": "https://www.govdata.de/dl-de/by-2-0",
+  "attribution": "©GeoBasis-DE / LVermGeoRP2026, dl-de/by-2-0, www.lvermgeo.rlp.de [Daten bearbeitet]",
+  "format": "csv",
+  "encoding": "utf-8-sig",
+  "delimiter": ";",
+  "crs": 25832,
+  "x": "ostwert",
+  "y": "nordwert",
+  "state_field": "landschl",
+  "zone_field": "zone",
+  "zone": "32",
+  "concat_fields": {
+    "_ags": [
+      "landschl",
+      "regbezschl",
+      "kreisschl",
+      "gmdschl"
+    ]
+  },
+  "fields": {
+    "source_id": "oid",
+    "ags": "_ags",
+    "ort": "gmd",
+    "strasse": "str",
+    "strassenschluessel": "strschl",
+    "hausnummer": "hnr",
+    "hausnummerzusatz": "adz"
+  },
+  "download_method": "manual_geoshop_zip",
+  "date_note": "Kein Auslesedatum in CSV; Metadaten und Originalarchiv erhalten",
+  "plz_note": "Open-Data-Produkt ohne postalische Anreicherung"
+}
