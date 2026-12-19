@@ -39,9 +39,10 @@ input[type=search]:focus, button:focus-visible, .chip:focus-visible { outline: 3
 #vorschlaege li { padding: .5rem .75rem; cursor: pointer; font-size: .9rem; }
 #vorschlaege li[aria-selected=true], #vorschlaege li:hover { background: #e0f4f5; }
 
-.geocoder { border: 0; padding: 0; margin: .9rem 0 0; display: flex; gap: 1.25rem; align-items: center; }
-.geocoder legend { font-weight: 600; font-size: .9rem; float: left; margin-right: .25rem; }
-.geocoder label { display: inline-flex; align-items: center; gap: .35rem; margin: 0; font-weight: 400; }
+.geocoder { border: 0; padding: 0; margin: .9rem 0 0; display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: center; min-inline-size: 0; }
+.geocoder legend { font-weight: 600; font-size: .9rem; float: none; padding: 0; margin: 0 0 .45rem; }
+.geocoder label { display: inline-flex; align-items: center; gap: .35rem; margin: 0; font-weight: 400; max-width: 100%; }
+.geocoder label input { flex-shrink: 0; }
 input[type=radio] { accent-color: var(--tuerkis); }
 
 button, .chip { font: inherit; cursor: pointer; border-radius: 4px; }
