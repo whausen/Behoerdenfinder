@@ -155,3 +155,13 @@ Erste interne Freitextstufe, ohne neue Indizes:
 ```
 
 Unterstützt Straße/Hausnummer, optional PLZ, Ort (auch umgekehrte Reihenfolge bei Komma). Ohne Komma konservative Straße-zuerst-Kandidaten. Hausnummernzusatz getrennt; ohne Zusatz wird die Adresse ohne Zusatz exakt gesucht. Keine Tippfehlertoleranz, keine automatische Auswahl bei mehreren Treffern, keine Bulk-PLZ-Anreicherung. Keine öffentliche API durch dieses Modul.
+
+DEV-Livetest der Freitextsuche: alle drei o.g. Eingaben ergaben `unique_match` mit erwarteter Quell-ID, PLZ, AGS und ARS.
+
+Erster Pipeline-Adapter (nur explizit gewählter CLI-Anbieter, Standard Nominatim bleibt unverändert):
+
+```bash
+/opt/behoerdenfinder-dev/.venv/bin/behoerden-finder --geocoder local --kategorie jobcenter --adresse 'Johannesstraße 77, 99084 Erfurt' --backend local --no-point-fallback --json
+```
+
+Der lokale Geocoder akzeptiert genau einen eindeutigen Adresstreffer, sonst stoppt er. Er übergibt WGS84-Koordinaten an den bestehenden Resolver und hält die vollständige Herkunft unter `standort.adressdaten` fest. Keine externe Fallback-Abfrage, keine Änderung der Web-/MCP-Defaults; noch kein öffentlicher Geocoder oder Bulk-Export. Die Weitergabe von PLZ/Adresse an fachliche GemFA-Regelprüfungen ist ein gesonderter Schritt.
