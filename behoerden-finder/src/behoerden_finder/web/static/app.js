@@ -127,6 +127,9 @@ function sichtbarerQuellenvermerk(value) {
   return box;
 }
 function ortsHinweis(h,standort) {
+  if(standort?.genauigkeit==="strasse" && standort.quelle==="local" && h.startsWith("Die Koordinate ist nicht hausgenau")){
+    return "Für diese Suche wurde ein repräsentativer Adresspunkt der Straße verwendet. Für eine adressgenaue Prüfung bitte die Hausnummer ergänzen.";
+  }
   if(standort?.genauigkeit==="ort" && h.startsWith("Die Adresse ist nicht eindeutig")){
     return "Es wurden mehrere Orte gefunden. Verwendet wurde: "+(standort.anzeige_name||"der angezeigte Ort")+". Falls ein anderer Ort gemeint ist, bitte die PLZ ergänzen.";
   }

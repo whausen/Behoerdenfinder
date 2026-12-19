@@ -1,7 +1,8 @@
 """Opt-in local address geocoder for the internal Finder pipeline."""
 from dataclasses import dataclass
 
-from .address_text import search_text
+from .address_text import search_text, parse_candidates
+from .street_local import parse_street_candidates, search_street
 from .place_local import parse_place, search_place
 from .geocode import GeocodeResult, GeocodingError, GeoHit
 
@@ -22,8 +23,21 @@ class LocalAddressGeocoder:
             # Try full addresses first whenever the input has an address form.
             # Only syntactically place-only queries may use the municipality point.
             coarse=parse_place(query)
+            precision="ort" if coarse else "hausnummer"
             try:
-                result=search_place(conn,*coarse) if coarse else search_text(conn,query)
+                if coarse:
+                    result=search_place(conn,*coarse)
+                else:
+                    try:
+                        parse_candidates(query)
+                    except ValueError:
+                        streets=parse_street_candidates(query)
+                        if not streets:
+                            raise
+                        precision="strasse"
+                        result=search_street(conn,streets)
+                    else:
+                        result=search_text(conn,query)
             except ValueError as exc:
                 raise GeocodingError(str(exc)) from exc
 
@@ -37,5 +51,5 @@ class LocalAddressGeocoder:
         place=" ".join(str(x) for x in (m["postal"]["plz"],m["ort"]) if x)
         hit=LocalGeoHit(lat=m["lat"],lon=m["lon"],
                         display_name=", ".join(x for x in (street,place,"Deutschland") if x),
-                        precision="ort" if coarse else "hausnummer",address_metadata=m)
+                        precision=precision,address_metadata=m)
         return GeocodeResult(query=query,best=hit)
