@@ -8,7 +8,7 @@ Läuft lokal auf http://127.0.0.1:8765. Endpunkte:
                                  optional "kategorie" (z. B. nach Auswahl bei mehrdeutigem Ergebnis)}
     POST /api/behoerde-details  {"name", "adresse", "lat", "lon", "punkt"} -> Öffnungszeiten, Anschrift, Telefon ...
                                  aus OpenStreetMap (Standard) oder Google Places (mit GOOGLE_MAPS_API_KEY)
-    GET  /api/vorschlaege?q=..  Adressvorschläge beim Tippen (nur Photon; Nominatim verbietet Autovervollständigung)
+    GET  /api/vorschlaege?q=..  Adressvorschläge beim Tippen (Photon oder explizit aktivierter lokaler Anbieter)
 """
 from __future__ import annotations
 
@@ -85,6 +85,7 @@ class App:
         self.webseiten = (webseiten or None) if webseiten is not None else WebseitenClient()
         self.hessen = hessen if hessen is not None else HessenClient()
         self._lock = threading.Lock()
+        self._local_suggest_slots = threading.BoundedSemaphore(4)
 
     def search(self, payload: dict) -> tuple[int, dict]:
         anliegen = str(payload.get("anliegen") or "").strip()[:500]
@@ -257,10 +258,28 @@ class App:
         out["quellen"] = quellen
         return 200, out
 
-    def suggest(self, query: str) -> tuple[int, dict]:
+    def suggest(self, query: str, provider: str = "photon") -> tuple[int, dict]:
         query = (query or "").strip()
-        if len(query) < 3:
+        if not 3 <= len(query) <= 200:
             return 200, {"vorschlaege": []}
+        if provider == "local":
+            if "local" not in self.geocoders:
+                return 400, {"vorschlaege": [], "fehler": "Lokale Adresssuche nicht aktiviert"}
+            if not self._local_suggest_slots.acquire(blocking=False):
+                return 200, {"vorschlaege": []}
+            try:
+                from behoerden_resolver.db import connect
+                from ..address_suggest import suggest
+                with connect(self.options.dsn) as conn:
+                    conn.execute("SET TRANSACTION READ ONLY")
+                    conn.execute("SET LOCAL statement_timeout = '1500ms'")
+                    return 200, {"vorschlaege": suggest(conn, query)}
+            except Exception:
+                return 200, {"vorschlaege": [], "fehler": "Lokale Vorschläge momentan nicht verfügbar"}
+            finally:
+                self._local_suggest_slots.release()
+        if provider != "photon":
+            return 400, {"vorschlaege": [], "fehler": "Keine Vorschläge für diesen Anbieter"}
         geo = self.geocoders.get("photon") or PhotonGeocoder()
         try:
             hits = geo.search(query, limit=6)
@@ -321,8 +340,10 @@ def make_handler(app: App):
                     return self._json(404, {"fehler":"Geodatensatz noch nicht erzeugt"})
                 return self._send(200, body, "application/json; charset=utf-8")
             if url.path == "/api/vorschlaege":
-                q = parse_qs(url.query).get("q", [""])[0]
-                return self._json(*app.suggest(q))
+                params = parse_qs(url.query)
+                q = params.get("q", [""])[0]
+                provider = params.get("geocoder", ["photon"])[0]
+                return self._json(*app.suggest(q, provider))
             name = "index.html" if url.path in ("/", "/index.html") else url.path.lstrip("/")
             path = (STATIC / name).resolve()
             if STATIC not in path.parents or not path.is_file() or path.suffix not in TYPES:

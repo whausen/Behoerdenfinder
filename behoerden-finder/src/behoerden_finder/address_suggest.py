@@ -1,0 +1,144 @@
+"""Local DEV autocomplete: name catalog and bounded exact street house-number lookup."""
+import argparse
+import re
+
+def key(value):
+    value=re.sub(r"[\s-]+"," ",value.strip().lower().replace(".",""))
+    return value.replace("ß","ss").replace("ä","ae").replace("ö","oe").replace("ü","ue")
+
+def prefix(value):
+    return key(value).replace("\\","\\\\").replace("%","\\%").replace("_","\\_")+"%"
+
+def db_key(expr):
+    return ("replace(replace(replace(replace(regexp_replace("
+            f"replace(lower(btrim({expr})),'.',''),'[[:space:]-]+',' ','g'),"
+            "'ß','ss'),'ä','ae'),'ö','oe'),'ü','ue')")
+
+CATALOG = "behoerden.adressen_de_suggest_streets"
+BUILD = f"""
+INSERT INTO {CATALOG} (ort,strasse,ort_key,strasse_key)
+SELECT ort,strasse,{db_key("ort")},{db_key("strasse")}
+FROM (
+    SELECT DISTINCT btrim(ort) AS ort,btrim(strasse) AS strasse
+    FROM behoerden.adressen_de
+    WHERE ort IS NOT NULL AND strasse IS NOT NULL AND hausnummer IS NOT NULL
+      AND btrim(ort)<>'' AND btrim(strasse)<>''
+    UNION
+    SELECT btrim(m.municipality),btrim(k.street)
+    FROM behoerden.adressen_de_he_street_ref k
+    JOIN behoerden.adressen_de_he_municipality_ref m ON m.ags=k.ags
+    JOIN behoerden.adressen_de_import i ON i.bundesland='06'
+    JOIN behoerden.adressen_de_he_names_snapshot s ON s.bundesland='06'
+        AND s.nas_sha256=i.metadata->>'sha256'
+        AND s.nas_imported_at=i.metadata->>'imported_at'
+    WHERE btrim(m.municipality)<>'' AND btrim(k.street)<>''
+) names
+WHERE true
+ON CONFLICT DO NOTHING
+"""
+STREETS = f"""
+SELECT ort,strasse FROM {CATALOG}
+WHERE strasse_key LIKE %(street)s AND ort_key LIKE %(city)s
+ORDER BY strasse_key,ort_key,strasse,ort LIMIT 12
+"""
+CITIES = f"""
+SELECT DISTINCT properties->>'gen' AS ort
+FROM behoerden.boundaries WHERE source_id='vg25_gem'
+AND {db_key("properties->>'gen'")} LIKE %(city)s
+ORDER BY ort LIMIT 6
+"""
+HOUSES = """
+WITH h AS (
+    SELECT btrim(hausnummer) AS hnr,btrim(coalesce(hausnummerzusatz,'')) AS suffix
+    FROM behoerden.adressen_de
+    WHERE ort IS NOT NULL AND strasse IS NOT NULL AND hausnummer IS NOT NULL
+      AND lower(btrim(ort))=lower(%(ort)s) AND lower(btrim(strasse))=lower(%(street)s)
+    UNION
+    SELECT btrim(a.hausnummer),btrim(coalesce(a.hausnummerzusatz,''))
+    FROM behoerden.adressen_de_he_municipality_ref m
+    JOIN behoerden.adressen_de_he_street_ref k ON k.ags=m.ags
+    JOIN behoerden.adressen_de a ON a.ags=k.ags AND a.bundesland='06'
+      AND a.strassenschluessel ~ '^[0-9]{1,5}$'
+      AND lpad(a.strassenschluessel,5,'0')=k.key_norm
+    WHERE lower(btrim(m.municipality))=lower(%(ort)s)
+      AND lower(btrim(k.street))=lower(%(street)s) AND a.hausnummer IS NOT NULL
+)
+SELECT hnr,suffix FROM h
+WHERE hnr ~ '^[0-9]+$' AND suffix ~ '^[A-Za-z]?$'
+AND lower(hnr||suffix) LIKE %(number)s
+ORDER BY length(hnr),hnr,suffix LIMIT 6
+"""
+NUMBER = re.compile(r"^(.+?)\s+([0-9]+)\s*([A-Za-z]?)$")
+
+def prepare_catalog(conn):
+    conn.execute("SELECT pg_advisory_xact_lock(hashtext('adressen_de_suggest_streets'))")
+    conn.execute(f"""CREATE TABLE IF NOT EXISTS {CATALOG} (
+        ort text NOT NULL,strasse text NOT NULL,ort_key text NOT NULL,strasse_key text NOT NULL,
+        PRIMARY KEY(ort,strasse))""")
+    # MVCC: old catalogue remains visible until successful commit.
+    conn.execute(f"DELETE FROM {CATALOG}")
+    print("Straßen- und Ortsnamen aus Adressbestand ableiten",flush=True)
+    conn.execute(BUILD)
+    conn.execute(f"""CREATE INDEX IF NOT EXISTS adressen_de_suggest_street_prefix_idx
+        ON {CATALOG} (strasse_key text_pattern_ops,ort_key text_pattern_ops)""")
+    conn.execute(f"""CREATE INDEX IF NOT EXISTS adressen_de_suggest_city_prefix_idx
+        ON {CATALOG} (ort_key text_pattern_ops,strasse_key text_pattern_ops)""")
+    conn.execute(f"ANALYZE {CATALOG}")
+    n=conn.execute(f"SELECT count(*) AS n FROM {CATALOG}").fetchone()["n"]
+    if not n:
+        raise ValueError("Leerer Suchkatalog")
+    return n
+
+def parse(query):
+    parts=[s.strip() for s in query.split(",")]
+    pairs=[(parts[0],"")] if len(parts)==1 else [(parts[0],parts[1]),(parts[1],parts[0])] if len(parts)==2 else []
+    result=[]
+    for road,city in pairs:
+        m=NUMBER.fullmatch(road)
+        number=(m[2]+m[3]).lower() if m else None
+        road=m[1] if m else road
+        if len(key(road))>=3 and (not city or len(key(city))>=2):
+            result.append((road,city,number))
+    return result
+
+def suggest(conn,query,limit=6):
+    query=" ".join(query.split())
+    if not 3<=len(query)<=200:
+        return []
+    limit=max(1,min(6,limit))
+    if not conn.execute("SELECT to_regclass(%s) IS NOT NULL AS ready",(CATALOG,)).fetchone()["ready"]:
+        return []
+    result={}
+    if "," not in query and not any(c.isdigit() for c in query):
+        for row in conn.execute(CITIES,dict(city=prefix(query))).fetchall():
+            if row["ort"]:
+                result[row["ort"]]=dict(text=row["ort"],genauigkeit="ort")
+    for road,city,number in parse(query):
+        rows=conn.execute(STREETS,dict(street=prefix(road),city=prefix(city))).fetchall()
+        for row in rows:
+            ort,street=row["ort"],row["strasse"]
+            if number is None:
+                text=f"{street}, {ort}"
+                result[text]=dict(text=text,genauigkeit="strasse")
+            elif len(result)<limit:
+                for h in conn.execute(HOUSES,dict(ort=ort,street=street,number=prefix(number))).fetchall():
+                    text=f"{street} {h['hnr']}{h['suffix']}, {ort}"
+                    result[text]=dict(text=text,genauigkeit="hausnummer")
+            if len(result)>=limit:
+                break
+        if len(result)>=limit:
+            break
+    return list(result.values())[:limit]
+
+def main():
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--dsn")
+    parser.add_argument("--prepare",action="store_true",required=True)
+    args=parser.parse_args()
+    from behoerden_resolver.db import connect
+    with connect(args.dsn) as conn:
+        n=prepare_catalog(conn)
+    print(f"Lokaler Vorschlagskatalog bereit: {n} Straßen-Ort-Kombinationen",flush=True)
+
+if __name__=="__main__":
+    main()

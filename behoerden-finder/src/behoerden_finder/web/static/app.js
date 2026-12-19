@@ -263,14 +263,17 @@ let timer = null, letzteAnfrage = 0;
 adresse.addEventListener("input", () => {
   gewaehlt = null;
   clearTimeout(timer);
-  if (geocoder() !== "photon" || adresse.value.trim().length < 3) return schliessen();
+  const nr = ++letzteAnfrage;
+  const provider = geocoder(), query = adresse.value.trim();
+  schliessen();
+  if (!["photon","local"].includes(provider) || query.length < 3) return;
   timer = setTimeout(async () => {
-    const nr = ++letzteAnfrage;
     try {
-      const r = await fetch("/api/vorschlaege?q=" + encodeURIComponent(adresse.value.trim()));
+      const r = await fetch("/api/vorschlaege?q=" + encodeURIComponent(query) + "&geocoder=" + encodeURIComponent(provider));
       const d = await r.json();
-      if (nr === letzteAnfrage && geocoder() === "photon") zeigeVorschlaege(d.vorschlaege || []);
-    } catch { schliessen(); }
+      if (nr === letzteAnfrage && geocoder() === provider && adresse.value.trim() === query && document.activeElement === adresse)
+        zeigeVorschlaege(d.vorschlaege || []);
+    } catch { if (nr === letzteAnfrage) schliessen(); }
   }, 300);
 });
 function zeigeVorschlaege(v) {
@@ -282,7 +285,7 @@ function zeigeVorschlaege(v) {
   liste._daten = v; auswahl = -1;
   liste.hidden = v.length === 0;
 }
-function waehle(s) { gewaehlt = s; adresse.value = s.text; schliessen(); }
+function waehle(s) { ++letzteAnfrage; gewaehlt = s; adresse.value = s.text; schliessen(); }
 function schliessen() { liste.hidden = true; liste.replaceChildren(); auswahl = -1; }
 adresse.addEventListener("keydown", (e) => {
   if (liste.hidden) return;
