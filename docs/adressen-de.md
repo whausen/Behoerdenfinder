@@ -143,3 +143,15 @@ Die Einzelabfrage des OSM-PLZ-Ersatzwertes hat auf DEV für die LoD2-Koordinaten
 ```
 
 Der erste Aufruf erzeugt zwei B-Tree-Suchindizes (kann Import-Schreibzugriffe während des Aufbaus blockieren; keine Adresszeilen verändert). Die Suche ist lesend, berücksichtigt Groß-/Kleinschreibung unabhängig, verlangt getrennte Felder für Gemeinde/Ort, Straße und Hausnummer; optional `--zusatz` und `--plz`. Mehrdeutige Ergebnisse werden nicht willkürlich ausgewählt; bei über 1000 Treffern wird eine Präzisierung verlangt. Keine Freitextanalyse, Tippfehlertoleranz oder öffentliche Schnittstelle in dieser Stufe. Die ODbL-Herkunft bleibt gekennzeichnet; keine Bulk-Verknüpfung.
+
+DEV-Messung am 19.12.2026 nach der SQL-Optimierung (korrelierte LATERAL-Abfrage der effektiven Sicht nur je Kandidat, Commit `2eecebe`): München 17,25/4,40/4,35 ms; Erfurt 4,81/4,26/4,36 ms; Kassel 12,13/9,48/9,46 ms. Alle neun Abfragen eindeutig und mit erwarteten PLZ, AGS und ARS. Vorher gemessener SQL-Lauf Kassel ca. 2983 ms ohne JIT; der Plan zeigte einen unnötigen Scan fast des gesamten Bestands. Die neuen Zeiten sind interne Einzelabfragen inklusive PLZ-Lookup in einer offenen DB-Verbindung, keine HTTP-/MCP-Latenzen oder Lasttests.
+
+Erste interne Freitextstufe, ohne neue Indizes:
+
+```bash
+"$PY" -m behoerden_finder.address_text 'Pacellistraße 8, 80333 München'
+"$PY" -m behoerden_finder.address_text '99084 Erfurt, Johannesstraße 77'
+"$PY" -m behoerden_finder.address_text 'Akazienweg 3 A, Kassel'
+```
+
+Unterstützt Straße/Hausnummer, optional PLZ, Ort (auch umgekehrte Reihenfolge bei Komma). Ohne Komma konservative Straße-zuerst-Kandidaten. Hausnummernzusatz getrennt; ohne Zusatz wird die Adresse ohne Zusatz exakt gesucht. Keine Tippfehlertoleranz, keine automatische Auswahl bei mehreren Treffern, keine Bulk-PLZ-Anreicherung. Keine öffentliche API durch dieses Modul.
