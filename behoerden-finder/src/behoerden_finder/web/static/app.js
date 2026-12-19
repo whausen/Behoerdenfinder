@@ -629,10 +629,10 @@ async function zeige(d) {
     block.append(el("p",{},link("/api/geodaten/finanzamtsgebiete.json","Metadaten und Qualitätsbericht")));
     teile.push(block);
   }
-  teile.push(technik);
   if (ad?.postal?.plz_method === "osm_point_in_polygon" && ad.postal.plz) {
-    teile.push(el("p", {class:"quelle"}, "PLZ räumlich abgeleitet (nicht amtlich): ", link("https://www.openstreetmap.org/copyright", "© OpenStreetMap-Mitwirkende"), " · ", link("https://opendatacommons.org/licenses/odbl/1-0/", "ODbL 1.0")));
+    technik.append(el("p", {class:"quelle"}, "PLZ räumlich abgeleitet (nicht amtlich): ", link("https://www.openstreetmap.org/copyright", "© OpenStreetMap-Mitwirkende"), " · ", link("https://opendatacommons.org/licenses/odbl/1-0/", "ODbL 1.0")));
   }
+  teile.push(technik);
   out.replaceChildren(...teile, ...ergaenzungen);
   karte.invalidateSize({pan:false});
   zeichne({...d,pvogBestaetigt:pvogStellen.length>0}, treffer, geoDetails);
@@ -983,6 +983,12 @@ function leistungsDetails(det) {
 function zeichne(d, treffer, geoDetails = new Map()) {
   for(const credit of gebietsAttribution)karte.attributionControl.removeAttribution(credit);
   gebietsAttribution.clear();
+  const postal=d.standort?.adressdaten?.postal;
+  if (postal?.plz_method==="osm_point_in_polygon" && postal.plz) {
+    const credit='PLZ: <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap-Mitwirkende</a>';
+    gebietsAttribution.add(credit);
+    karte.attributionControl.addAttribution(credit);
+  }
   ebene.clearLayers();
   fachstellenEbene.clearLayers();
   fachstellenKeys.clear();
