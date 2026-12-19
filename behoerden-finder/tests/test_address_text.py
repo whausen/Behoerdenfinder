@@ -55,5 +55,15 @@ class StreetVariantsTest(unittest.TestCase):
         self.assertEqual(result["status"],"unique_match")
         self.assertEqual(result["matches"][0]["street_match_method"],"street_suffix_variant")
 
+    def test_hyphen_variants_with_suffix(self):
+        for value in ("Mainz, Lorenz Schneider Straße 24","Mainz, Lorenz Schneider Str 24"):
+            with patch.object(address_text,"search",side_effect=mock_search({"lorenz-schneider-straße":[row("1")]})):
+                r=address_text.search_text(None,value)
+            self.assertEqual(r["status"],"unique_match")
+            self.assertEqual(r["matches"][0]["street_match_method"],"street_separator_variant")
+
+    def test_separator_variants_bounded(self):
+        self.assertEqual(address_text.separator_variants("a b c d e f"),[])
+
 if __name__=="__main__":
     unittest.main()

@@ -131,6 +131,10 @@ function ortsHinweis(h,standort) {
     return "Es wurden mehrere Orte gefunden. Verwendet wurde: "+(standort.anzeige_name||"der angezeigte Ort")+". Falls ein anderer Ort gemeint ist, bitte die PLZ ergänzen.";
   }
   if(standort?.genauigkeit==="ort" && h.startsWith("Die Koordinate ist nicht hausgenau")){
+    if (standort.quelle==="local") {
+      const area=standort.adressdaten?.geometry_method==="vg25_plz_intersection_point"?"Gemeinde- und PLZ-Gebiet":"Gemeindegebiet";
+      return "Für diese Suche wurde ein repräsentativer Punkt im "+area+" verwendet, keine Hauskoordinate. Für eine adressgenaue Prüfung bitte Straße und Hausnummer ergänzen.";
+    }
     return "Für diese Suche wurde der Ortsmittelpunkt verwendet. Für eine adressgenaue Prüfung können Sie Straße und Hausnummer ergänzen.";
   }
   return h;

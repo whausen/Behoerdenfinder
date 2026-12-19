@@ -2,6 +2,7 @@
 import argparse
 import json
 import re
+from itertools import product
 from .address_search import search
 
 STREET = re.compile(r"^(.+?)\s+([0-9]+)\s*([A-Za-z]?)$")
@@ -65,6 +66,18 @@ def street_variants(value):
     return [prefix+suffix for suffix in alternatives
             if (prefix+suffix).lower()!=value.lower()]
 
+def separator_variants(value):
+    """Bounded alternatives for spaces and hyphens between street-name words."""
+    words=re.split(r"[\s-]+",value)
+    if len(words)<2 or len(words)>5 or not all(words):
+        return []
+    variants=[]
+    for separators in product((" ","-"),repeat=len(words)-1):
+        variant=words[0]+"".join(sep+word for sep,word in zip(separators,words[1:]))
+        if variant.lower()!=value.lower():
+            variants.append(variant)
+    return variants
+
 def _lookup_candidates(conn,candidates,method):
     matches={}
     unresolved=False
@@ -95,6 +108,20 @@ def search_text(conn,text):
         variants=list({tuple(p.items()):p for p in variants}.values())
         if variants:
             alternative=_lookup_candidates(conn,variants,"street_suffix_variant")
+            alternative["examined"]+=result["examined"]
+            result=alternative
+    if result["status"]=="no_match":
+        variants=[]
+        for p in candidates:
+            for v in separator_variants(p["strasse"]):
+                variants.extend(dict(p,strasse=w) for w in [v,*street_variants(v)])
+        variants=list({tuple(p.items()):p for p in variants}.values())
+        # Avoid unbounded search cost on ambiguous free-text parses.
+        if len(variants)>64:
+            return dict(status="too_many_candidates",matches=[],parsed_candidates=candidates,
+                        examined=result["examined"],has_unresolved_postal_candidates=False)
+        if variants:
+            alternative=_lookup_candidates(conn,variants,"street_separator_variant")
             alternative["examined"]+=result["examined"]
             result=alternative
     result["parsed_candidates"]=candidates
