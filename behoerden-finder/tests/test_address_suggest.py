@@ -12,12 +12,21 @@ class SuggestionsTest(unittest.TestCase):
                 r.fetchall.return_value=[{"ort":"Mainz"}] if params["city"]=="main%" else []
             elif sql in (a.STREETS,a.STREETS_BASE):
                 r.fetchall.return_value=[]
-                if street and params["street"].startswith("lorenz schne"):
+                if street and params["street"].startswith("lorenz schne") and params["city"] in ("%","mainz%"):
                     r.fetchall.return_value=[{"ort":"Mainz","strasse":"Lorenz-Schneider-Straße"}]
                 elif sql==a.STREETS and params["street"].startswith("hubertusmuehle"):
                     r.fetchall.return_value=[{"ort":"Nieder-Olm","strasse":"An der Hubertusmühle"}]
             elif "FROM pg_index" in sql:
                 r.fetchone.return_value={"ready":fuzzy}
+            elif sql==a.FUZZY_CITIES:
+                r.fetchall.return_value=[{"ort":"Mainz","matched_key":"mainz","score":0.65}] if params["exact"]=="mianz" else []
+            elif sql==a.POSTAL_CITIES:
+                r.fetchall.return_value=[{"ort":"Nieder-Olm"}] if params["plz"]=="55268" and params["city"] in ("%","nieder%") else []
+            elif sql==a.POSTAL_STREETS:
+                r.fetchall.return_value=[]
+                if params["plz"]=="55268" and params["street"]=="hubertus%":
+                    r.fetchall.return_value=[{"ort":"Nieder-Olm","strasse":"An der Hubertusmühle",
+                         "hnr":"3","suffix":"","has_source_plz":False}]
             elif sql==a.FUZZY_STREETS:
                 r.fetchall.return_value=[
                     {"ort":"Nieder-Olm","strasse":"An der Hubertusmühle","matched_key":"hubertusmuehle","score":0.8},
@@ -109,6 +118,32 @@ class SuggestionsTest(unittest.TestCase):
         c=self.connection(fuzzy=False)
         self.assertEqual(a.suggest(c,"Hubertusmüle"),[])
         self.assertNotIn(a.FUZZY_STREETS,[call.args[0] for call in c.execute.call_args_list])
+
+    def test_fuzzy_city(self):
+        self.assertEqual(a.suggest(self.connection(fuzzy=True),"Mianz"),
+            [{"text":"Mainz","genauigkeit":"ort"}])
+
+    def test_misspelled_city_with_street(self):
+        self.assertEqual(a.suggest(self.connection(fuzzy=True),"Mianz, Lorenz Schne"),
+            [{"text":"Lorenz-Schneider-Straße, Mainz","genauigkeit":"strasse"}])
+
+    def test_postal_parse(self):
+        self.assertEqual(a.parse_postal("55268 Hubertus"),("55268","Hubertus","",True))
+        self.assertEqual(a.parse_postal("Hubertus 3, 55268 Nieder-Olm"),("55268","Hubertus 3","Nieder-Olm",False))
+        self.assertEqual(a.parse_postal("55268 Nieder-Olm, Hubertus"),("55268","Hubertus","Nieder-Olm",False))
+        self.assertIsNone(a.parse_postal("Hubertus 3"))
+
+    def test_postal_street(self):
+        self.assertEqual(a.suggest(self.connection(),"55268 Hubertus"),
+            [{"text":"An der Hubertusmühle, 55268 Nieder-Olm","genauigkeit":"strasse","plz_method":"osm_point_in_polygon"}])
+
+    def test_postal_house(self):
+        self.assertEqual(a.suggest(self.connection(),"Hubertus 3, 55268 Nieder-Olm"),
+            [{"text":"An der Hubertusmühle 3, 55268 Nieder-Olm","genauigkeit":"hausnummer","plz_method":"osm_point_in_polygon"}])
+
+    def test_postal_only(self):
+        self.assertEqual(a.suggest(self.connection(),"55268"),
+            [{"text":"55268 Nieder-Olm","genauigkeit":"ort","plz_method":"osm_area_intersection"}])
 
     def test_missing_catalog(self):
         c=Mock()

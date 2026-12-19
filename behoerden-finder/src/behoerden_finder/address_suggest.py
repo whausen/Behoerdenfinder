@@ -120,6 +120,99 @@ FROM behoerden.boundaries WHERE source_id='vg25_gem'
 AND {db_key("properties->>'gen'")} LIKE %(city)s
 ORDER BY ort LIMIT 6
 """
+FUZZY_CITIES = f"""
+SELECT DISTINCT properties->>'gen' AS ort,
+       {db_key("properties->>'gen'")} AS matched_key,
+       similarity({db_key("properties->>'gen'")},%(exact)s) AS score
+FROM behoerden.boundaries WHERE source_id='vg25_gem'
+AND length({db_key("properties->>'gen'")}) BETWEEN %(minlen)s AND %(maxlen)s
+ORDER BY score DESC,ort
+"""
+
+def fuzzy_cities(conn,value):
+    exact=key(value)
+    budget=1 if 5<=len(exact)<10 else fuzzy_budget(exact)
+    if not budget:
+        return []
+    # VG25 has only about 11,000 municipalities. Length filtering avoids
+    # a trigram cutoff that would lose short transpositions such as Mianz.
+    rows=conn.execute(FUZZY_CITIES,dict(exact=exact,minlen=len(exact)-budget,maxlen=len(exact)+budget)).fetchall()
+    ranked=[]
+    for row in rows:
+        if not row["ort"] or abs(len(row["matched_key"])-len(exact))>budget:
+            continue
+        distance=edit_distance(exact,row["matched_key"])
+        if distance<=budget:
+            ranked.append((distance,-row["score"],row["ort"]))
+    return list(dict.fromkeys(ort for _,_,ort in sorted(ranked)))[:6]
+
+# OSM areas are only a live fallback for records lacking source PLZ.
+# The subdivisions allow use of the existing address geometry index.
+POSTAL_AREA = """
+SELECT p.geom FROM behoerden.plz_gebiete_osm p
+CROSS JOIN behoerden.plz_gebiete_osm_import i
+WHERE p.plz=%(plz)s AND i.singleton
+AND i.metadata->>'complete'='true' AND i.metadata->>'license'='ODbL-1.0'
+"""
+POSTAL_CITIES = f"""
+WITH area AS MATERIALIZED ({POSTAL_AREA})
+SELECT DISTINCT b.properties->>'gen' AS ort
+FROM area JOIN behoerden.boundaries b ON b.geom && area.geom
+WHERE b.source_id='vg25_gem'
+AND {db_key("b.properties->>'gen'")} LIKE %(city)s
+AND ST_Intersects(b.geom,area.geom)
+AND ST_Area(ST_CollectionExtract(ST_Intersection(b.geom,area.geom),3))>0
+ORDER BY ort LIMIT 6
+"""
+POSTAL_STREETS = f"""
+WITH area AS MATERIALIZED ({POSTAL_AREA}),
+parts AS MATERIALIZED (SELECT ST_Subdivide(geom,256) AS geom FROM area),
+points AS MATERIALIZED (
+    SELECT a.ort,a.strasse,a.hausnummer,a.hausnummerzusatz,a.ags,a.bundesland,
+           a.strassenschluessel,a.geom,a.plz
+    FROM behoerden.adressen_de a WHERE a.plz=%(plz)s
+    UNION ALL
+    SELECT a.ort,a.strasse,a.hausnummer,a.hausnummerzusatz,a.ags,a.bundesland,
+           a.strassenschluessel,a.geom,a.plz
+    FROM parts JOIN behoerden.adressen_de a ON a.geom && parts.geom
+    WHERE a.plz IS NULL AND ST_Covers(parts.geom,a.geom)
+), names AS (
+    SELECT coalesce(a.ort,m.municipality) AS ort,
+           coalesce(a.strasse,k.street) AS strasse,
+           btrim(a.hausnummer) AS hnr,btrim(coalesce(a.hausnummerzusatz,'')) AS suffix,
+           a.geom,a.plz
+    FROM points a
+    LEFT JOIN behoerden.adressen_de_import i ON a.bundesland='06' AND i.bundesland=a.bundesland
+    LEFT JOIN behoerden.adressen_de_he_names_snapshot s ON s.bundesland=i.bundesland
+        AND s.nas_sha256=i.metadata->>'sha256' AND s.nas_imported_at=i.metadata->>'imported_at'
+    LEFT JOIN behoerden.adressen_de_he_street_ref k ON s.bundesland='06' AND a.ags=k.ags
+        AND a.strassenschluessel ~ '^[0-9]{{1,5}}$' AND lpad(a.strassenschluessel,5,'0')=k.key_norm
+    LEFT JOIN behoerden.adressen_de_he_municipality_ref m ON s.bundesland='06' AND a.ags=m.ags
+), filtered AS MATERIALIZED (
+    SELECT btrim(ort) AS ort,btrim(strasse) AS strasse,
+           CASE WHEN %(number)s::text IS NULL THEN NULL ELSE hnr END AS hnr,
+           CASE WHEN %(number)s::text IS NULL THEN NULL ELSE suffix END AS suffix,
+           geom,plz,{db_key("strasse")} AS street_key
+    FROM names
+    WHERE ort IS NOT NULL AND strasse IS NOT NULL AND hnr IS NOT NULL
+      AND btrim(ort)<>'' AND btrim(strasse)<>''
+      AND {db_key("ort")} LIKE %(city)s
+      AND ({db_key("strasse")} LIKE %(street)s OR {db_key("strasse")} LIKE %(word)s)
+      AND (%(number)s::text IS NULL OR
+           (hnr ~ '^[0-9]+$' AND suffix ~ '^[A-Za-z]?$' AND lower(hnr||suffix) LIKE %(number)s))
+)
+SELECT ort,strasse,hnr,suffix, bool_or(plz IS NOT NULL) AS has_source_plz
+FROM filtered f
+WHERE f.plz IS NOT NULL OR NOT EXISTS (
+    SELECT 1 FROM behoerden.plz_gebiete_osm p
+    WHERE p.plz<>%(plz)s AND p.geom && f.geom AND ST_Covers(p.geom,f.geom)
+)
+GROUP BY ort,strasse,hnr,suffix
+ORDER BY min(CASE WHEN street_key=%(exact)s THEN 0
+                  WHEN street_key LIKE %(street)s THEN 1 ELSE 2 END),
+         strasse,ort,length(hnr),hnr,suffix LIMIT 6
+"""
+
 HOUSES = """
 WITH h AS (
     SELECT btrim(hausnummer) AS hnr,btrim(coalesce(hausnummerzusatz,'')) AS suffix
@@ -214,6 +307,50 @@ def parse(query):
             result.append((road,city,number))
     return result
 
+POSTAL_PREFIX = re.compile(r"^([0-9]{5})(?:\s+(.+))?$")
+
+def parse_postal(query):
+    """Recognize an explicit leading PLZ or PLZ at the start of a comma part."""
+    parts=[s.strip() for s in query.split(",")]
+    if len(parts)==1:
+        m=POSTAL_PREFIX.fullmatch(parts[0])
+        return (m[1],m[2] or "","",True) if m else None
+    if len(parts)==2:
+        for i,part in enumerate(parts):
+            m=POSTAL_PREFIX.fullmatch(part)
+            if m and parts[1-i]:
+                return (m[1],parts[1-i],m[2] or "",False)
+    return None
+
+def suggest_postal(conn,parsed,limit):
+    plz,road,city,standalone=parsed
+    result={}
+    if standalone and not any(c.isdigit() for c in road):
+        for row in conn.execute(POSTAL_CITIES,dict(plz=plz,city=prefix(road))).fetchall():
+            if row["ort"]:
+                text=f"{plz} {row['ort']}"
+                result[text]=dict(text=text,genauigkeit="ort",plz_method="osm_area_intersection")
+    if len(result)>=limit or not road:
+        return list(result.values())[:limit]
+    m=NUMBER.fullmatch(road)
+    number=prefix(m[2]+m[3]) if m else None
+    street=m[1] if m else road
+    if len(key(street))<3:
+        return list(result.values())[:limit]
+    pat=prefix(street)
+    rows=conn.execute(POSTAL_STREETS,dict(plz=plz,city=prefix(city),street=pat,
+                       word="% "+pat,exact=key(street),number=number)).fetchall()
+    for row in rows:
+        roadname=row["strasse"]
+        if number is not None:
+            roadname+=f" {row['hnr']}{row['suffix']}"
+        text=f"{roadname}, {plz} {row['ort']}"
+        result[text]=dict(text=text,genauigkeit="hausnummer" if number is not None else "strasse",
+                          plz_method="source" if row["has_source_plz"] else "osm_point_in_polygon")
+        if len(result)>=limit:
+            break
+    return list(result.values())[:limit]
+
 def add_street_rows(conn,result,rows,number,limit):
     for row in rows:
         ort,street=row["ort"],row["strasse"]
@@ -236,6 +373,9 @@ def suggest(conn,query,limit=6):
         to_regclass(%s) IS NOT NULL AS aliases_ready""",(CATALOG,ALIASES)).fetchone()
     if not ready["ready"]:
         return []
+    postal=parse_postal(query)
+    if postal is not None:
+        return suggest_postal(conn,postal,limit)
     street_sql=STREETS if ready["aliases_ready"] else STREETS_BASE
     result={}
     if "," not in query and not any(c.isdigit() for c in query):
@@ -251,15 +391,35 @@ def suggest(conn,query,limit=6):
         if len(result)>=limit:
             break
     # Never substitute another street to make a missing house number fit.
-    if not result and not found_street and ready["aliases_ready"] and any(fuzzy_budget(key(road)) for road,_,_ in candidates):
+    city_fuzzy_possible=any(city and 5<=len(key(city))<=80 for _,city,_ in candidates)
+    bare_city="," not in query and not any(c.isdigit() for c in query) and 5<=len(key(query))<=80
+    if not result and not found_street and ready["aliases_ready"] and (
+            bare_city or city_fuzzy_possible or any(fuzzy_budget(key(road)) for road,_,_ in candidates)):
         enabled=conn.execute("""SELECT count(*)=2 AS ready FROM pg_index
             WHERE indexrelid IN (to_regclass(%s),to_regclass(%s))
               AND indisvalid AND indisready""",FUZZY_INDEXES).fetchone()["ready"]
         if enabled:
+            # First allow a misspelled municipality with a valid street prefix.
             for road,city,number in candidates:
-                add_street_rows(conn,result,fuzzy_rows(conn,road,city),number,limit)
+                if not city:
+                    continue
+                for canonical in fuzzy_cities(conn,city):
+                    rows=conn.execute(street_sql,dict(street=prefix(road),city=prefix(canonical),exact=key(road))).fetchall()
+                    rows=[row for row in rows if key(row["ort"])==key(canonical)]
+                    found_street=found_street or bool(rows)
+                    add_street_rows(conn,result,rows,number,limit)
+                    if len(result)>=limit:
+                        break
                 if len(result)>=limit:
                     break
+            if not result and not found_street:
+                for road,city,number in candidates:
+                    add_street_rows(conn,result,fuzzy_rows(conn,road,city),number,limit)
+                    if len(result)>=limit:
+                        break
+            if bare_city and not result:
+                for ort in fuzzy_cities(conn,query):
+                    result[ort]=dict(text=ort,genauigkeit="ort")
     return list(result.values())[:limit]
 
 def main():
