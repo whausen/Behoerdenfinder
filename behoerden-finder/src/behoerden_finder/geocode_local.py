@@ -2,7 +2,7 @@
 from dataclasses import dataclass
 
 from .address_text import search_text, parse_candidates
-from .street_local import parse_street_candidates, search_street
+from .street_local import parse_street_candidates, search_street, search_national_street
 from .place_local import parse_place, search_place
 from .geocode import GeocodeResult, GeocodingError, GeoHit
 
@@ -27,6 +27,9 @@ class LocalAddressGeocoder:
             try:
                 if coarse:
                     result=search_place(conn,*coarse)
+                    if result['status']=='no_match' and coarse[1] is None:
+                        precision='strasse'
+                        result=search_national_street(conn,coarse[0])
                 else:
                     try:
                         parse_candidates(query)
@@ -44,6 +47,11 @@ class LocalAddressGeocoder:
         # The existing generic Finder selects the first ambiguous hit.
         # This provider must not do that: insist on one confirmed address match.
         if result["status"]!="unique_match" or len(result["matches"])!=1:
+            if result.get("places"):
+                choices=", ".join(result["places"])+(" …" if result.get("more_places") else "")
+                raise GeocodingError("Straße in mehreren Orten gefunden: "+choices+". Bitte den Ort ergänzen.")
+            if result["status"]=="national_index_missing":
+                raise GeocodingError("Bundesweite Straßennamensuche noch nicht vorbereitet. Bitte den Ort ergänzen.")
             raise GeocodingError("Lokale Adresssuche: "+result["status"]+
                                  ". Bitte eine eindeutige vollständige Adresse angeben.")
         m=result["matches"][0]

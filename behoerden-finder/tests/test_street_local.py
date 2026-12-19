@@ -1,6 +1,6 @@
 import unittest
-from unittest.mock import Mock
-from behoerden_finder.street_local import parse_street_candidates, search_street
+from unittest.mock import Mock, patch
+from behoerden_finder.street_local import parse_street_candidates, search_street, search_national_street
 
 def item(id,lon=8.2,ags="07315000"):
     return dict(source_id=id,bundesland="07",ort="Mainz",strasse="Lorenz-Schneider-Straße",
@@ -32,3 +32,27 @@ class StreetLocalTest(unittest.TestCase):
         conn=Mock()
         conn.execute.return_value.fetchall.return_value=[item("1"),item("2",ags="07315001")]
         self.assertEqual(search_street(conn,[("Mainz","Lorenz-Schneider-Straße",None)])["status"],"ambiguous_match")
+
+    def test_national_unique_place(self):
+        conn=Mock()
+        conn.execute.return_value.fetchall.return_value=[{"ort":"Mainz"}]
+        with patch("behoerden_finder.street_local.national_index_ready",return_value=True), \
+             patch("behoerden_finder.street_local.search_street",return_value={"status":"unique_match","matches":[item("1")]}) as scoped:
+            r=search_national_street(conn,"Lorenz-Schneider-Straße")
+        self.assertEqual(r["status"],"unique_match")
+        scoped.assert_called_once_with(conn,[("Mainz","Lorenz-Schneider-Straße",None)])
+
+    def test_national_ambiguous(self):
+        conn=Mock()
+        conn.execute.return_value.fetchall.return_value=[{"ort":"Mainz"},{"ort":"Kassel"}]
+        with patch("behoerden_finder.street_local.national_index_ready",return_value=True):
+            r=search_national_street(conn,"Hauptstraße")
+        self.assertEqual(r["status"],"ambiguous_match")
+        self.assertEqual(r["places"],["Mainz","Kassel"])
+
+    def test_missing_index_no_scan(self):
+        conn=Mock()
+        with patch("behoerden_finder.street_local.national_index_ready",return_value=False):
+            r=search_national_street(conn,"Hauptstraße")
+        self.assertEqual(r["status"],"national_index_missing")
+        conn.execute.assert_not_called()

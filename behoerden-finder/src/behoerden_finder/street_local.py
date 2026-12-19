@@ -104,3 +104,69 @@ def search_street(conn,candidates):
             representative_address_count=len(rows))
         return dict(status="unique_match",matches=[representative])
     return dict(status="no_match",matches=[])
+
+
+NATIONAL_INDEX = """
+CREATE INDEX CONCURRENTLY IF NOT EXISTS adressen_de_street_national_idx
+ON behoerden.adressen_de (lower(btrim(strasse)),lower(btrim(ort)))
+WHERE ort IS NOT NULL AND strasse IS NOT NULL AND hausnummer IS NOT NULL
+"""
+NATIONAL_SQL = """
+WITH places AS (
+    SELECT btrim(ort) AS ort FROM behoerden.adressen_de
+    WHERE ort IS NOT NULL AND strasse IS NOT NULL AND hausnummer IS NOT NULL
+      AND lower(btrim(strasse))=ANY(%(streets)s::text[])
+    UNION ALL
+    SELECT btrim(m.municipality) AS ort
+    FROM behoerden.adressen_de_he_street_ref k
+    JOIN behoerden.adressen_de_he_municipality_ref m ON m.ags=k.ags
+    WHERE lower(btrim(k.street))=ANY(%(streets)s::text[])
+)
+SELECT min(ort) AS ort FROM places GROUP BY lower(ort)
+ORDER BY lower(ort) LIMIT 21
+"""
+
+def national_index_ready(conn):
+    row=conn.execute("""
+        SELECT indisvalid FROM pg_index
+        WHERE indexrelid=to_regclass('behoerden.adressen_de_street_national_idx')
+    """).fetchone()
+    return bool(row and row["indisvalid"])
+
+def search_national_street(conn,road):
+    """Discover municipalities first; never select a nationwide first hit."""
+    if not national_index_ready(conn):
+        return dict(status="national_index_missing",matches=[])
+    for tier in ("exact","street_suffix_variant","street_separator_variant"):
+        variants=sorted({v.lower() for v in _spellings(road,tier)})
+        if not variants:
+            continue
+        if len(variants)>64:
+            return dict(status="too_many_candidates",matches=[])
+        places=[r["ort"] for r in conn.execute(NATIONAL_SQL,dict(streets=variants)).fetchall()]
+        if not places:
+            continue
+        if len(places)>1:
+            return dict(status="ambiguous_match",matches=[],places=places[:10],
+                        more_places=len(places)>10)
+        # Reuse the effective, municipality-scoped lookup and its safeguards.
+        return search_street(conn,[(places[0],road,None)])
+    return dict(status="no_match",matches=[])
+
+def main():
+    import argparse
+    from behoerden_resolver.db import connect
+    parser=argparse.ArgumentParser(description="Bereitet den Index für die bundesweite Straßennamensuche vor.")
+    parser.add_argument("--dsn")
+    parser.add_argument("--prepare-national-index",action="store_true",required=True)
+    args=parser.parse_args()
+    with connect(args.dsn) as conn:
+        conn.autocommit=True
+        print("Index für bundesweite Straßennamensuche vorbereiten",flush=True)
+        conn.execute(NATIONAL_INDEX)
+        if not national_index_ready(conn):
+            raise RuntimeError("Nationaler Straßenindex ungültig. Bitte Indexstatus prüfen.")
+        print("Nationaler Straßenindex bereit",flush=True)
+
+if __name__=="__main__":
+    main()
