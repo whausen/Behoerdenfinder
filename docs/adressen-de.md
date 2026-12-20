@@ -193,3 +193,51 @@ Weitere Wortanfänge: Die Autovervollständigung durchsucht zusätzlich einen se
 **Bundesweiter Smoke-Test:** `python scripts/adressen/smoke_search.py --per-state 1` prüft je Land eine reproduzierbar ausgewählte Quelladresse gegen die effektive Suche und Autovervollständigung, berichtet Übereinstimmung der Quell-ID, Mehrdeutigkeit und Laufzeit. `--per-state 5` erweitert auf 80 Stichproben. Kein repräsentativer Abdeckungsnachweis, keine Änderungen an der DB. Exit-Code 1 bei fehlender Quell-ID/fehlenden Stichproben; begrenzte Vorschlagslisten werden separat berichtet.
 
 **Verwaltungs- und postalische Ortsbezeichnung unterscheiden:** Beispiel `Mühlweg 25, 55268 Nieder-Olm` (postalische Nutzung laut Einrichtung), HK-Quelle `DERPLP1500003NDc` mit Gemeinde Ober-Olm. Bei expliziter PLZ, vollständigem Straßennamen und eingegebener Hausnummer darf die Autovervollständigung auch exakt passende Adressen aus einem anderen im Bestand geführten Ort innerhalb derselben PLZ vorschlagen. PLZ, Straße und Hausnummer bleiben geprüft; solche Alternativen erhalten `ort_match_method=alternative_address_place` und ein separates Anzeigelabel mit dem tatsächlichen Adressort im Datenbestand. Ortsvorschläge der reinen PLZ-Suche kennzeichnen den Gemeindenamen im Label als Gemeinde, nicht als postalische Ortsbezeichnung. Bei Auswahl wird weiterhin der kanonische Suchtext übernommen und neu geocodiert. Kein automatischer Wechsel der Gemeinde im direkten Geocoder, keine Speicherung vermuteter postalischer Ortsnamen und keine Änderung der amtlichen Quellattribute.
+
+## Ergänzende OSM-Adressdaten (getrennter ODbL-Bestand, DEV)
+
+Pilotregionen Rheinland-Pfalz und Bayern. **Keine** Übernahme in die bestehenden
+Landesadressbestände, keine Änderung der amtlichen Suchsicht, des PLZ-Imports oder
+der bestehenden Suchindizes. Die später hinzuzufügende gemeinsame Suche arbeitet
+nur zur Abfragezeit; die Adressquelle muss pro Treffer nachvollziehbar bleiben.
+
+- Geofabrik-PBF je Land unter `geodaten/adressen/de.<land>/osm/`.
+- Pro Import ein eigener Ordner `osm/snapshots/<Zeitstempel>-…/` mit gefiltertem
+  PBF, GeoJSONSeq, extrahierten Punkten, Prüfsummen, Fehlerlisten und Manifest.
+  Der Original-PBF wird nicht verändert oder automatisch gelöscht.
+- PostgreSQL/PostGIS: `behoerden.adressen_osm` und
+  `behoerden.adressen_osm_import` (ODbL 1.0, siehe Manifest).
+  `quellregion` bezeichnet den Geofabrik-Ausschnitt, nicht eine amtlich
+  ermittelte Landeszugehörigkeit. Randüberlappungen können dieselbe OSM-ID
+  in mehreren Ausschnitten enthalten. Künftige Suche muss diese deduplizieren.
+- Schlüssel: Region und OSM-Typ/ID; Adress-Tags bleiben erhalten. Keine
+  Rekonstruktion fehlender Ortsnamen, Postleitzahlen oder Hausnummern.
+  Nur einzelne numerische Hausnummern mit optionalem Buchstabenzusatz werden
+  zusätzlich normalisiert; sonst bleibt die Rohangabe erhalten.
+- Geometrie: Punkt direkt, bei validen Gebäude-/anderen Polygonen Punkt auf
+  der Fläche; kein Eingangs- oder amtlicher Hauskoordinatenbeleg. Keine
+  Interpolation. Originalgeometrie im GeoJSONSeq.
+- Import prüft den Geofabrik-Header, Quellobjektanzahl (addr:housenumber),
+  Identitäten, Geometrien und Prüfsummen. Nicht geometrisch exportierte
+  Objekte und abgelehnte Datensätze werden gezählt, bei über 1 % Verlust
+  erfolgt kein Datenbankersatz. Auch ein erfolgreicher Import beweist keine
+  räumlich oder fachlich vollständige Adressabdeckung.
+- Transaktionaler Ersatz ausschließlich der ausgewählten OSM-Quellregion;
+  ältere Replikationssequenzen werden nicht übernommen.
+
+Beispiel (aus dem Repository, mit der üblichen PYTHONPATH-Umgebung):
+
+```bash
+PY=/opt/behoerdenfinder-dev/.venv/bin/python
+ROOT=/opt/behoerdenfinder-dev/geodaten/adressen
+
+"$PY" -u scripts/adressen/import_addresses_osm.py --land rp \
+  --pbf "$ROOT/de.rp/osm/rheinland-pfalz-latest.osm.pbf" --apply
+
+"$PY" -u scripts/adressen/import_addresses_osm.py --land by \
+  --pbf "$ROOT/de.by/osm/bayern-latest.osm.pbf" --apply
+```
+
+Ohne `--apply` wird nur ein eigener geprüfter Dateisnapshot erzeugt.
+Die Integration in Adresssuche und Vorschläge erfolgt erst nach dem
+Qualitätsabgleich der beiden getrennten Bestände.
