@@ -2,6 +2,7 @@
 // Behördenfinder – Oberfläche. Ruft /api/suche und /api/vorschlaege des lokalen Servers auf.
 
 const TOPPLUS_GRAU = "https://sgx.geodatenzentrum.de/wmts_topplus_open/tile/1.0.0/web_grau/default/WEBMERCATOR/{z}/{y}/{x}.png";
+const PVOG_ARS_METHODENHINWEIS = "PVOG-Meldegebiet am Anfrageort, über ARS mit BKG-Verwaltungsgrenzen verknüpft; keine vollständige Abgrenzung des Fachbezirks oder Bestätigung der Einzelfallzuständigkeit.";
 const FLAECHE = { color: "#007c84", weight: 2, fillColor: "#00a0aa", fillOpacity: 0.25 };
 const QUELLE_TEXT = {
   matcher: ["Aus FIM/PVOG-Daten abgeleitete Projektkategorie", false],
@@ -578,9 +579,12 @@ async function zeige(d) {
     const extra = el("div", { class: "extra" });
     const navi = el("a", { class: "navi", target: "_blank", rel: "noopener", href: navigationsLink(m, null, d.standort),
                            text: "Route in Google Maps" });
+    if(m.match_type==="pvog_ars_boundary" && m.territorial_match_verified===true){
+      karteEintrag.append(el("p",{class:"quelle",text:"Ermittelt anhand der Zuständigkeitsangaben aus PVOG und der Verwaltungsgebiete des BKG (VG25)."}));
+      info("Räumliche Zuordnung", PVOG_ARS_METHODENHINWEIS);
+    }
     if(pvogStellen.length){
       // Eine Verwaltungsgebietszuordnung ist keine zweite fachliche Anlaufstelle.
-      if(m.match_type==="pvog_ars_boundary")karteEintrag.append(el("p",{class:"quelle",text:"PVOG-Meldegebiet am Anfrageort (BKG VG25) – keine vollständige Fachbezirksabgrenzung."}));
       if(m.territorial_match_verified!==true)karteEintrag.append(el("p",{class:"quelle",text:m.scope==="ort"?"Abgeleitetes Gebiet der Ortsübersicht; keine Einzelfallzuständigkeit.":"Räumlicher Kandidat; Gebietszuordnung nicht bestätigt."}));
       info("Räumliche Zuordnung", "Gebietszuordnung ist keine Bestätigung der Einzelfallzuständigkeit.");
     }else if(!gemfaAktiv && !m.derived_spatial_match && m.match_type!=="pvog_ars_boundary"){
@@ -589,7 +593,6 @@ async function zeige(d) {
         zusatzinfos(m,extra,hinweise,navi,d.standort,statusMarke,(d.leistung||{}).leistungsschluessel,zeigeOnline,(d.leistung||{}).titel,info,popupKontext,detailsCache);
     }
     hinweise.hidden = !hinweise.childElementCount;
-    if(!pvogStellen.length&&m.match_type==="pvog_ars_boundary")karteEintrag.append(el("p",{class:"quelle",text:"PVOG-Meldegebiet am Anfrageort (BKG VG25) – keine vollständige Fachbezirksabgrenzung."}));
     if(m.territorial_match_verified===true&&!pvogStellen.length&&d.leistung?.leistungsschluessel)karteEintrag.append(el("p",{class:"quelle",text:"Fachlich zuständige Stelle nicht über PVOG bestätigt."}));
     if(pvogStellen.length)gebietsBlock.append(karteEintrag);else teile.push(karteEintrag);
     technik.append(el("h4",{text:"Geodaten: "+gebietsAnzeige(m)}),hinweise);
@@ -603,13 +606,13 @@ async function zeige(d) {
     .map(h => ortsHinweis(h,d.standort));
 
   const technischeHinweise = relevanteHinweise.filter(h =>
-    h.startsWith("Keine eigene Fläche für"));
+    h.startsWith("Keine eigene Fläche für") || h === PVOG_ARS_METHODENHINWEIS);
 
   for (const h of technischeHinweise) {
     info("Räumliche Zuordnung", h);
   }
 
-  const buergerHinweise = relevanteHinweise.map(h => {
+  const buergerHinweise = relevanteHinweise.filter(h => h !== PVOG_ARS_METHODENHINWEIS).map(h => {
     if (h.startsWith("Keine eigene Fläche für")) {
       return "Die räumliche Zuordnung basiert auf dem " +
         "Zuständigkeitsgebiet der allgemeinen Verwaltung. " +
