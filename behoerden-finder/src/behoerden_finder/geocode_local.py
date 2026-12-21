@@ -1,7 +1,7 @@
 """Opt-in local address geocoder for the internal Finder pipeline."""
 from dataclasses import dataclass
 
-from .address_text import search_text, parse_candidates
+from .address_text import search_text_with_osm as search_text, parse_candidates
 from .street_local import parse_street_candidates, search_street, search_national_street
 from .place_local import parse_place, search_place
 from .geocode import GeocodeResult, GeocodingError, GeoHit

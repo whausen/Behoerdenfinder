@@ -4,6 +4,7 @@ import json
 import re
 from itertools import product
 from .address_search import search
+from .address_search_osm import available as osm_available, search_osm
 
 STREET = re.compile(r"^(.+?)\s+([0-9]+)\s*([A-Za-z]?)$")
 CITY = re.compile(r"^(?:(\d{5})\s+)?(.+)$")
@@ -78,19 +79,22 @@ def separator_variants(value):
             variants.append(variant)
     return variants
 
-def _lookup_candidates(conn,candidates,method):
+def _lookup_candidates(conn,candidates,method,lookup):
     matches={}
     unresolved=False
     examined=0
     for p in candidates:
-        result=search(conn,**p)
+        result=lookup(conn,**p)
+        if result.get("unresolved_admin"):
+            return dict(status="ambiguous_match",matches=[],examined=examined+result["examined"],
+                        has_unresolved_postal_candidates=unresolved,unresolved_admin=True)
         if result["status"]=="too_many_candidates":
             return dict(status="too_many_candidates",matches=[],examined=examined,
                         has_unresolved_postal_candidates=unresolved)
         examined+=result["examined"]
         unresolved |= bool(result["unresolved_postal_candidates"])
         for item in result["matches"]:
-            matches[(item["bundesland"],item["source_id"])]=dict(
+            matches[(item["bundesland"],item["source_id"],item.get("quellregion",""))]=dict(
                 item,street_match_method=method)
     items=[matches[k] for k in sorted(matches)]
     status=("unique_match" if len(items)==1 and not unresolved else
@@ -98,16 +102,17 @@ def _lookup_candidates(conn,candidates,method):
     return dict(status=status,matches=items,examined=examined,
                 has_unresolved_postal_candidates=unresolved)
 
-def search_text(conn,text):
+def search_text(conn,text,lookup=None):
+    lookup=lookup or search
     candidates=parse_candidates(text)
-    result=_lookup_candidates(conn,candidates,"exact")
+    result=_lookup_candidates(conn,candidates,"exact",lookup)
     # Prefer the exact spelling; never normalize away an ambiguity or an
     # unresolved postcode. Collect all alternative spellings before deciding.
     if result["status"]=="no_match":
         variants=[dict(p,strasse=v) for p in candidates for v in street_variants(p["strasse"])]
         variants=list({tuple(p.items()):p for p in variants}.values())
         if variants:
-            alternative=_lookup_candidates(conn,variants,"street_suffix_variant")
+            alternative=_lookup_candidates(conn,variants,"street_suffix_variant",lookup)
             alternative["examined"]+=result["examined"]
             result=alternative
     if result["status"]=="no_match":
@@ -121,11 +126,20 @@ def search_text(conn,text):
             return dict(status="too_many_candidates",matches=[],parsed_candidates=candidates,
                         examined=result["examined"],has_unresolved_postal_candidates=False)
         if variants:
-            alternative=_lookup_candidates(conn,variants,"street_separator_variant")
+            alternative=_lookup_candidates(conn,variants,"street_separator_variant",lookup)
             alternative["examined"]+=result["examined"]
             result=alternative
     result["parsed_candidates"]=candidates
     return result
+
+def search_text_with_osm(conn,text):
+    result=search_text(conn,text)
+    # A rejected postcode or ambiguous existing record must not be overridden.
+    if result["status"]!="no_match" or result["examined"]!=0 or not osm_available(conn):
+        return result
+    supplementary=search_text(conn,text,lookup=search_osm)
+    supplementary["fallback_inventory"]="osm"
+    return supplementary
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
@@ -136,7 +150,7 @@ def main():
     with connect(args.dsn) as conn:
         conn.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
         try:
-            result=search_text(conn,args.adresse)
+            result=search_text_with_osm(conn,args.adresse)
         except ValueError as exc:
             parser.error(str(exc))
     print(json.dumps(result,indent=2,ensure_ascii=False,default=str))

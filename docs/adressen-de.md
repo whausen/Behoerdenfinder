@@ -245,3 +245,7 @@ Qualitätsabgleich der beiden getrennten Bestände.
 ### Read-only OSM comparison (RP/BY pilot)
 
 Run `python scripts/adressen/audit_addresses_osm.py --output /path/to/quality-osm-comparison.json` after both imports. This compares OSM objects with the corresponding state inventory using case-insensitive exact address keys (including suffix, ignoring postcode), distance checks at 100 m, and nearby street/number variants. The distance is a diagnostic threshold only; potential additions are not proven new addresses. Distinct text keys are not unique real-world addresses. No source or joined address tables are changed; the JSON contains aggregates and snapshot references only.
+
+### OSM full-address lookup fallback
+
+The DEV local geocoder and `address_text` CLI first query the existing inventory (including street variants). Only a no-match with zero examined candidates permits independent OSM lookup. Conflicting postcodes, ambiguous matches and unresolved municipality assignments do not trigger automatic selection. OSM rows retain their identity, data snapshot, ODbL attribution and source postcode; VG25 AGS/ARS is resolved spatially at lookup time. Overlapping extract records are treated conservatively as ambiguous. No persistent joined dataset is created. Street/place-only lookup and autocomplete remain unchanged in this step.

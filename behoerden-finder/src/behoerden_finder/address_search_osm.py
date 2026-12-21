@@ -1,0 +1,81 @@
+"""Read-only OSM house-number fallback; never update the existing inventory."""
+from .plz_osm import normalize_source_plz, resolve_postcode
+
+SQL = """
+WITH candidates AS MATERIALIZED (
+ SELECT o.*, i.metadata
+ FROM behoerden.adressen_osm o
+ JOIN behoerden.adressen_osm_import i USING (quellregion)
+ WHERE lower(btrim(o.ort))=lower(%(ort)s)
+   AND lower(btrim(o.strasse))=lower(%(strasse)s)
+   AND o.hausnummer=%(hnr)s
+   AND (%(suffix)s::text IS NULL OR lower(btrim(coalesce(o.hausnummerzusatz,'')))=lower(%(suffix)s))
+ ORDER BY o.quellregion,o.source_id LIMIT 1001
+)
+SELECT o.quellregion,o.source_id,o.osm_type,o.osm_id,o.ort,o.strasse,
+       o.hausnummer,o.hausnummerzusatz,o.plz AS source_plz,
+       o.geometriemethode AS geometry_method,o.datenstand,
+       ST_X(o.geom) AS lon,ST_Y(o.geom) AS lat,
+       b.ags,b.ars,left(b.ags,2) AS bundesland,
+       o.metadata->>'source' AS quelle,o.metadata->>'license' AS lizenz,
+       o.metadata->>'attribution' AS attribution,
+       o.metadata->>'source_pbf_sha256' AS source_sha256,
+       o.metadata->>'source_url' AS source_url
+FROM candidates o
+LEFT JOIN LATERAL (
+ SELECT min(properties->>'ags') AS ags,min(properties->>'ars') AS ars
+ FROM behoerden.boundaries b
+ WHERE b.source_id='vg25_gem' AND ST_Covers(b.geom,o.geom)
+   AND properties->>'ags' ~ '^[0-9]{8}$'
+   AND properties->>'ars' ~ '^[0-9]{12}$'
+ HAVING count(DISTINCT (properties->>'ags',properties->>'ars'))=1
+) b ON true
+ORDER BY o.quellregion,o.source_id
+"""
+
+def available(conn):
+    if conn is None:
+        return False
+    return conn.execute("""
+        SELECT to_regclass('behoerden.adressen_osm') IS NOT NULL
+           AND to_regclass('behoerden.adressen_osm_import') IS NOT NULL AS ready
+    """).fetchone()["ready"]
+
+def search_osm(conn, ort, strasse, hausnummer, suffix=None, plz=None):
+    ort,strasse,hausnummer=(s.strip() for s in (ort,strasse,hausnummer))
+    if not all(s and len(s)<=250 for s in (ort,strasse,hausnummer)):
+        raise ValueError("Ort, Straße und Hausnummer müssen angegeben werden")
+    if suffix is not None:
+        suffix=suffix.strip()
+    plz=normalize_source_plz(plz)
+    rows=conn.execute(SQL,dict(ort=ort,strasse=strasse,hnr=hausnummer,suffix=suffix)).fetchall()
+    if len(rows)>1000:
+        return dict(status="too_many_candidates",matches=[],examined_at_least=1001)
+    matches=[]
+    unresolved=0
+    for row in rows:
+        item=dict(row)
+        if item["lizenz"]!="ODbL-1.0":
+            raise ValueError("Unexpected OSM address license")
+        if not item["ags"] or not item["ars"]:
+            return dict(status="ambiguous_match",matches=[],examined=len(rows),
+                        unresolved_postal_candidates=0,unresolved_admin=True)
+        postal=resolve_postcode(conn,item["lon"],item["lat"],item["source_plz"])
+        if item["source_plz"]:
+            postal.update(plz_source="OpenStreetMap via Geofabrik",plz_method="osm_address_tag",
+                          plz_license="ODbL-1.0",plz_authoritative=False,
+                          plz_attribution=item["attribution"])
+        if plz is not None:
+            if postal["plz"] is None:
+                unresolved+=1
+                continue
+            if postal["plz"]!=plz:
+                continue
+        item.update(postal=postal,address_inventory="osm",authoritative=False,
+                    ags_method="vg25_spatial_unique",ars_method="vg25_spatial_unique",
+                    ort_method="osm_address_tag",strasse_method="osm_address_tag")
+        matches.append(item)
+    status=("unique_match" if len(matches)==1 and not unresolved else
+            "ambiguous_match" if matches else "postal_unresolved" if unresolved else "no_match")
+    return dict(status=status,matches=matches,examined=len(rows),
+                unresolved_postal_candidates=unresolved)

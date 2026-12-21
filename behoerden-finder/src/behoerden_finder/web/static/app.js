@@ -415,6 +415,11 @@ async function zeige(d) {
   if (ad) {
     info("Adressquelle", ad.quelle);
     info("Adresslizenz", ad.lizenz);
+    if (ad.address_inventory === "osm") {
+      info("Adressherkunft", "OpenStreetMap · ergänzende, nicht amtliche Adresse");
+      info("OSM-Objekt", ad.source_id);
+      info("Adresspunkt-Methode", ad.geometry_method);
+    }
     info("Datenstand Adresse", ad.datenstand);
     info("AGS/ARS", [ad.ags, ad.ars].filter(Boolean).join(" / "));
     info("PLZ-Methode", ad.postal?.plz_method);
@@ -637,6 +642,9 @@ async function zeige(d) {
     block.append(el("p",{},el("a",{href:"/api/geodaten/finanzamtsgebiete.geojson",download:"finanzamtsgebiete-de.geojson",text:"GeoJSON herunterladen"})));
     block.append(el("p",{},link("/api/geodaten/finanzamtsgebiete.json","Metadaten und Qualitätsbericht")));
     teile.push(block);
+  }
+  if (ad?.address_inventory === "osm") {
+    technik.append(el("p", {class:"quelle"}, "Adresse: ", link("https://www.openstreetmap.org/copyright", "© OpenStreetMap-Mitwirkende"), " · ", link("https://opendatacommons.org/licenses/odbl/1-0/", "ODbL 1.0")));
   }
   if (ad?.postal?.plz_method === "osm_point_in_polygon" && ad.postal.plz) {
     technik.append(el("p", {class:"quelle"}, "PLZ räumlich abgeleitet (nicht amtlich): ", link("https://www.openstreetmap.org/copyright", "© OpenStreetMap-Mitwirkende"), " · ", link("https://opendatacommons.org/licenses/odbl/1-0/", "ODbL 1.0")));
@@ -995,6 +1003,11 @@ function zeichne(d, treffer, geoDetails = new Map()) {
   const postal=d.standort?.adressdaten?.postal;
   if (postal?.plz_method==="osm_point_in_polygon" && postal.plz) {
     const credit='PLZ: <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap-Mitwirkende</a>';
+    gebietsAttribution.add(credit);
+    karte.attributionControl.addAttribution(credit);
+  }
+  if (d.standort?.adressdaten?.address_inventory === "osm") {
+    const credit='Adresse: <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap-Mitwirkende</a>';
     gebietsAttribution.add(credit);
     karte.attributionControl.addAttribution(credit);
   }
