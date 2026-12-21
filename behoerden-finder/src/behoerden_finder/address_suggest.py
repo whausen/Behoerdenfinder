@@ -415,7 +415,7 @@ def add_street_rows(conn,result,rows,number,limit):
         if len(result)>=limit:
             break
 
-def suggest(conn,query,limit=6):
+def suggest_existing(conn,query,limit=6):
     query=" ".join(query.split())
     if not 3<=len(query)<=200:
         return []
@@ -473,6 +473,115 @@ def suggest(conn,query,limit=6):
                     result[ort]=dict(text=ort,genauigkeit="ort")
     return list(result.values())[:limit]
 
+
+# OSM address suggestions are derived only from the separate OSM inventory.
+# Do not create a joined or enriched official catalogue.
+OSM_SUGGEST_INDEXES = ("behoerden.adressen_osm_suggest_street_idx",
+                       "behoerden.adressen_osm_suggest_city_idx")
+OSM_SUGGEST_FILTER = "ort IS NOT NULL AND strasse IS NOT NULL AND hausnummer IS NOT NULL"
+OSM_HOUSES = f"""
+SELECT DISTINCT ort,strasse,hausnummer AS hnr,
+       coalesce(hausnummerzusatz,'') AS suffix,
+       CASE WHEN lower(hausnummer||coalesce(hausnummerzusatz,''))=%(number_exact)s
+            THEN 0 ELSE 1 END AS number_rank
+FROM behoerden.adressen_osm
+WHERE {OSM_SUGGEST_FILTER}
+  AND {db_key("strasse")} LIKE %(street)s
+  AND {db_key("ort")} LIKE %(city)s
+  AND lower(hausnummer||coalesce(hausnummerzusatz,'')) LIKE %(number)s
+  AND (%(plz)s::text IS NULL OR plz=%(plz)s OR plz IS NULL)
+ORDER BY number_rank,strasse,ort,hnr,suffix LIMIT 12
+"""
+
+def prepare_osm(conn):
+    conn.execute("SELECT pg_advisory_xact_lock(hashtext('behoerden.adressen_osm'))")
+    for name, first, second in (
+        ("adressen_osm_suggest_street_idx","strasse","ort"),
+        ("adressen_osm_suggest_city_idx","ort","strasse")):
+        print("OSM-Index vorbereiten:",name,flush=True)
+        conn.execute(f"""CREATE INDEX IF NOT EXISTS {name}
+            ON behoerden.adressen_osm (({db_key(first)}) text_pattern_ops,
+                ({db_key(second)}) text_pattern_ops)
+            WHERE {OSM_SUGGEST_FILTER}""")
+    conn.execute("ANALYZE behoerden.adressen_osm")
+
+def osm_house_candidates(query):
+    postal=parse_postal(query)
+    if postal is not None:
+        plz,road,city,_=postal
+        m=NUMBER.fullmatch(road)
+        if m and len(key(m[1]))>=3:
+            return [(m[1],city,(m[2]+m[3]).lower(),plz)]
+        return []
+    return [(road,city,number,None) for road,city,number in parse(query)
+            if number is not None]
+
+def exact_number(text, numbers):
+    m=NUMBER.fullmatch(text.split(",",1)[0].strip())
+    return bool(m and (m[2]+m[3]).lower() in numbers)
+
+def suggest_osm_houses(conn,candidates,existing,limit):
+    from .address_text import search_text_with_osm
+    numbers={n for _,_,n,_ in candidates}
+    # Leave existing results first for equal relevance; exact numbers outrank prefixes.
+    if len(existing)>=limit and all(exact_number(item["text"],numbers) for item in existing):
+        return existing
+    seen={key(item["text"]) for item in existing}
+    extra=[]
+    checked=0
+    for road,city,number,plz in candidates:
+        rows=conn.execute(OSM_HOUSES,dict(street=prefix(road),city=prefix(city),
+                          number=prefix(number),number_exact=number,plz=plz)).fetchall()
+        for row in rows:
+            text=f"{row['strasse']} {row['hnr']}{row['suffix']}, " + (
+                 f"{plz} {row['ort']}" if plz else row["ort"])
+            k=key(text)
+            if k in seen:
+                continue
+            seen.add(k)
+            checked+=1
+            # Verify against the same resolver used after selecting a suggestion.
+            # This suppresses duplicates, conflicting postcode and ambiguous OSM objects.
+            hit=search_text_with_osm(conn,text)
+            if hit["status"]=="unique_match" and len(hit["matches"])==1:
+                match=hit["matches"][0]
+                if match.get("address_inventory")=="osm":
+                    extra.append(dict(text=text,label=text+" · OSM",genauigkeit="hausnummer",
+                                      address_inventory="osm",attribution=match["attribution"],
+                                      license=match["lizenz"]))
+            if checked>=12 or len(extra)>=limit:
+                break
+        if checked>=12 or len(extra)>=limit:
+            break
+    return (sorted(existing+extra,key=lambda item: not exact_number(item["text"],numbers))[:limit]
+            if extra else existing)
+
+def suggest(conn,query,limit=6):
+    existing=suggest_existing(conn,query,limit)
+    query=" ".join(query.split())
+    if not 3<=len(query)<=200:
+        return existing
+    candidates=osm_house_candidates(query)
+    if not candidates:
+        return existing
+    ready=conn.execute("""SELECT count(*)=2 AS osm_suggest_ready FROM pg_index
+        WHERE indexrelid IN (to_regclass(%s),to_regclass(%s))
+          AND indisvalid AND indisready""",OSM_SUGGEST_INDEXES).fetchone()
+    if not ready or not ready.get("osm_suggest_ready"):
+        return existing
+    # Roll back only the supplemental read if the optional query times out.
+    # Do not lose existing suggestions in that case.
+    try:
+        from psycopg.errors import QueryCanceled
+    except ImportError:
+        QueryCanceled=TimeoutError
+    try:
+        with conn.transaction():
+            return suggest_osm_houses(conn,candidates,existing,max(1,min(6,limit)))
+    except QueryCanceled:
+        return existing
+
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dsn")
@@ -480,9 +589,14 @@ def main():
     mode.add_argument("--prepare",action="store_true")
     mode.add_argument("--prepare-aliases",action="store_true")
     mode.add_argument("--prepare-fuzzy",action="store_true")
+    mode.add_argument("--prepare-osm",action="store_true")
     args=parser.parse_args()
     from behoerden_resolver.db import connect
     with connect(args.dsn) as conn:
+        if args.prepare_osm:
+            prepare_osm(conn)
+            print("Separate OSM-Vorschlagsindizes bereit",flush=True)
+            return
         if args.prepare_fuzzy:
             prepare_fuzzy(conn)
             print("Tippfehlertoleranz-Indizes bereit",flush=True)
