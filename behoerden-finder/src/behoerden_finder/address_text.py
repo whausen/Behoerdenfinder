@@ -85,9 +85,11 @@ def _lookup_candidates(conn,candidates,method,lookup):
     examined=0
     for p in candidates:
         result=lookup(conn,**p)
-        if result.get("unresolved_admin"):
+        if result.get("unresolved_admin") or result.get("unresolved_identity"):
             return dict(status="ambiguous_match",matches=[],examined=examined+result["examined"],
-                        has_unresolved_postal_candidates=unresolved,unresolved_admin=True)
+                        has_unresolved_postal_candidates=unresolved,
+                        unresolved_admin=bool(result.get("unresolved_admin")),
+                        unresolved_identity=bool(result.get("unresolved_identity")))
         if result["status"]=="too_many_candidates":
             return dict(status="too_many_candidates",matches=[],examined=examined,
                         has_unresolved_postal_candidates=unresolved)

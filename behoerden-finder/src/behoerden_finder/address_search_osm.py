@@ -20,7 +20,8 @@ SELECT o.quellregion,o.source_id,o.osm_type,o.osm_id,o.ort,o.strasse,
        o.metadata->>'source' AS quelle,o.metadata->>'license' AS lizenz,
        o.metadata->>'attribution' AS attribution,
        o.metadata->>'source_pbf_sha256' AS source_sha256,
-       o.metadata->>'source_url' AS source_url
+       o.metadata->>'source_url' AS source_url,
+       copies.extract_regions AS osm_extract_regions,copies.conflict AS identity_conflict
 FROM candidates o
 LEFT JOIN LATERAL (
  SELECT min(properties->>'ags') AS ags,min(properties->>'ars') AS ars
@@ -30,6 +31,16 @@ LEFT JOIN LATERAL (
    AND properties->>'ars' ~ '^[0-9]{12}$'
  HAVING count(DISTINCT (properties->>'ags',properties->>'ars'))=1
 ) b ON true
+LEFT JOIN LATERAL (
+ SELECT array_agg(c.quellregion ORDER BY c.quellregion) AS extract_regions,
+        bool_or(ROW(c.ort,c.strasse,c.addr_place,c.hausnummer_raw,c.hausnummer,
+                    c.hausnummerzusatz,c.plz,c.geometriemethode,c.addr_tags)
+             IS DISTINCT FROM
+                ROW(o.ort,o.strasse,o.addr_place,o.hausnummer_raw,o.hausnummer,
+                    o.hausnummerzusatz,o.plz,o.geometriemethode,o.addr_tags)
+             OR NOT ST_Equals(c.geom,o.geom)) AS conflict
+ FROM behoerden.adressen_osm c WHERE c.source_id=o.source_id
+) copies ON true
 ORDER BY o.quellregion,o.source_id
 """
 
@@ -51,9 +62,22 @@ def search_osm(conn, ort, strasse, hausnummer, suffix=None, plz=None):
     rows=conn.execute(SQL,dict(ort=ort,strasse=strasse,hnr=hausnummer,suffix=suffix)).fetchall()
     if len(rows)>1000:
         return dict(status="too_many_candidates",matches=[],examined_at_least=1001)
+    # Same OSM identity may appear in several extracts. Only collapse copies
+    # proven identical in address tags and point geometry across all regions.
+    if any(row.get("identity_conflict") for row in rows):
+        return dict(status="ambiguous_match",matches=[],examined=len(rows),
+                    unresolved_postal_candidates=0,unresolved_identity=True)
+    by_identity={}
+    for i,row in enumerate(rows):
+        identity=(row["source_id"] if row.get("identity_conflict") is False
+                  else (row.get("source_id"),i))
+        prior=by_identity.get(identity)
+        if prior is None or (row.get("datenstand",""),row.get("quellregion","")) > (
+                prior.get("datenstand",""),prior.get("quellregion","")):
+            by_identity[identity]=row
     matches=[]
     unresolved=0
-    for row in rows:
+    for row in by_identity.values():
         item=dict(row)
         if item["lizenz"]!="ODbL-1.0":
             raise ValueError("Unexpected OSM address license")

@@ -236,6 +236,8 @@ def apply(rows, folder, report, dsn=None):
                      ON behoerden.adressen_osm USING gist(geom)""")
         conn.execute("""CREATE INDEX IF NOT EXISTS adressen_osm_exact_idx
                      ON behoerden.adressen_osm (lower(btrim(ort)),lower(btrim(strasse)),hausnummer)""")
+        conn.execute("""CREATE INDEX IF NOT EXISTS adressen_osm_source_identity_idx
+                     ON behoerden.adressen_osm (source_id)""")
         conn.execute("ANALYZE behoerden.adressen_osm")
         applied = dict(report, applied=True, status="imported", db_rows=n,
                        table="behoerden.adressen_osm", manifest_dir=str(folder),
