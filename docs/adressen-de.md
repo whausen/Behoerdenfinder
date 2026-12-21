@@ -241,3 +241,7 @@ ROOT=/opt/behoerdenfinder-dev/geodaten/adressen
 Ohne `--apply` wird nur ein eigener geprüfter Dateisnapshot erzeugt.
 Die Integration in Adresssuche und Vorschläge erfolgt erst nach dem
 Qualitätsabgleich der beiden getrennten Bestände.
+
+### Read-only OSM comparison (RP/BY pilot)
+
+Run `python scripts/adressen/audit_addresses_osm.py --output /path/to/quality-osm-comparison.json` after both imports. This compares OSM objects with the corresponding state inventory using case-insensitive exact address keys (including suffix, ignoring postcode), distance checks at 100 m, and nearby street/number variants. The distance is a diagnostic threshold only; potential additions are not proven new addresses. Distinct text keys are not unique real-world addresses. No source or joined address tables are changed; the JSON contains aggregates and snapshot references only.
