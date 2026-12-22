@@ -426,6 +426,13 @@ async function zeige(d) {
       info("Ortsreferenz-Lizenz", ad.ort_license);
       info("Ortsreferenz-Quellenangabe", ad.ort_attribution);
     }
+    if (ad.ort_method === "vg25_verified_administrative_suffix_alias") {
+      info("Ortsname im Originalbestand", ad.ort_source_name);
+      info("Ortsnamensuche", "Verwaltungszusatz anhand BKG VG25 und AGS normalisiert");
+      info("VG25-Import", ad.ort_alias_vg25_run_id);
+      info("Ortsreferenz-Lizenz", ad.ort_alias_license);
+      info("Ortsreferenz-Quellenangabe", "© BKG (Jahr des Datenbezugs) CC BY 4.0, Datenquellen: https://sgx.geodatenzentrum.de/web_public/gdz/datenquellen/datenquellen_vg25.pdf");
+    }
     info("Datenstand Adresse", ad.datenstand);
     info("AGS/ARS", [ad.ags, ad.ars].filter(Boolean).join(" / "));
     info("PLZ-Methode", ad.postal?.plz_method);

@@ -1,6 +1,7 @@
 """Internal exact address search (DEV). No persistent OSM address enrichment."""
 import argparse
 import json
+from . import city_alias
 from .plz_osm import normalize_source_plz, resolve_postcode
 
 INDEXES = (
@@ -69,7 +70,8 @@ def search(conn, ort, strasse, hausnummer, suffix=None, plz=None):
     if suffix is not None:
         suffix=suffix.strip()
     plz=normalize_source_plz(plz)
-    rows=conn.execute(SQL,dict(ort=ort,strasse=strasse,hnr=hausnummer,suffix=suffix)).fetchall()
+    sql=city_alias.address_sql(SQL,number=True) if city_alias.available(conn) else SQL
+    rows=conn.execute(sql,dict(ort=ort,strasse=strasse,hnr=hausnummer,suffix=suffix)).fetchall()
     if len(rows)>1000:
         return dict(status="too_many_candidates", matches=[], examined_at_least=1001)
     matches=[]

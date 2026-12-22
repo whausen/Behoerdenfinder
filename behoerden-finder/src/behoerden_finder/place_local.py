@@ -1,5 +1,6 @@
 """Conservative municipality search for the local geocoder, using VG25."""
 import re
+from . import city_alias
 from .plz_osm import resolve_postcode
 
 # Only complete municipality names (optionally preceded by a five-digit PLZ).
@@ -35,7 +36,12 @@ def parse_place(text):
     return (m["ort"],m["plz"]) if m else None
 
 def search_place(conn,ort,plz=None):
-    rows=conn.execute(SQL,dict(ort=ort,plz=plz)).fetchall()
+    sql=SQL
+    if "," in ort and city_alias.available(conn):
+        sql=sql.replace("lower(btrim(b.properties->>'gen'))=lower(%(ort)s)",
+            "(lower(btrim(b.properties->>'gen'))=lower(%(ort)s) OR EXISTS(SELECT 1 FROM "+city_alias.VIEW+
+            " c WHERE c.ags=b.properties->>'ags' AND lower(btrim(c.source_ort))=lower(%(ort)s)))")
+    rows=conn.execute(sql,dict(ort=ort,plz=plz)).fetchall()
     if not rows:
         return dict(status="no_match",matches=[])
     if len(rows)!=1:

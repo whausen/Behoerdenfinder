@@ -297,3 +297,6 @@ python scripts/adressen/enrich_city_aliases.py --expected-aliases 436 \
 ```
 
 Ohne `--apply` bleibt die Prüfung vollständig lesend. Bei neuen Datenständen zunächst die geänderten Kandidatenzahlen und Ausnahmen prüfen.
+
+
+Die Suchintegration verwendet die aktuelle Alias-Sicht optional in der exakten Hausnummern- und Straßensuche, der bundesweiten Straßensuche, der Ortssuche und im Vorschlagsdienst (auch mit PLZ). Die Kandidaten werden mit dem **originalen AGS, Landescode und Ortsnamen** verbunden; Originalnamen bleiben als Eingabe zulässig. Keine globale Ersetzung von Ortsnamen oder Annahme eines postalischen Ortsnamens. Der vorhandene Vorschlagskatalog bleibt unverändert; die kanonische Darstellung wird aus den zugehörigen Quellzeilen beim Abruf ermittelt. Es ist daher kein erneuter Katalogaufbau erforderlich. Die OSM-Fallback- und PLZ-Quellenregeln bleiben bestehen; bei einem bestätigten vorrangigen Landestreffer gibt es keinen zusätzlichen OSM-Vorschlag für exakt denselben Anzeigetext. Die Adressmetadaten weisen die Originalbezeichnung und den VG25-Import aus. Bei fehlender oder veralteter Alias-Referenz verbleiben die ursprünglichen Namen.

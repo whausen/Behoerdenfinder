@@ -3,6 +3,8 @@ import math
 import re
 from .address_text import street_variants, separator_variants
 from .place_local import parse_place
+from . import city_alias
+from .address_text import city
 from .plz_osm import resolve_postcode
 
 SQL = """
@@ -40,11 +42,12 @@ ORDER BY v.bundesland,v.source_id LIMIT 1001
 
 def parse_street_candidates(query):
     parts=[s.strip() for s in query.split(",")]
-    if len(parts)!=2 or not all(parts) or len(query)>200:
+    if len(parts)<2 or not all(parts) or len(query)>200:
         return []
     found=[]
-    for road, locality in (parts,parts[::-1]):
-        loc=parse_place(locality)
+    for road, locality in ((parts[0],", ".join(parts[1:])),(parts[-1],", ".join(parts[:-1]))):
+        parsed=city(locality)
+        loc=(parsed[1],parsed[0]) if parsed and not re.search(r'\d',parsed[1]) else None
         # A failed complete address must not be reduced to a street.
         if loc and any(c.isalpha() for c in road) and not re.search(r"\d",road):
             found.append((loc[0],road,loc[1]))
@@ -60,6 +63,7 @@ def _spellings(road,tier):
     return []
 
 def search_street(conn,candidates):
+    sql=city_alias.address_sql(SQL) if city_alias.available(conn) else SQL
     for tier in ("exact","street_suffix_variant","street_separator_variant"):
         matches={}
         unresolved=False
@@ -69,7 +73,7 @@ def search_street(conn,candidates):
                 continue
             if len(variants)>64:
                 return dict(status="too_many_candidates",matches=[])
-            rows=conn.execute(SQL,dict(ort=ort,streets=variants)).fetchall()
+            rows=conn.execute(sql,dict(ort=ort,streets=variants)).fetchall()
             if len(rows)>1000:
                 return dict(status="too_many_candidates",matches=[])
             for row in rows:
@@ -137,13 +141,20 @@ def search_national_street(conn,road):
     """Discover municipalities first; never select a nationwide first hit."""
     if not national_index_ready(conn):
         return dict(status="national_index_missing",matches=[])
+    sql=NATIONAL_SQL
+    if city_alias.available(conn):
+        sql=sql.replace("SELECT btrim(ort) AS ort FROM behoerden.adressen_de",
+            "SELECT btrim(coalesce(c.lookup_ort,a.ort)) AS ort FROM behoerden.adressen_de a "+city_alias.join("c","a"))
+        sql=sql.replace("WHERE ort IS NOT NULL AND strasse IS NOT NULL AND hausnummer IS NOT NULL",
+                        "WHERE a.ort IS NOT NULL AND a.strasse IS NOT NULL AND a.hausnummer IS NOT NULL",1)
+        sql=sql.replace("lower(btrim(strasse))=ANY","lower(btrim(a.strasse))=ANY",1)
     for tier in ("exact","street_suffix_variant","street_separator_variant"):
         variants=sorted({v.lower() for v in _spellings(road,tier)})
         if not variants:
             continue
         if len(variants)>64:
             return dict(status="too_many_candidates",matches=[])
-        places=[r["ort"] for r in conn.execute(NATIONAL_SQL,dict(streets=variants)).fetchall()]
+        places=[r["ort"] for r in conn.execute(sql,dict(streets=variants)).fetchall()]
         if not places:
             continue
         if len(places)>1:

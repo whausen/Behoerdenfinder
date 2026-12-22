@@ -15,8 +15,11 @@ class StreetLocalTest(unittest.TestCase):
 
     def test_representative_not_house_number(self):
         conn=Mock()
-        def execute(sql,p):
+        def execute(sql,p=None):
             r=Mock()
+            if p is None:
+                r.fetchone.return_value={"city_alias_ready":False}
+                return r
             r.fetchall.return_value=[item("1",8.21),item("2",8.22),item("3",8.5)] if "lorenz-schneider-straße" in p["streets"] else []
             return r
         conn.execute.side_effect=execute

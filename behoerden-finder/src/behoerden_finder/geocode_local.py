@@ -3,6 +3,7 @@ from dataclasses import dataclass
 
 from .address_text import search_text_with_osm as search_text, parse_candidates
 from .street_local import parse_street_candidates, search_street, search_national_street
+from .city_alias import qualified_place
 from .place_local import parse_place, search_place
 from .geocode import GeocodeResult, GeocodingError, GeoHit
 
@@ -22,7 +23,7 @@ class LocalAddressGeocoder:
             conn.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
             # Try full addresses first whenever the input has an address form.
             # Only syntactically place-only queries may use the municipality point.
-            coarse=parse_place(query)
+            coarse=parse_place(query) or qualified_place(conn,query)
             precision="ort" if coarse else "hausnummer"
             try:
                 if coarse:

@@ -1,6 +1,7 @@
 """Local DEV autocomplete: name catalog and bounded exact street house-number lookup."""
 import argparse
 import re
+from . import city_alias
 
 def key(value):
     value=re.sub(r"[\s-]+"," ",value.strip().lower().replace(".",""))
@@ -329,9 +330,39 @@ def prepare_fuzzy(conn):
     for table in (CATALOG,ALIASES):
         conn.execute(f"ANALYZE {table}")
 
+def city_street_names(conn,ort,street):
+    # The catalog has no AGS: resolve the displayed name against actual
+    # indexed source rows, never normalize solely from the text of a name.
+    if "," not in ort or not city_alias.available(conn):
+        return [ort]
+    sql=f"""SELECT DISTINCT coalesce(c.lookup_ort,a.ort) AS ort
+        FROM behoerden.adressen_de a {city_alias.join("c","a")}
+        WHERE a.ort IS NOT NULL AND a.strasse IS NOT NULL AND a.hausnummer IS NOT NULL
+          AND lower(btrim(a.ort))=lower(%(ort)s) AND lower(btrim(a.strasse))=lower(%(street)s)
+        ORDER BY ort"""
+    return [r["ort"] for r in conn.execute(sql,dict(ort=ort,street=street)).fetchall()] or [ort]
+
+
+def city_house_sql():
+    sql=HOUSES.replace("SELECT btrim(hausnummer) AS hnr,btrim(coalesce(hausnummerzusatz,'')) AS suffix",
+        "SELECT btrim(a.hausnummer) AS hnr,btrim(coalesce(a.hausnummerzusatz,'')) AS suffix,coalesce(c.lookup_ort,a.ort) AS ort")
+    sql=sql.replace("FROM behoerden.adressen_de\n", "FROM behoerden.adressen_de a "+city_alias.join("c","a")+"\n",1)
+    sql=sql.replace("SELECT btrim(a.hausnummer),btrim(coalesce(a.hausnummerzusatz,''))",
+                    "SELECT btrim(a.hausnummer),btrim(coalesce(a.hausnummerzusatz,'')),m.municipality")
+    sql=sql.replace("SELECT hnr,suffix FROM h","SELECT hnr,suffix,ort FROM h").replace("ORDER BY length(hnr),hnr,suffix LIMIT","ORDER BY length(hnr),hnr,suffix,ort LIMIT")
+    return sql
+
+
+def postal_city_sql():
+    return POSTAL_STREETS.replace("coalesce(a.ort,m.municipality) AS ort,",
+        "coalesce(c.lookup_ort,a.ort,m.municipality) AS ort,coalesce(a.ort,m.municipality) AS source_ort,").replace(
+        "FROM points a\n", "FROM points a "+city_alias.join("c","a")+"\n",1).replace(
+        f'{db_key("ort")} LIKE %(city)s',f'({db_key("ort")} LIKE %(city)s OR {db_key("source_ort")} LIKE %(city)s)')
+
+
 def parse(query):
     parts=[s.strip() for s in query.split(",")]
-    pairs=[(parts[0],"")] if len(parts)==1 else [(parts[0],parts[1]),(parts[1],parts[0])] if len(parts)==2 else []
+    pairs=[(parts[0],"")] if len(parts)==1 else [(parts[0],", ".join(parts[1:])),(parts[-1],", ".join(parts[:-1]))] if all(parts) else []
     result=[]
     for road,city in pairs:
         m=NUMBER.fullmatch(road)
@@ -349,11 +380,11 @@ def parse_postal(query):
     if len(parts)==1:
         m=POSTAL_PREFIX.fullmatch(parts[0])
         return (m[1],m[2] or "","",True) if m else None
-    if len(parts)==2:
-        for i,part in enumerate(parts):
-            m=POSTAL_PREFIX.fullmatch(part)
-            if m and parts[1-i]:
-                return (m[1],parts[1-i],m[2] or "",False)
+    if len(parts)>=2 and all(parts):
+        for road,locality in ((parts[0],", ".join(parts[1:])),(parts[-1],", ".join(parts[:-1]))):
+            m=POSTAL_PREFIX.fullmatch(locality)
+            if m:
+                return (m[1],road,m[2] or "",False)
     return None
 
 def suggest_postal(conn,parsed,limit):
@@ -385,7 +416,8 @@ def suggest_postal(conn,parsed,limit):
     # Only a complete street and exact house number may surface an address
     # outside the supplied locality. Keep that locality distinction visible;
     # neither infer a postal locality nor change the stored municipality.
-    rows=conn.execute(POSTAL_STREETS,dict(plz=plz,city=prefix(city),street=pat,
+    sql=postal_city_sql() if city_alias.available(conn) else POSTAL_STREETS
+    rows=conn.execute(sql,dict(plz=plz,city=prefix(city),street=pat,
                        word="% "+pat,exact=key(street),number=number,
                        number_exact=number_exact,allow_other=bool(city and number_exact))).fetchall()
     for row in rows:
@@ -406,11 +438,13 @@ def add_street_rows(conn,result,rows,number,limit):
     for row in rows:
         ort,street=row["ort"],row["strasse"]
         if number is None:
-            text=f"{street}, {ort}"
-            result[text]=dict(text=text,genauigkeit="strasse")
+            for display in city_street_names(conn,ort,street):
+                text=f"{street}, {display}"
+                result[text]=dict(text=text,genauigkeit="strasse")
         elif len(result)<limit:
-            for h in conn.execute(HOUSES,dict(ort=ort,street=street,number=prefix(number))).fetchall():
-                text=f"{street} {h['hnr']}{h['suffix']}, {ort}"
+            sql=city_house_sql() if "," in ort and city_alias.available(conn) else HOUSES
+            for h in conn.execute(sql,dict(ort=ort,street=street,number=prefix(number))).fetchall():
+                text=f"{street} {h['hnr']}{h['suffix']}, {h.get('ort',ort)}"
                 result[text]=dict(text=text,genauigkeit="hausnummer")
         if len(result)>=limit:
             break
@@ -427,6 +461,11 @@ def suggest_existing(conn,query,limit=6):
     postal=parse_postal(query)
     if postal is not None:
         return suggest_postal(conn,postal,limit)
+    qualified=city_alias.qualified_place(conn,query)
+    if qualified:
+        names=conn.execute(f"""SELECT DISTINCT lookup_ort AS ort FROM {city_alias.VIEW}
+            WHERE lower(btrim(source_ort))=lower(%s) ORDER BY ort LIMIT 6""",(qualified[0],)).fetchall()
+        return [dict(text=r["ort"],genauigkeit="ort") for r in names][:limit]
     street_sql=STREETS if ready["aliases_ready"] else STREETS_BASE
     result={}
     if "," not in query and not any(c.isdigit() for c in query):

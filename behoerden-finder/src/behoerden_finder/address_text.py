@@ -30,8 +30,8 @@ def parse_candidates(text):
         raise ValueError("Adresse fehlt oder ist zu lang")
     parts=[s.strip() for s in text.split(",")]
     candidates=[]
-    if len(parts)==2 and all(parts):
-        for left,right in (parts,parts[::-1]):
+    if len(parts)>=2 and all(parts):
+        for left,right in ((parts[0],", ".join(parts[1:])),(parts[-1],", ".join(parts[:-1]))):
             p=pair(left,right)
             if p is not None:
                 candidates.append(p)
