@@ -342,3 +342,16 @@ python scripts/adressen/smoke_suggestion_relevance.py
 ```
 
 Der lesende Smoke-Test verwendet bekannte Beispiele des DEV-Datenstands vom 22.12.2026 und ein SQL-Zeitlimit. Ändern sich die Quelldaten, müssen ggf. auch die Beispieladressen angepasst werden.
+
+
+#### Konservative Dublettengruppierung der Vorschläge
+
+Die Gruppierung ist rein lesend und betrifft nur bereits ausgegebene Hausnummernvorschläge. Bereits bekannte, eindeutig aufgelöste OSM-Treffer werden wiederverwendet; nur gleichnamige Landesvorschläge mit identischer Hausnummer und identischem Zusatz werden bei Bedarf über den unveränderten Resolver geprüft. Erforderlich sind derselbe normalisierte Straßen-/Place-Name (nur Unicode, Groß-/Kleinschreibung und Leerraum), Hausnummer und Zusatz, vollständige übereinstimmende AGS/ARS und aufgelöste PLZ, gültige Koordinaten und höchstens 5 m Punktabstand. Der Abstand ist ein bewusst konservativer Startwert, kein Nachweis einer physischen Gebäudeidentität. Unterschiedliche Identitäten innerhalb desselben Bestands werden nicht zusammengefasst. Bei konkurrierenden möglichen Gegenstücken zwischen den Beständen wird keine Zuordnung gewählt. Gruppen werden paarweise geprüft, keine transitiven Ketten.
+
+Die erste Adresse gemäß bisheriger Relevanzreihenfolge bleibt als unveränderter Auswahltext bestehen. Andere Vorschläge bleiben unter `alternative_suggestions` mit Originaltext, Herkunft, Lizenz (soweit bekannt), Objekt-ID, Vergleichsmethode und Distanz verfügbar. Die Weboberfläche zeigt diese Informationen bei Mausfokus und für assistive Technik; die eigentliche Geocodierung, Zuständigkeitsberechnung und Originalbestände bleiben unverändert. Eine abweichende Ortsbezeichnung kann weiterhin direkt gesucht werden. Bei fehlender eindeutiger Evidenz oder SQL-Zeitlimit bleiben die bisherigen Vorschläge erhalten. Es wird nur die begrenzte aktuelle Vorschlagsliste gruppiert, keine globale Dublettentabelle erzeugt; freigewordene Plätze werden noch nicht nachgefüllt. Keine neuen Indizes oder Importe.
+
+```bash
+python scripts/adressen/smoke_suggestion_duplicates.py
+```
+
+Der Live-Bericht prüft Gruppen und zeigt für bekannte Beispiele auch Abstände und Identitäten nicht gruppierter Kandidaten. Null Gruppen können ein korrektes Ergebnis sein, insbesondere bei unterschiedlichen OSM-Identitäten oder größerem Punktabstand.

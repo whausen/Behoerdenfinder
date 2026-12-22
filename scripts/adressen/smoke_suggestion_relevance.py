@@ -31,10 +31,11 @@ def main():
                 raise RuntimeError("Unerwarteter erster Vorschlag: "+query)
             if only and len(rows)!=1:
                 raise RuntimeError("Sachfremde Ortsvorschläge: "+query)
+            represented=[a for r in rows for a in [r,*r.get("alternative_suggestions",[])]]
             if query=="Frauenchiemsee 43" and not any(
                 r["text"]=="Frauenchiemsee 43a, 83256 Fraueninsel im Chiemsee"
                 and r.get("address_designator")=="addr:place" and r.get("address_inventory")=="osm"
-                for r in rows):
+                for r in represented):
                 raise RuntimeError("Bundesweiter Place-Vorschlag fehlt")
         print("Alle Relevanzprüfungen erfolgreich",flush=True)
 

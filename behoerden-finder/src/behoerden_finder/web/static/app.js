@@ -280,6 +280,16 @@ adresse.addEventListener("input", () => {
 function zeigeVorschlaege(v) {
   liste.replaceChildren(...v.map((s, i) => {
     const li = el("li", { role: "option", id: "v" + i, text: s.label || s.text });
+    if (Array.isArray(s.alternative_suggestions) && s.alternative_suggestions.length) {
+      // Keep selection text unchanged; disclose grouped candidates on hover
+      // and to assistive technology, including source attribution.
+      const alternatives = s.alternative_suggestions.map(a =>
+        a.text + (a.address_inventory === "osm" ? " · OSM · " + (a.attribution || a.license || "") : " · Landesbestand")
+      );
+      const hint = "Ähnliche Adressangaben (mögliche Dubletten): " + alternatives.join("; ");
+      li.title = hint;
+      li.setAttribute("aria-label", (s.label || s.text) + ". " + hint);
+    }
     li.addEventListener("mousedown", (e) => { e.preventDefault(); waehle(s); });
     return li;
   }));

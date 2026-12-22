@@ -689,7 +689,7 @@ def rank_houses(items,candidates,limit):
     return sorted(items,key=lambda item:(house_rank(item,candidates),
                  item.get("address_inventory")=="osm"))[:limit]
 
-def suggest_osm_houses(conn,candidates,existing,limit,*,alias=False,place=False):
+def suggest_osm_houses(conn,candidates,existing,limit,*,alias=False,place=False,verified=None):
     from .address_text import search_text_with_osm
     # Skip enrichment only when every slot is already an exact text match.
     if len(existing)>=limit and all(house_rank(item,candidates)==(0,0,0,0) for item in existing):
@@ -730,6 +730,8 @@ def suggest_osm_houses(conn,candidates,existing,limit,*,alias=False,place=False)
                                     ort_postal_authoritative=False,
                                     ort_license=match.get("ort_license"),
                                     ort_attribution=match.get("ort_attribution"))
+                    if verified is not None:
+                        verified[text]=match
                     extra.append(item)
             if checked>=12 or len(extra)>=limit:
                 break
@@ -758,9 +760,22 @@ def suggest(conn,query,limit=6):
         from psycopg.errors import QueryCanceled
     except ImportError:
         QueryCanceled=TimeoutError
+    verified={}
+    def finish(items):
+        # A timed-out comparison must never discard the existing list.
+        from .address_suggest_duplicates import group_suggestions
+        from .address_text import search_text_with_osm
+        if not verified or len(items)<2:
+            return items
+        try:
+            with conn.transaction():
+                return group_suggestions(conn,items,verified,search_text_with_osm)
+        except QueryCanceled:
+            return items
+
     try:
         with conn.transaction():
-            direct=suggest_osm_houses(conn,candidates,existing,max(1,min(6,limit)))
+            direct=suggest_osm_houses(conn,candidates,existing,limit,verified=verified)
     except QueryCanceled:
         return existing
     # Missing-city aliases still require a municipality prefix. The smaller
@@ -769,21 +784,22 @@ def suggest(conn,query,limit=6):
     if alias_candidates and alias_suggestions_ready(conn):
         try:
             with conn.transaction():
-                direct=suggest_osm_houses(conn,alias_candidates,direct,max(1,min(6,limit)),alias=True)
+                direct=suggest_osm_houses(conn,alias_candidates,direct,limit,alias=True,verified=verified)
         except QueryCanceled:
-            return direct
+            return finish(direct)
     if not place_suggestions_ready(conn):
-        return direct
+        return finish(direct)
     place_candidates=list(alias_candidates)
     if any(not c[1] and not c[3] for c in candidates) and national_place_suggestions_ready(conn):
         place_candidates.extend(c for c in candidates if not c[1] and not c[3])
     if not place_candidates:
-        return direct
+        return finish(direct)
     try:
         with conn.transaction():
-            return suggest_osm_houses(conn,place_candidates,direct,limit,place=True)
+            final=suggest_osm_houses(conn,place_candidates,direct,limit,place=True,verified=verified)
     except QueryCanceled:
-        return direct
+        return finish(direct)
+    return finish(final)
 
 
 def main():
