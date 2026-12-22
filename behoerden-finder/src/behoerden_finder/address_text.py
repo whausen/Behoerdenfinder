@@ -4,7 +4,8 @@ import json
 import re
 from itertools import product
 from .address_search import search
-from .address_search_osm import available as osm_available, search_osm
+from .address_search_osm import (available as osm_available, search_osm,
+                                 alias_available, search_osm_alias)
 
 STREET = re.compile(r"^(.+?)\s+([0-9]+)\s*([A-Za-z]?)$")
 CITY = re.compile(r"^(?:(\d{5})\s+)?(.+)$")
@@ -141,7 +142,13 @@ def search_text_with_osm(conn,text):
         return result
     supplementary=search_text(conn,text,lookup=search_osm)
     supplementary["fallback_inventory"]="osm"
-    return supplementary
+    # An inferred geographic name must not override even a rejected OSM source candidate.
+    if (supplementary["status"]!="no_match" or supplementary["examined"]!=0
+            or not alias_available(conn)):
+        return supplementary
+    alias=search_text(conn,text,lookup=search_osm_alias)
+    alias["fallback_inventory"]="osm"
+    return alias
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)

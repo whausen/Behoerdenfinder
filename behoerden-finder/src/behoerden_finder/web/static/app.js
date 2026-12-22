@@ -420,6 +420,12 @@ async function zeige(d) {
       info("OSM-Objekt", ad.source_id);
       info("Adresspunkt-Methode", ad.geometry_method);
     }
+    if (ad.ort_method === "vg25_municipality_search_alias") {
+      info("Ortsangabe", "Geografischer Gemeindename aus BKG VG25; keine postalische Ortsangabe");
+      info("VG25-Import", ad.locality_vg25_run_id);
+      info("Ortsreferenz-Lizenz", ad.ort_license);
+      info("Ortsreferenz-Quellenangabe", ad.ort_attribution);
+    }
     info("Datenstand Adresse", ad.datenstand);
     info("AGS/ARS", [ad.ags, ad.ars].filter(Boolean).join(" / "));
     info("PLZ-Methode", ad.postal?.plz_method);

@@ -57,6 +57,8 @@ class LocalAddressGeocoder:
         m=result["matches"][0]
         street=" ".join(str(x) for x in (m["strasse"],m["hausnummer"],m.get("hausnummerzusatz")) if x)
         place=" ".join(str(x) for x in (m["postal"]["plz"],m["ort"]) if x)
+        if m.get("ort_method") == "vg25_municipality_search_alias":
+            place += " (Gemeinde)"
         hit=LocalGeoHit(lat=m["lat"],lon=m["lon"],
                         display_name=", ".join(x for x in (street,place,"Deutschland") if x),
                         precision=precision,address_metadata=m)
