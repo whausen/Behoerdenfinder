@@ -107,5 +107,98 @@ class DuplicateTest(unittest.TestCase):
         self.assertEqual(rows[0]["alternative_suggestions"][0]["text"],OSM["text"])
         self.assertEqual(lookup.call_count,2)
 
+class TwoStageDuplicateTest(unittest.TestCase):
+    def setUp(self):
+        self.land=dict(text="Schwaigfurter Mühle 3, Bad Schussenried",genauigkeit="hausnummer")
+        self.osm=dict(OSM,text="Schwaigfurt 3, Bad Schussenried")
+        self.lm=match(strasse="Schwaigfurter Mühle",hausnummer="3",bundesland="08",
+                      ags="08426014",ars="084265002014",postal={"plz":"88427"},
+                      lat=47.98019897105618,lon=9.662449797968481)
+        self.om=match(True,addr_place="Schwaigfurt",hausnummer="3",bundesland="08",
+                      ags="08426014",ars="084265002014",postal={"plz":"88427"},
+                      lat=47.9801969,lon=9.6624443)
+
+    def group(self,lm=None,om=None,land=None,osm=None):
+        land=land or self.land
+        osm=osm or self.osm
+        lookup=Mock(return_value=result(lm or self.lm))
+        rows=d.group_suggestions(None,[osm,land],{osm["text"]:om or self.om},lookup)
+        return rows,lookup
+
+    def test_real_frauenchiemsee_coordinates(self):
+        lm=match(lat=47.873713845538454,lon=12.424921016726428,
+                 ars="091875160123")
+        om=match(True,lat=47.8736435,lon=12.4249588,ars="091875160123")
+        rows=d.group_suggestions(None,[LAND,OSM],{OSM["text"]:om},Mock(return_value=result(lm)))
+        self.assertEqual(len(rows),1)
+        alt=rows[0]["alternative_suggestions"][0]
+        self.assertAlmostEqual(alt["distance_m"],8.31,places=2)
+        self.assertEqual(alt["duplicate_match_threshold_m"],10.0)
+        self.assertEqual(alt["duplicate_match_method"],"cross_inventory_nearby")
+
+    def test_real_schwaigfurt_coordinates(self):
+        rows,lookup=self.group()
+        self.assertEqual(len(rows),1)
+        self.assertEqual(rows[0]["text"],self.osm["text"])
+        alt=rows[0]["alternative_suggestions"][0]
+        self.assertEqual(alt["text"],self.land["text"])
+        self.assertAlmostEqual(alt["distance_m"],0.47,places=2)
+        self.assertEqual(alt["duplicate_match_method"],"cross_inventory_related_place")
+        self.assertEqual(alt["duplicate_match_threshold_m"],1.0)
+        lookup.assert_called_once_with(None,self.land["text"])
+
+    def test_thresholds(self):
+        import math
+        m2deg=180/(math.pi*6371000)
+        for dist,expected in ((9.99,True),(10.01,False)):
+            a=d.evidence(LAND,match(lat=47.87,lon=12.43))
+            b=d.evidence(OSM,match(True,lat=47.87+dist*m2deg,lon=12.43))
+            self.assertEqual(d.close(a,b),expected)
+        for dist,expected in ((0.99,True),(1.01,False)):
+            a=d.evidence(self.land,self.lm)
+            b=d.evidence(self.osm,dict(self.om,lat=self.lm["lat"]+dist*m2deg,lon=self.lm["lon"]))
+            self.assertEqual(d.close(a,b),expected)
+            rows,_=self.group(om=dict(self.om,lat=self.lm["lat"]+dist*m2deg,lon=self.lm["lon"]))
+            self.assertEqual(len(rows),1 if expected else 2)
+
+    def test_no_arbitrary_prefixes_or_fuzzy_names(self):
+        for name in ("Schwaigfurter Straße","Schwaigfurtstraße","Schwaigfurter Mühlenweg",
+                     "Schwaigfurt Alte Mühle","Schweiger Mühle","Andere Mühle"):
+            land=dict(self.land,text=name+" 3, Bad Schussenried")
+            rows,lookup=self.group(lm=dict(self.lm,strasse=name),land=land)
+            self.assertEqual(rows,[self.osm,land])
+            lookup.assert_not_called()
+
+    def test_stage_two_only_osm_place_and_land_street(self):
+        osm=dict(self.osm)
+        osm.pop("address_designator")
+        om=dict(self.om,strasse="Schwaigfurt",address_designator=None)
+        rows,lookup=self.group(om=om,osm=osm)
+        self.assertEqual(rows,[osm,self.land])
+        lookup.assert_not_called()
+
+    def test_differing_admin_postcode_or_number_kept(self):
+        for om in (dict(self.om,ags="08426015"),dict(self.om,ars="084265002015"),
+                   dict(self.om,postal={"plz":"88428"}),dict(self.om,hausnummerzusatz="a")):
+            rows,_=self.group(om=om)
+            self.assertEqual(rows,[self.osm,self.land])
+
+    def test_competing_exact_and_related_counterparts_kept(self):
+        exact_land=dict(self.land,text="Schwaigfurt 3, Bad Schussenried (Land)")
+        exact_match=dict(self.lm,source_id="land/2",strasse="Schwaigfurt")
+        lookup=Mock(side_effect=[result(self.lm),result(exact_match)])
+        items=[self.osm,self.land,exact_land]
+        rows=d.group_suggestions(None,items,{self.osm["text"]:self.om},lookup)
+        self.assertEqual(rows,items)
+
+    def test_distinct_43a_osm_stays_separate(self):
+        a=dict(OSM,text="Frauenchiemsee 43a, 83256 Chiemsee")
+        b=dict(OSM,text="Frauenchiemsee 43a, 83256 Fraueninsel im Chiemsee")
+        am=match(True,source_id="way/996211161",hausnummerzusatz="a",
+                 lat=47.8738389,lon=12.425312684434317)
+        bm=match(True,source_id="node/10015414801",hausnummerzusatz="a",
+                 lat=47.8738807,lon=12.4248957)
+        self.assertEqual(d.group_suggestions(None,[a,b],{a["text"]:am,b["text"]:bm},Mock()),[a,b])
+
 if __name__=="__main__":
     unittest.main()

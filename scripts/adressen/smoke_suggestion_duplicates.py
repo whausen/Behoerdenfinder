@@ -6,7 +6,8 @@ import json
 from itertools import combinations
 from time import perf_counter
 from behoerden_finder.address_suggest import suggest
-from behoerden_finder.address_suggest_duplicates import display_key, unique_evidence, close, distance_m, MAX_DISTANCE_M
+from behoerden_finder.address_suggest_duplicates import (display_key, unique_evidence, close,
+    distance_m, comparison_method, distance_limit)
 from behoerden_finder.address_text import search_text_with_osm
 
 QUERIES=("Frauenchiemsee 43","Schwaigfurt 3, Bad Schussenried",
@@ -18,12 +19,15 @@ def show(obj):
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dsn")
+    parser.add_argument("--expect-dev-fixtures",action="store_true",
+        help="Assert the two observed 2026-12-22 DEV fixture groups and separate 43a identities")
+    parser.add_argument("--query",action="append",default=[],help="Additional address to inspect")
     args=parser.parse_args()
     from behoerden_resolver.db import connect
     with connect(args.dsn) as conn:
         conn.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
         conn.execute("SET LOCAL statement_timeout = '15s'")
-        for query in QUERIES:
+        for query in dict.fromkeys((*QUERIES,*args.query)):
             print("Prüfe:",query,flush=True)
             t=perf_counter()
             rows=suggest(conn,query)
@@ -44,14 +48,16 @@ def main():
                      plz=ev.address[5] if ev else None,
                      lat=ev.lat if ev else None,lon=ev.lon if ev else None))
             for a,b in combinations(flattened,2):
-                if not display_key(a) or display_key(a)!=display_key(b):
+                ka,kb=display_key(a),display_key(b)
+                if not ka or not kb or ka[1:]!=kb[1:]:
                     continue
                 x,y=evidence[a["text"]],evidence[b["text"]]
                 if x and y:
                     show(dict(pair=[a["text"],b["text"]],distance_m=round(distance_m(x,y),2),
                               same_identity=x.identity==y.identity,same_inventory=x.inventory==y.inventory,
                               same_admin=x.address[3:5]==y.address[3:5],same_plz=x.address[5]==y.address[5],
-                              eligible_distance_and_fields=close(x,y)))
+                              eligible_distance_and_fields=close(x,y),
+                              duplicate_match_method=comparison_method(x,y)))
             for row in rows:
                 members=[row,*row.get("alternative_suggestions",[])]
                 for a,b in combinations(members,2):
@@ -60,10 +66,29 @@ def main():
                         raise RuntimeError("Unzulässige Gruppierung: "+str([a["text"],b["text"]]))
                 for alt in row.get("alternative_suggestions",[]):
                     x,y=evidence[row["text"]],evidence[alt["text"]]
-                    expected="same_source_identity" if x.identity==y.identity else "cross_inventory_nearby"
-                    if alt.get("duplicate_match_method")!=expected or alt.get("distance_m",MAX_DISTANCE_M+1)>MAX_DISTANCE_M:
+                    expected=comparison_method(x,y)
+                    if (not expected or alt.get("duplicate_match_method")!=expected
+                            or alt.get("duplicate_match_threshold_m")!=distance_limit(expected)
+                            or alt.get("distance_m",float("inf"))>distance_limit(expected)):
                         raise RuntimeError("Fehlerhafte Gruppenmetadaten")
-        print("Alle Dubletten-Prüfungen erfolgreich (keine Mindestzahl an Gruppen).",flush=True)
+            if args.expect_dev_fixtures:
+                expected_groups={
+                    "Frauenchiemsee 43":("Frauenchiemsee 43, Chiemsee",
+                       "Frauenchiemsee 43, 83256 Fraueninsel im Chiemsee","cross_inventory_nearby"),
+                    "Schwaigfurt 3, Bad Schussenried":("Schwaigfurt 3, Bad Schussenried",
+                       "Schwaigfurter Mühle 3, Bad Schussenried","cross_inventory_related_place"),
+                }
+                if query in expected_groups:
+                    primary,alternate,method=expected_groups[query]
+                    if not any(r["text"]==primary and any(a["text"]==alternate
+                               and a.get("duplicate_match_method")==method
+                               for a in r.get("alternative_suggestions",[])) for r in rows):
+                        raise RuntimeError("Erwartete DEV-Gruppe fehlt: "+query)
+                if query=="Frauenchiemsee 43":
+                    separate={"Frauenchiemsee 43a, 83256 Chiemsee","Frauenchiemsee 43a, 83256 Fraueninsel im Chiemsee"}
+                    if not separate.issubset({r["text"] for r in rows}):
+                        raise RuntimeError("Unterschiedliche 43a-Identitäten nicht separat sichtbar")
+        print("Alle Dubletten-Prüfungen erfolgreich",flush=True)
 
 if __name__=="__main__":
     main()

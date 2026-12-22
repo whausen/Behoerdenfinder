@@ -6,7 +6,10 @@ import re
 import unicodedata
 from dataclasses import dataclass
 
-MAX_DISTANCE_M=5.0
+MAX_DISTANCE_M=10.0
+RELATED_DISTANCE_M=1.0
+# Narrow, reviewable facility-name pattern; not a general fuzzy name match.
+FACILITY_NAMES=("mühle","muehle","hof","gut","hofgut")
 NUMBER=re.compile(r"^(.+?)\s+([0-9]+)\s*([A-Za-z]?)$")
 
 def normalized(value):
@@ -25,6 +28,7 @@ class Evidence:
     address: tuple
     lat: float
     lon: float
+    designator: str="street"
 
 def evidence(item,match):
     """Require exact name/number, admin and postal evidence and finite point."""
@@ -54,7 +58,8 @@ def evidence(item,match):
     if not (math.isfinite(lat) and math.isfinite(lon) and -90<=lat<=90 and -180<=lon<=180):
         return None
     identity=(inventory,source_id) if osm else (inventory,state,source_id)
-    return Evidence(inventory,identity,(*actual,ags,ars,plz),lat,lon)
+    return Evidence(inventory,identity,(*actual,ags,ars,plz),lat,lon,
+                    "place" if match.get("address_designator")=="addr:place" else "street")
 
 def distance_m(a,b):
     lat1,lat2=math.radians(a.lat),math.radians(b.lat)
@@ -63,8 +68,52 @@ def distance_m(a,b):
     h=math.sin(dlat/2)**2+math.cos(lat1)*math.cos(lat2)*math.sin(dlon/2)**2
     return 6371000*2*math.asin(math.sqrt(max(0,min(1,h))))
 
+def related_place_name(place,street):
+    """Conservative place/facility relation, e.g. Schwaigfurt -> Schwaigfurter Mühle.
+
+    The shorter name must be at least six letters, and the longer name must
+    consist of that same name, an optional German -er suffix and one explicit
+    facility noun. No arbitrary prefix, edit distance or street-type expansion.
+    """
+    if len(place)<6 or not all(c.isalpha() or c in " -" for c in place):
+        return False
+    return any(street==place+ending+" "+facility
+               for ending in ("","er") for facility in FACILITY_NAMES)
+
+def related_evidence(a,b):
+    if a.inventory==b.inventory:
+        return False
+    osm,land=(a,b) if a.inventory=="osm" else (b,a)
+    return (osm.designator=="place" and land.designator=="street"
+            and related_place_name(osm.address[0],land.address[0]))
+
+def comparison_method(a,b):
+    """Return a permitted comparison method or None; never identify buildings."""
+    if a is None or b is None or a.address[1:]!=b.address[1:]:
+        return None
+    if a.inventory==b.inventory:
+        if a.identity!=b.identity:
+            return None
+        return ("same_source_identity" if a.address==b.address
+                and distance_m(a,b)<=MAX_DISTANCE_M else None)
+    if a.address==b.address and distance_m(a,b)<=MAX_DISTANCE_M:
+        return "cross_inventory_nearby"
+    if related_evidence(a,b) and distance_m(a,b)<=RELATED_DISTANCE_M:
+        return "cross_inventory_related_place"
+    return None
+
+def distance_limit(method):
+    return RELATED_DISTANCE_M if method=="cross_inventory_related_place" else MAX_DISTANCE_M
+
 def close(a,b):
-    return a is not None and b is not None and a.address==b.address and distance_m(a,b)<=MAX_DISTANCE_M
+    return comparison_method(a,b) is not None
+
+def might_correspond(land_key,osm):
+    """Cheap prefilter before resolving a Landesbestand label."""
+    if land_key is None or osm is None or land_key[1:]!=osm.address[1:3]:
+        return False
+    return (land_key[0]==osm.address[0] or
+            (osm.designator=="place" and related_place_name(osm.address[0],land_key[0])))
 
 def unique_evidence(result,item):
     if (result.get("status")!="unique_match" or len(result.get("matches",[]))!=1
@@ -83,11 +132,12 @@ def group_suggestions(conn,items,verified,lookup):
     keys=[display_key(item) for item in items]
     records=[verified.get(item["text"]) if item.get("address_inventory")=="osm" else None for item in items]
     ev=[evidence(item,record) for item,record in zip(items,records)]
-    eligible={k for k,e in zip(keys,ev) if k and e and keys.count(k)>1}
-    if not eligible:
+    osm_evidence=[e for e in ev if e is not None]
+    if not osm_evidence:
         return items
     for i,item in enumerate(items):
-        if keys[i] not in eligible or ev[i] or item.get("address_inventory")=="osm":
+        if ev[i] or item.get("address_inventory")=="osm" or not any(
+                might_correspond(keys[i],e) for e in osm_evidence):
             continue
         try:
             result=lookup(conn,item["text"])
@@ -139,9 +189,10 @@ def group_suggestions(conn,items,verified,lookup):
         alternatives=[]
         for i in g[1:]:
             a,b=ev[first],ev[i]
-            alt=dict(items[i],duplicate_match_method=(
-                "same_source_identity" if a.identity==b.identity else "cross_inventory_nearby"),
-                distance_m=round(distance_m(a,b),2),source_id=b.identity[-1])
+            method=comparison_method(a,b)
+            alt=dict(items[i],duplicate_match_method=method,
+                distance_m=round(distance_m(a,b),2),duplicate_match_threshold_m=distance_limit(method),
+                source_id=b.identity[-1])
             alt.setdefault("address_inventory",b.inventory)
             for field,source in (("license","lizenz"),("attribution","attribution"),("source","quelle")):
                 if records[i].get(source):
