@@ -300,3 +300,17 @@ Ohne `--apply` bleibt die Prüfung vollständig lesend. Bei neuen Datenständen 
 
 
 Die Suchintegration verwendet die aktuelle Alias-Sicht optional in der exakten Hausnummern- und Straßensuche, der bundesweiten Straßensuche, der Ortssuche und im Vorschlagsdienst (auch mit PLZ). Die Kandidaten werden mit dem **originalen AGS, Landescode und Ortsnamen** verbunden; Originalnamen bleiben als Eingabe zulässig. Keine globale Ersetzung von Ortsnamen oder Annahme eines postalischen Ortsnamens. Der vorhandene Vorschlagskatalog bleibt unverändert; die kanonische Darstellung wird aus den zugehörigen Quellzeilen beim Abruf ermittelt. Es ist daher kein erneuter Katalogaufbau erforderlich. Die OSM-Fallback- und PLZ-Quellenregeln bleiben bestehen; bei einem bestätigten vorrangigen Landestreffer gibt es keinen zusätzlichen OSM-Vorschlag für exakt denselben Anzeigetext. Die Adressmetadaten weisen die Originalbezeichnung und den VG25-Import aus. Bei fehlender oder veralteter Alias-Referenz verbleiben die ursprünglichen Namen.
+
+
+### Separate OSM-Adressreferenz für `addr:place`
+
+Nach erfolgreichem Orts- und Place-Audit erstellt `scripts/adressen/enrich_osm_places.py` eine separate Suchreferenz für OSM-Objekte mit `addr:place`, ohne `addr:street`, mit normalisierter Hausnummer und eindeutig räumlich zugeordneter VG25-Gemeinde. Es werden beide Ortsklassen (OSM-Quellort bzw. geografische Gemeinde) sowie alle mehrdeutigen Textschlüssel erhalten. Die Quelldaten bleiben unverändert. Die Referenz und ihre aktuelle Sicht `behoerden.adressen_osm_place_current` sind an sämtliche OSM-Importstände und den VG25-Lauf gebunden. Bei Änderungen muss der Audit und Aufbau wiederholt werden. `addr:place` ist kein ersetzter Straßenname; keine postalische Ortsangabe wird aus VG25 abgeleitet. Der Aufbau allein aktiviert noch keine Suche.
+
+```bash
+python scripts/adressen/enrich_osm_places.py \
+  --locality-audit /pfad/quality-osm-localities.json \
+  --audit /pfad/quality-osm-places.json \
+  --output /pfad/quality-osm-places-enriched.json --apply
+```
+
+Der geprüfte Datenstand umfasst 198.688 Referenzobjekte, 194.503 verschiedene Textschlüssel und 3.503 mehrdeutige Textschlüssel (7.688 Objekte). Vor transaktionalem Schreiben werden beide Auditberichte reproduziert und die Datenstände sowie die Zählungen abgeglichen.

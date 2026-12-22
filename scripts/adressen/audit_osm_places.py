@@ -85,40 +85,45 @@ def summarize(rows, original):
     return totals
 
 
+def collect_places(conn, previous):
+    """Build temporary place-address staging in the caller's transaction."""
+    current=collect(conn)
+    check_audit(previous,current)
+    print("addr:place ohne addr:street separat klassifizieren",flush=True)
+    conn.execute(PLACE_SQL)
+    conn.execute(KEY_SQL)
+    conn.execute("""CREATE UNIQUE INDEX ON place_audit_keys
+                  (city_key,place_key,hausnummer,suffix_key)""")
+    conn.execute("ANALYZE place_audit_keys")
+    rows=[dict(r) for r in conn.execute(COUNTS_SQL)]
+    totals=summarize(rows,current["totals"])
+    keys=dict(conn.execute("""SELECT count(*) AS distinct_text_keys,
+                   count(*) FILTER(WHERE n>1) AS ambiguous_text_keys,
+                   coalesce(sum(n),0)::bigint AS objects FROM place_audit_keys""").fetchone())
+    if keys["objects"]!=totals.get("eligible_candidates",0):
+        raise ValueError("Global place key count mismatch")
+    for r in rows:
+        print(json.dumps(r,ensure_ascii=False),flush=True)
+    return dict(generated_at=datetime.now(timezone.utc).isoformat(),
+                locality_audit_generated_at=previous["generated_at"],
+                sources=current["sources"],vg25_run_id=current["vg25_run_id"],
+                states=rows,totals=totals,keys=keys,source_table_unchanged=True,
+                notes=[
+                    "Only canonical nonconflicting OSM objects with addr:place and missing addr:street.",
+                    "Source city and geographic municipality are different provenance classes.",
+                    "A geographic municipality is not a postal locality.",
+                    "Unique text keys are diagnostic, not proof of distinct real-world addresses.",
+                    "Keys omit PLZ and state so ambiguity is detected nationwide.",
+                    "No match against the official inventory is claimed; regular street search retains priority.",
+                    "No persistent tables or search behavior changed."])
+
+
 def audit(previous, dsn=None):
     from behoerden_resolver.db import connect
     conn=connect(dsn)
     try:
         conn.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")
-        current=collect(conn)
-        check_audit(previous,current)
-        print("addr:place ohne addr:street separat klassifizieren",flush=True)
-        conn.execute(PLACE_SQL)
-        conn.execute(KEY_SQL)
-        conn.execute("""CREATE UNIQUE INDEX ON place_audit_keys
-                      (city_key,place_key,hausnummer,suffix_key)""")
-        conn.execute("ANALYZE place_audit_keys")
-        rows=[dict(r) for r in conn.execute(COUNTS_SQL)]
-        totals=summarize(rows,current["totals"])
-        keys=dict(conn.execute("""SELECT count(*) AS distinct_text_keys,
-                       count(*) FILTER(WHERE n>1) AS ambiguous_text_keys,
-                       coalesce(sum(n),0)::bigint AS objects FROM place_audit_keys""").fetchone())
-        if keys["objects"]!=totals.get("eligible_candidates",0):
-            raise ValueError("Global place key count mismatch")
-        for r in rows:
-            print(json.dumps(r,ensure_ascii=False),flush=True)
-        return dict(generated_at=datetime.now(timezone.utc).isoformat(),
-                    locality_audit_generated_at=previous["generated_at"],
-                    sources=current["sources"],vg25_run_id=current["vg25_run_id"],
-                    states=rows,totals=totals,keys=keys,source_table_unchanged=True,
-                    notes=[
-                        "Only canonical nonconflicting OSM objects with addr:place and missing addr:street.",
-                        "Source city and geographic municipality are different provenance classes.",
-                        "A geographic municipality is not a postal locality.",
-                        "Unique text keys are diagnostic, not proof of distinct real-world addresses.",
-                        "Keys omit PLZ and state so ambiguity is detected nationwide.",
-                        "No match against the official inventory is claimed; regular street search retains priority.",
-                        "No persistent tables or search behavior changed."])
+        return collect_places(conn,previous)
     finally:
         conn.rollback()
         conn.close()
