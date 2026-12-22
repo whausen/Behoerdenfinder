@@ -320,7 +320,7 @@ Der geprüfte Datenstand umfasst 198.688 Referenzobjekte, 194.503 verschiedene T
 
 Nach der bestehenden Landes-, direkten OSM-Straßen- und geografischen OSM-Straßensuche werden nur bei fehlenden Kandidaten vollständige Adressen anhand der separaten `addr:place`-Referenz geprüft. Der Place-Name wird exakt verglichen (Groß-/Kleinschreibung ignoriert), nicht mit Straßenabkürzungsregeln verändert. `strasse` bleibt null; `addr_place`, `address_designator=addr:place`, `place_method` und die Ortsherkunft bleiben separat im Ergebnis. Die Anzeige verwendet die Adressbezeichnung und Hausnummer, ohne einen Straßennamen zu erfinden. Mehrdeutige Identitäten, administrative Konflikte und ungeklärte PLZ bleiben Ablehnungsgründe. Kein Überschreiben bereits untersuchter höherpriorer Adresskandidaten.
 
-Vorschläge mit Hausnummer und Ortspräfix verwenden einen separaten Index und werden gegen dieselbe finale Suche verifiziert. Keine bundesweite Place-Präfixsuche ohne Ortsangabe und keine Place-only-Suche ohne Hausnummer in diesem Schritt.
+Vorschläge mit Hausnummer und Ortspräfix verwenden einen separaten Index und werden gegen dieselbe finale Suche verifiziert. Die nachfolgende Erweiterung erlaubt außerdem bundesweite Place-Präfixvorschläge mit Hausnummer ohne Ortsangabe. Keine Place-only-Suche ohne Hausnummer.
 
 ```bash
 python -m behoerden_finder.address_suggest --prepare-osm-place
@@ -328,3 +328,17 @@ python scripts/adressen/smoke_osm_places.py --sample 40
 ```
 
 Der lesende Smoke-Test sucht nach realen Beispielen für beide Ortsherkunftsklassen und prüft einen mehrdeutigen Schlüssel. Höherpriorisierte Treffer werden bei der Beispielsuchauswahl übersprungen; bei ausbleibendem Beispiel kann die Stichprobe erhöht werden.
+
+
+#### Relevanz der Adressvorschläge und bundesweite Place-Präfixe
+
+Eine reine Ortseingabe mit exaktem VG25-Namen liefert nur den exakten Ort (keine sachfremden Straßenpräfixe). Hausnummernvorschläge aus den getrennten Beständen werden nach expliziter PLZ, Ortsname, Straßen-/Place-Name (exakt vor Präfix vor innerem Wortanfang) und Hausnummer (exakt vor Präfix) sortiert. Bei gleicher Textrelevanz bleibt der Landesbestand zuerst. Die Reihenfolge der eigentlichen Geocodierung, Identitäts- und Mehrdeutigkeitsprüfung wird nicht verändert. Bestehende begrenzte Tippfehlertoleranz bleibt unverändert.
+
+`--prepare-osm-place` erzeugt zusätzlich den separaten Index `adressen_osm_place_suggest_name_idx` in der bestehenden Place-Referenz. Ohne Orts- und PLZ-Angabe kann die bundesweite Vorschlagssuche ab drei Zeichen mit Hausnummer (z. B. Frauenchiemsee 43) bis zu 48 Referenzkandidaten vor dem Rohdatenzugriff auswählen und höchstens zwölf prüfen. Die Anzeige verwendet die OSM-Quell-PLZ, falls vorhanden und formal gültig; jede angebotene OSM-Adresse wird weiterhin durch den vollständigen Resolver geprüft. Keine Vollständigkeitsgarantie für breite Präfixanfragen, keine Place-only-Suche und keine bundesweite Place-Suche nur mit PLZ anstelle des Ortsnamens. Ohne neuen Index bleiben die bisherigen Vorschläge verfügbar. Keine Änderung der Quell- oder Referenzdaten, kein neuer Import. OSM-Ortsalias- und Place-Herkunft bleiben in den Metadaten erhalten.
+
+```bash
+python -m behoerden_finder.address_suggest --prepare-osm-place
+python scripts/adressen/smoke_suggestion_relevance.py
+```
+
+Der lesende Smoke-Test verwendet bekannte Beispiele des DEV-Datenstands vom 22.12.2026 und ein SQL-Zeitlimit. Ändern sich die Quelldaten, müssen ggf. auch die Beispieladressen angepasst werden.

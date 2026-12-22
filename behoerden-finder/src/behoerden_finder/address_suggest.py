@@ -472,6 +472,10 @@ def suggest_existing(conn,query,limit=6):
         for row in conn.execute(CITIES,dict(city=prefix(query))).fetchall():
             if row["ort"]:
                 result[row["ort"]]=dict(text=row["ort"],genauigkeit="ort")
+    # Exact bare municipality queries must not be mixed with unrelated streets.
+    exact_cities=[item for item in result.values() if key(item["text"])==key(query)]
+    if exact_cities:
+        return exact_cities[:limit]
     candidates=parse(query)
     found_street=False
     for road,city,number in candidates:
@@ -522,14 +526,15 @@ OSM_HOUSES = f"""
 SELECT DISTINCT ort,strasse,hausnummer AS hnr,
        coalesce(hausnummerzusatz,'') AS suffix,
        CASE WHEN lower(hausnummer||coalesce(hausnummerzusatz,''))=%(number_exact)s
-            THEN 0 ELSE 1 END AS number_rank
+            THEN 0 ELSE 1 END AS number_rank,
+       CASE WHEN {db_key("strasse")}=%(street_exact)s THEN 0 ELSE 1 END AS street_rank
 FROM behoerden.adressen_osm
 WHERE {OSM_SUGGEST_FILTER}
   AND {db_key("strasse")} LIKE %(street)s
   AND {db_key("ort")} LIKE %(city)s
   AND lower(hausnummer||coalesce(hausnummerzusatz,'')) LIKE %(number)s
   AND (%(plz)s::text IS NULL OR plz=%(plz)s OR plz IS NULL)
-ORDER BY number_rank,strasse,ort,hnr,suffix LIMIT 12
+ORDER BY street_rank,number_rank,strasse,ort,hnr,suffix LIMIT 12
 """
 
 
@@ -537,7 +542,8 @@ OSM_ALIAS_HOUSES = f"""
 SELECT DISTINCT a.municipality_name AS ort,o.strasse,o.hausnummer AS hnr,
        coalesce(o.hausnummerzusatz,'') AS suffix,
        CASE WHEN lower(o.hausnummer||coalesce(o.hausnummerzusatz,''))=%(number_exact)s
-            THEN 0 ELSE 1 END AS number_rank
+            THEN 0 ELSE 1 END AS number_rank,
+       CASE WHEN {db_key("a.street_key")}=%(street_exact)s THEN 0 ELSE 1 END AS street_rank
 FROM behoerden.adressen_osm_locality_current a
 JOIN behoerden.adressen_osm o USING (source_id,quellregion)
 WHERE {db_key("a.street_key")} LIKE %(street)s
@@ -545,14 +551,15 @@ WHERE {db_key("a.street_key")} LIKE %(street)s
   AND lower(o.hausnummer||coalesce(o.hausnummerzusatz,'')) LIKE %(number)s
   AND o.ort IS NULL
   AND (%(plz)s::text IS NULL OR o.plz=%(plz)s OR o.plz IS NULL)
-ORDER BY number_rank,strasse,ort,hnr,suffix LIMIT 12
+ORDER BY street_rank,number_rank,strasse,ort,hnr,suffix LIMIT 12
 """
 
 OSM_PLACE_HOUSES = f"""
 SELECT DISTINCT a.lookup_city AS ort,o.addr_place AS strasse,o.hausnummer AS hnr,
        coalesce(o.hausnummerzusatz,'') AS suffix,
        CASE WHEN lower(o.hausnummer||coalesce(o.hausnummerzusatz,''))=%(number_exact)s
-            THEN 0 ELSE 1 END AS number_rank
+            THEN 0 ELSE 1 END AS number_rank,
+       CASE WHEN {db_key("a.place_key")}=%(street_exact)s THEN 0 ELSE 1 END AS street_rank
 FROM behoerden.adressen_osm_place_current a
 JOIN behoerden.adressen_osm o USING (source_id,quellregion)
 WHERE {db_key("a.place_key")} LIKE %(street)s
@@ -560,7 +567,32 @@ WHERE {db_key("a.place_key")} LIKE %(street)s
   AND lower(o.hausnummer||coalesce(o.hausnummerzusatz,'')) LIKE %(number)s
   AND o.strasse IS NULL AND o.addr_place IS NOT NULL
   AND (%(plz)s::text IS NULL OR o.plz=%(plz)s OR o.plz IS NULL)
-ORDER BY number_rank,strasse,ort,hnr,suffix LIMIT 12
+ORDER BY street_rank,number_rank,strasse,ort,hnr,suffix LIMIT 12
+"""
+
+# Bound snapshot-reference candidates before accessing the raw OSM inventory.
+OSM_PLACE_NATIONAL_HOUSES = f"""
+WITH refs AS MATERIALIZED (
+    SELECT source_id,quellregion,lookup_city,place_key,house_number,suffix_key,
+           CASE WHEN {db_key("place_key")}=%(street_exact)s THEN 0 ELSE 1 END AS place_rank,
+           CASE WHEN lower(house_number||suffix_key)=%(number_exact)s THEN 0 ELSE 1 END AS number_rank
+    FROM behoerden.adressen_osm_place_current
+    WHERE {db_key("place_key")} LIKE %(street)s
+      AND lower(house_number||suffix_key) LIKE %(number)s
+    ORDER BY place_rank,number_rank,lookup_city,place_key,house_number,suffix_key,source_id
+    LIMIT 48
+)
+SELECT DISTINCT a.lookup_city AS ort,o.addr_place AS strasse,o.hausnummer AS hnr,
+       coalesce(o.hausnummerzusatz,'') AS suffix,o.plz AS source_plz,a.place_rank,a.number_rank
+FROM refs a
+CROSS JOIN LATERAL (
+    SELECT addr_place,hausnummer,hausnummerzusatz,plz
+    FROM behoerden.adressen_osm o
+    WHERE o.source_id=a.source_id AND o.quellregion=a.quellregion
+      AND o.strasse IS NULL AND o.addr_place IS NOT NULL
+    OFFSET 0
+) o
+ORDER BY place_rank,number_rank,strasse,ort,hnr,suffix,source_plz LIMIT 12
 """
 
 def prepare_osm_place(conn):
@@ -568,6 +600,9 @@ def prepare_osm_place(conn):
     conn.execute(f"""CREATE INDEX IF NOT EXISTS adressen_osm_place_suggest_city_idx
         ON behoerden.adressen_osm_place_ref (({db_key("lookup_city")}) text_pattern_ops,
                        ({db_key("place_key")}) text_pattern_ops)""")
+    conn.execute(f"""CREATE INDEX IF NOT EXISTS adressen_osm_place_suggest_name_idx
+        ON behoerden.adressen_osm_place_ref (({db_key("place_key")}) text_pattern_ops,
+                       (lower(house_number||suffix_key)) text_pattern_ops)""")
     conn.execute("ANALYZE behoerden.adressen_osm_place_ref")
 
 def place_suggestions_ready(conn):
@@ -576,6 +611,12 @@ def place_suggestions_ready(conn):
           to_regclass('behoerden.adressen_osm_place_suggest_city_idx')
           AND indisvalid AND indisready) AS place_ready""").fetchone()
     return bool(row and row.get("place_ready") is True)
+
+def national_place_suggestions_ready(conn):
+    row=conn.execute("""SELECT EXISTS(SELECT 1 FROM pg_index WHERE indexrelid=
+          to_regclass('behoerden.adressen_osm_place_suggest_name_idx')
+          AND indisvalid AND indisready) AS national_place_ready""").fetchone()
+    return bool(row and row.get("national_place_ready") is True)
 
 def prepare_osm_locality(conn):
     conn.execute("SELECT pg_advisory_xact_lock(hashtext('adressen_osm_locality_enrichment'))")
@@ -618,21 +659,54 @@ def exact_number(text, numbers):
     m=NUMBER.fullmatch(text.split(",",1)[0].strip())
     return bool(m and (m[2]+m[3]).lower() in numbers)
 
+def name_rank(value, requested):
+    """Exact, prefix, internal word prefix, other (including fuzzy)."""
+    value,requested=key(value),key(requested)
+    if not requested or value==requested:
+        return 0
+    if value.startswith(requested):
+        return 1
+    if any(value.startswith(requested,i+1) for i,c in enumerate(value) if c==" "):
+        return 2
+    return 3
+
+def house_rank(item,candidates):
+    road,_,city=item["text"].partition(",")
+    m=NUMBER.fullmatch(road.strip())
+    if not m:
+        return (4,4,4,4)
+    street,number=m[1],(m[2]+m[3]).lower()
+    city=city.strip()
+    postal=POSTAL_PREFIX.fullmatch(city)
+    postcode=postal[1] if postal else None
+    city=(postal[2] or "") if postal else city
+    return min((int(bool(plz and postcode!=plz)),name_rank(city,locality),
+                name_rank(street,requested),0 if number==hnr else 1 if number.startswith(hnr) else 2)
+               for requested,locality,hnr,plz in candidates)
+
+def rank_houses(items,candidates,limit):
+    # Stable ties preserve source priority, then original query order.
+    return sorted(items,key=lambda item:(house_rank(item,candidates),
+                 item.get("address_inventory")=="osm"))[:limit]
+
 def suggest_osm_houses(conn,candidates,existing,limit,*,alias=False,place=False):
     from .address_text import search_text_with_osm
-    numbers={n for _,_,n,_ in candidates}
-    # Leave existing results first for equal relevance; exact numbers outrank prefixes.
-    if len(existing)>=limit and all(exact_number(item["text"],numbers) for item in existing):
+    # Skip enrichment only when every slot is already an exact text match.
+    if len(existing)>=limit and all(house_rank(item,candidates)==(0,0,0,0) for item in existing):
         return existing
     seen={key(item["text"]) for item in existing}
     extra=[]
     checked=0
     for road,city,number,plz in candidates:
-        rows=conn.execute(OSM_PLACE_HOUSES if place else OSM_ALIAS_HOUSES if alias else OSM_HOUSES,dict(street=prefix(road),city=prefix(city),
-                          number=prefix(number),number_exact=number,plz=plz)).fetchall()
+        national=place and not city and not plz
+        sql=OSM_PLACE_NATIONAL_HOUSES if national else OSM_PLACE_HOUSES if place else OSM_ALIAS_HOUSES if alias else OSM_HOUSES
+        params=dict(street=prefix(road),city=prefix(city),number=prefix(number),number_exact=number,plz=plz,street_exact=key(road))
+        rows=conn.execute(sql,params).fetchall()
         for row in rows:
+            source_plz=row.get("source_plz") if national else None
+            display_plz=plz or (source_plz if source_plz and re.fullmatch(r"[0-9]{5}",source_plz) else None)
             text=f"{row['strasse']} {row['hnr']}{row['suffix']}, " + (
-                 f"{plz} {row['ort']}" if plz else row["ort"])
+                 f"{display_plz} {row['ort']}" if display_plz else row["ort"])
             k=key(text)
             if k in seen:
                 continue
@@ -661,8 +735,7 @@ def suggest_osm_houses(conn,candidates,existing,limit,*,alias=False,place=False)
                 break
         if checked>=12 or len(extra)>=limit:
             break
-    return (sorted(existing+extra,key=lambda item: not exact_number(item["text"],numbers))[:limit]
-            if extra else existing)
+    return rank_houses(existing+extra,candidates,limit)
 
 def suggest(conn,query,limit=6):
     existing=suggest_existing(conn,query,limit)
@@ -672,6 +745,8 @@ def suggest(conn,query,limit=6):
     candidates=osm_house_candidates(query)
     if not candidates:
         return existing
+    limit=max(1,min(6,limit))
+    existing=rank_houses(existing,candidates,limit)
     ready=conn.execute("""SELECT count(*)=2 AS osm_suggest_ready FROM pg_index
         WHERE indexrelid IN (to_regclass(%s),to_regclass(%s))
           AND indisvalid AND indisready""",OSM_SUGGEST_INDEXES).fetchone()
@@ -688,11 +763,10 @@ def suggest(conn,query,limit=6):
             direct=suggest_osm_houses(conn,candidates,existing,max(1,min(6,limit)))
     except QueryCanceled:
         return existing
-    # Require a locality prefix; do not broaden nationwide street-only queries.
+    # Missing-city aliases still require a municipality prefix. The smaller
+    # addr:place reference supports an independent, indexed national lookup.
     alias_candidates=[c for c in candidates if len(key(c[1]))>=3]
-    if not alias_candidates:
-        return direct
-    if alias_suggestions_ready(conn):
+    if alias_candidates and alias_suggestions_ready(conn):
         try:
             with conn.transaction():
                 direct=suggest_osm_houses(conn,alias_candidates,direct,max(1,min(6,limit)),alias=True)
@@ -700,9 +774,14 @@ def suggest(conn,query,limit=6):
             return direct
     if not place_suggestions_ready(conn):
         return direct
+    place_candidates=list(alias_candidates)
+    if any(not c[1] and not c[3] for c in candidates) and national_place_suggestions_ready(conn):
+        place_candidates.extend(c for c in candidates if not c[1] and not c[3])
+    if not place_candidates:
+        return direct
     try:
         with conn.transaction():
-            return suggest_osm_houses(conn,alias_candidates,direct,max(1,min(6,limit)),place=True)
+            return suggest_osm_houses(conn,place_candidates,direct,limit,place=True)
     except QueryCanceled:
         return direct
 
