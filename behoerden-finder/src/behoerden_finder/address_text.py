@@ -5,7 +5,7 @@ import re
 from itertools import product
 from .address_search import search
 from .address_search_osm import (available as osm_available, search_osm,
-                                 alias_available, search_osm_alias)
+                                 alias_available, search_osm_alias, place_available, search_osm_place)
 
 STREET = re.compile(r"^(.+?)\s+([0-9]+)\s*([A-Za-z]?)$")
 CITY = re.compile(r"^(?:(\d{5})\s+)?(.+)$")
@@ -98,7 +98,7 @@ def _lookup_candidates(conn,candidates,method,lookup):
         unresolved |= bool(result["unresolved_postal_candidates"])
         for item in result["matches"]:
             matches[(item["bundesland"],item["source_id"],item.get("quellregion",""))]=dict(
-                item,street_match_method=method)
+                item,**({"place_match_method":method} if item.get("address_designator")=="addr:place" else {"street_match_method":method}))
     items=[matches[k] for k in sorted(matches)]
     status=("unique_match" if len(items)==1 and not unresolved else
             "ambiguous_match" if items else "postal_unresolved" if unresolved else "no_match")
@@ -143,12 +143,21 @@ def search_text_with_osm(conn,text):
     supplementary=search_text(conn,text,lookup=search_osm)
     supplementary["fallback_inventory"]="osm"
     # An inferred geographic name must not override even a rejected OSM source candidate.
-    if (supplementary["status"]!="no_match" or supplementary["examined"]!=0
-            or not alias_available(conn)):
+    if supplementary["status"]!="no_match" or supplementary["examined"]!=0:
         return supplementary
-    alias=search_text(conn,text,lookup=search_osm_alias)
-    alias["fallback_inventory"]="osm"
-    return alias
+    if alias_available(conn):
+        alias=search_text(conn,text,lookup=search_osm_alias)
+        alias["fallback_inventory"]="osm"
+        if alias["status"]!="no_match" or alias["examined"]!=0:
+            return alias
+        supplementary=alias
+    if not place_available(conn):
+        return supplementary
+    # A place designation is not a street: do not expand street-type suffixes.
+    candidates=parse_candidates(text)
+    result=_lookup_candidates(conn,candidates,"exact",search_osm_place)
+    result.update(parsed_candidates=candidates,fallback_inventory="osm")
+    return result
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)

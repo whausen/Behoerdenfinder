@@ -548,6 +548,35 @@ WHERE {db_key("a.street_key")} LIKE %(street)s
 ORDER BY number_rank,strasse,ort,hnr,suffix LIMIT 12
 """
 
+OSM_PLACE_HOUSES = f"""
+SELECT DISTINCT a.lookup_city AS ort,o.addr_place AS strasse,o.hausnummer AS hnr,
+       coalesce(o.hausnummerzusatz,'') AS suffix,
+       CASE WHEN lower(o.hausnummer||coalesce(o.hausnummerzusatz,''))=%(number_exact)s
+            THEN 0 ELSE 1 END AS number_rank
+FROM behoerden.adressen_osm_place_current a
+JOIN behoerden.adressen_osm o USING (source_id,quellregion)
+WHERE {db_key("a.place_key")} LIKE %(street)s
+  AND {db_key("a.lookup_city")} LIKE %(city)s
+  AND lower(o.hausnummer||coalesce(o.hausnummerzusatz,'')) LIKE %(number)s
+  AND o.strasse IS NULL AND o.addr_place IS NOT NULL
+  AND (%(plz)s::text IS NULL OR o.plz=%(plz)s OR o.plz IS NULL)
+ORDER BY number_rank,strasse,ort,hnr,suffix LIMIT 12
+"""
+
+def prepare_osm_place(conn):
+    conn.execute("SELECT pg_advisory_xact_lock(hashtext('adressen_osm_place_enrichment'))")
+    conn.execute(f"""CREATE INDEX IF NOT EXISTS adressen_osm_place_suggest_city_idx
+        ON behoerden.adressen_osm_place_ref (({db_key("lookup_city")}) text_pattern_ops,
+                       ({db_key("place_key")}) text_pattern_ops)""")
+    conn.execute("ANALYZE behoerden.adressen_osm_place_ref")
+
+def place_suggestions_ready(conn):
+    row=conn.execute("""SELECT to_regclass('behoerden.adressen_osm_place_current') IS NOT NULL
+        AND EXISTS(SELECT 1 FROM pg_index WHERE indexrelid=
+          to_regclass('behoerden.adressen_osm_place_suggest_city_idx')
+          AND indisvalid AND indisready) AS place_ready""").fetchone()
+    return bool(row and row.get("place_ready") is True)
+
 def prepare_osm_locality(conn):
     conn.execute("SELECT pg_advisory_xact_lock(hashtext('adressen_osm_locality_enrichment'))")
     conn.execute(f"""CREATE INDEX IF NOT EXISTS adressen_osm_locality_suggest_city_idx
@@ -589,7 +618,7 @@ def exact_number(text, numbers):
     m=NUMBER.fullmatch(text.split(",",1)[0].strip())
     return bool(m and (m[2]+m[3]).lower() in numbers)
 
-def suggest_osm_houses(conn,candidates,existing,limit,*,alias=False):
+def suggest_osm_houses(conn,candidates,existing,limit,*,alias=False,place=False):
     from .address_text import search_text_with_osm
     numbers={n for _,_,n,_ in candidates}
     # Leave existing results first for equal relevance; exact numbers outrank prefixes.
@@ -599,7 +628,7 @@ def suggest_osm_houses(conn,candidates,existing,limit,*,alias=False):
     extra=[]
     checked=0
     for road,city,number,plz in candidates:
-        rows=conn.execute(OSM_ALIAS_HOUSES if alias else OSM_HOUSES,dict(street=prefix(road),city=prefix(city),
+        rows=conn.execute(OSM_PLACE_HOUSES if place else OSM_ALIAS_HOUSES if alias else OSM_HOUSES,dict(street=prefix(road),city=prefix(city),
                           number=prefix(number),number_exact=number,plz=plz)).fetchall()
         for row in rows:
             text=f"{row['strasse']} {row['hnr']}{row['suffix']}, " + (
@@ -615,11 +644,14 @@ def suggest_osm_houses(conn,candidates,existing,limit,*,alias=False):
             if hit["status"]=="unique_match" and len(hit["matches"])==1:
                 match=hit["matches"][0]
                 is_alias=match.get("ort_method")=="vg25_municipality_search_alias"
-                if match.get("address_inventory")=="osm" and is_alias==alias:
-                    item=dict(text=text,label=text+" · OSM"+(" · Gemeinde (VG25)" if alias else ""),
+                is_place=match.get("address_designator")=="addr:place"
+                if match.get("address_inventory")=="osm" and is_place==place and (place or is_alias==alias):
+                    item=dict(text=text,label=text+" · OSM"+(" · Ortsbezeichnung" if place else "")+(" · Gemeinde (VG25)" if is_alias else ""),
                               genauigkeit="hausnummer",address_inventory="osm",
                               attribution=match["attribution"],license=match["lizenz"])
-                    if alias:
+                    if place:
+                        item.update(address_designator="addr:place")
+                    if is_alias:
                         item.update(ort_method=match["ort_method"],ort_source="BKG VG25",
                                     ort_postal_authoritative=False,
                                     ort_license=match.get("ort_license"),
@@ -658,11 +690,19 @@ def suggest(conn,query,limit=6):
         return existing
     # Require a locality prefix; do not broaden nationwide street-only queries.
     alias_candidates=[c for c in candidates if len(key(c[1]))>=3]
-    if not alias_candidates or not alias_suggestions_ready(conn):
+    if not alias_candidates:
+        return direct
+    if alias_suggestions_ready(conn):
+        try:
+            with conn.transaction():
+                direct=suggest_osm_houses(conn,alias_candidates,direct,max(1,min(6,limit)),alias=True)
+        except QueryCanceled:
+            return direct
+    if not place_suggestions_ready(conn):
         return direct
     try:
         with conn.transaction():
-            return suggest_osm_houses(conn,alias_candidates,direct,max(1,min(6,limit)),alias=True)
+            return suggest_osm_houses(conn,alias_candidates,direct,max(1,min(6,limit)),place=True)
     except QueryCanceled:
         return direct
 
@@ -676,9 +716,14 @@ def main():
     mode.add_argument("--prepare-fuzzy",action="store_true")
     mode.add_argument("--prepare-osm",action="store_true")
     mode.add_argument("--prepare-osm-locality",action="store_true")
+    mode.add_argument("--prepare-osm-place",action="store_true")
     args=parser.parse_args()
     from behoerden_resolver.db import connect
     with connect(args.dsn) as conn:
+        if args.prepare_osm_place:
+            prepare_osm_place(conn)
+            print("Separater OSM-Place-Suchindex bereit",flush=True)
+            return
         if args.prepare_osm_locality:
             prepare_osm_locality(conn)
             print("Separater OSM-Ortsreferenzindex bereit",flush=True)

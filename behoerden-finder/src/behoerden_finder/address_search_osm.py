@@ -85,6 +85,47 @@ def alias_available(conn):
     """).fetchone()["ready"]
 
 
+# Queried only after all regular street-address inventories have been exhausted.
+# The separate current view is snapshot-bound and retains ambiguous text keys.
+PLACE_SQL = """
+WITH candidates AS MATERIALIZED (
+ SELECT o.*, i.metadata, a.lookup_city, a.locality_class,
+        a.municipality_name, a.vg25_run_id,
+        a.ags AS alias_ags, a.ars AS alias_ars,
+        v.manifest->'source'->>'license' AS ort_license,
+        v.manifest->'source'->>'attribution' AS ort_attribution
+ FROM behoerden.adressen_osm_place_current a
+ JOIN behoerden.adressen_osm o USING (source_id,quellregion)
+ JOIN behoerden.adressen_osm_import i USING (quellregion)
+ JOIN behoerden.import_runs v ON v.run_id::text=a.vg25_run_id AND v.source_id='vg25_gem'
+ WHERE lower(btrim(a.lookup_city))=lower(%(ort)s)
+   AND a.place_key=lower(%(strasse)s)
+   AND a.house_number=%(hnr)s
+   AND (%(suffix)s::text IS NULL OR a.suffix_key=lower(%(suffix)s))
+   AND o.strasse IS NULL AND o.addr_place IS NOT NULL
+ ORDER BY o.quellregion,o.source_id LIMIT 1001
+)
+""" + SQL[SQL.index("SELECT o.quellregion,"):].replace(
+    "o.osm_id,o.ort,o.strasse",
+    "o.osm_id,o.lookup_city AS ort,o.ort AS source_ort,o.strasse,o.addr_place,"
+    "o.locality_class,o.municipality_name,o.vg25_run_id AS locality_vg25_run_id,"
+    "o.alias_ags,o.alias_ars,o.ort_license,o.ort_attribution"
+)
+
+def place_available(conn):
+    if conn is None:
+        return False
+    row=conn.execute("""
+        SELECT to_regclass('behoerden.adressen_osm_place_current') IS NOT NULL AS place_ready
+    """).fetchone()
+    return bool(row and row.get("place_ready") is True)
+
+
+def search_osm_place(conn, ort, strasse, hausnummer, suffix=None, plz=None):
+    # The parser's designator slot is named strasse; here it refers to addr:place.
+    return _search(conn, ort, strasse, hausnummer, suffix, plz, alias=False, place=True)
+
+
 def search_osm(conn, ort, strasse, hausnummer, suffix=None, plz=None):
     return _search(conn, ort, strasse, hausnummer, suffix, plz, alias=False)
 
@@ -93,14 +134,14 @@ def search_osm_alias(conn, ort, strasse, hausnummer, suffix=None, plz=None):
     return _search(conn, ort, strasse, hausnummer, suffix, plz, alias=True)
 
 
-def _search(conn, ort, strasse, hausnummer, suffix, plz, *, alias):
+def _search(conn, ort, strasse, hausnummer, suffix, plz, *, alias, place=False):
     ort,strasse,hausnummer=(s.strip() for s in (ort,strasse,hausnummer))
     if not all(s and len(s)<=250 for s in (ort,strasse,hausnummer)):
         raise ValueError("Ort, Straße und Hausnummer müssen angegeben werden")
     if suffix is not None:
         suffix=suffix.strip()
     plz=normalize_source_plz(plz)
-    rows=conn.execute(ALIAS_SQL if alias else SQL,dict(ort=ort,strasse=strasse,hnr=hausnummer,suffix=suffix)).fetchall()
+    rows=conn.execute(PLACE_SQL if place else ALIAS_SQL if alias else SQL,dict(ort=ort,strasse=strasse,hnr=hausnummer,suffix=suffix)).fetchall()
     if len(rows)>1000:
         return dict(status="too_many_candidates",matches=[],examined_at_least=1001)
     # Same OSM identity may appear in several extracts. Only collapse copies
@@ -123,7 +164,7 @@ def _search(conn, ort, strasse, hausnummer, suffix, plz, *, alias):
         if item["lizenz"]!="ODbL-1.0":
             raise ValueError("Unexpected OSM address license")
         if (not item["ags"] or not item["ars"] or
-                (alias and (item["ags"] != item["alias_ags"] or item["ars"] != item["alias_ars"]))):
+                ((alias or place) and (item["ags"] != item["alias_ags"] or item["ars"] != item["alias_ars"]))):
             return dict(status="ambiguous_match",matches=[],examined=len(rows),
                         unresolved_postal_candidates=0,unresolved_admin=True)
         postal=resolve_postcode(conn,item["lon"],item["lat"],item["source_plz"])
@@ -140,11 +181,19 @@ def _search(conn, ort, strasse, hausnummer, suffix, plz, *, alias):
         item.update(postal=postal,address_inventory="osm",authoritative=False,
                     ags_method="vg25_spatial_unique",ars_method="vg25_spatial_unique",
                     ort_method="osm_address_tag",strasse_method="osm_address_tag")
-        if alias:
+        if place:
+            item.update(address_designator="addr:place",place_method="osm_addr_place_tag",
+                        strasse_method=None)
+            if item.get("locality_class")=="source_city":
+                # VG25 establishes administrative location, not the source city name.
+                item.pop("ort_license",None)
+                item.pop("ort_attribution",None)
+        if alias or (place and item.get("locality_class")=="geographic_municipality"):
             # Explicitly distinguish the geographic alias from a postal locality.
             item.update(ort_method="vg25_municipality_search_alias",
                         ort_source="BKG VG25", ort_postal_authoritative=False,
                         source_ort=None)
+        if alias or place:
             item.pop("alias_ags")
             item.pop("alias_ars")
         matches.append(item)

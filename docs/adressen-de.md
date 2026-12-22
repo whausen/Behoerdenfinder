@@ -314,3 +314,17 @@ python scripts/adressen/enrich_osm_places.py \
 ```
 
 Der geprüfte Datenstand umfasst 198.688 Referenzobjekte, 194.503 verschiedene Textschlüssel und 3.503 mehrdeutige Textschlüssel (7.688 Objekte). Vor transaktionalem Schreiben werden beide Auditberichte reproduziert und die Datenstände sowie die Zählungen abgeglichen.
+
+
+#### Integration der Place-Referenz in die lokale Suche
+
+Nach der bestehenden Landes-, direkten OSM-Straßen- und geografischen OSM-Straßensuche werden nur bei fehlenden Kandidaten vollständige Adressen anhand der separaten `addr:place`-Referenz geprüft. Der Place-Name wird exakt verglichen (Groß-/Kleinschreibung ignoriert), nicht mit Straßenabkürzungsregeln verändert. `strasse` bleibt null; `addr_place`, `address_designator=addr:place`, `place_method` und die Ortsherkunft bleiben separat im Ergebnis. Die Anzeige verwendet die Adressbezeichnung und Hausnummer, ohne einen Straßennamen zu erfinden. Mehrdeutige Identitäten, administrative Konflikte und ungeklärte PLZ bleiben Ablehnungsgründe. Kein Überschreiben bereits untersuchter höherpriorer Adresskandidaten.
+
+Vorschläge mit Hausnummer und Ortspräfix verwenden einen separaten Index und werden gegen dieselbe finale Suche verifiziert. Keine bundesweite Place-Präfixsuche ohne Ortsangabe und keine Place-only-Suche ohne Hausnummer in diesem Schritt.
+
+```bash
+python -m behoerden_finder.address_suggest --prepare-osm-place
+python scripts/adressen/smoke_osm_places.py --sample 40
+```
+
+Der lesende Smoke-Test sucht nach realen Beispielen für beide Ortsherkunftsklassen und prüft einen mehrdeutigen Schlüssel. Höherpriorisierte Treffer werden bei der Beispielsuchauswahl übersprungen; bei ausbleibendem Beispiel kann die Stichprobe erhöht werden.

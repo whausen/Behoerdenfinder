@@ -418,6 +418,10 @@ async function zeige(d) {
     if (ad.address_inventory === "osm") {
       info("Adressherkunft", "OpenStreetMap · ergänzende, nicht amtliche Adresse");
       info("OSM-Objekt", ad.source_id);
+      if (ad.address_designator === "addr:place") {
+        info("Adressbezeichnung", ad.addr_place);
+        info("Adressbezeichnungsmethode", "OSM addr:place (keine Straßenbezeichnung)");
+      }
       info("Adresspunkt-Methode", ad.geometry_method);
     }
     if (ad.ort_method === "vg25_municipality_search_alias") {

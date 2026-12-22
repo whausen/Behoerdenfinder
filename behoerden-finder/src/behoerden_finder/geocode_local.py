@@ -56,7 +56,7 @@ class LocalAddressGeocoder:
             raise GeocodingError("Lokale Adresssuche: "+result["status"]+
                                  ". Bitte eine eindeutige vollständige Adresse angeben.")
         m=result["matches"][0]
-        street=" ".join(str(x) for x in (m["strasse"],m["hausnummer"],m.get("hausnummerzusatz")) if x)
+        street=" ".join(str(x) for x in (m.get("addr_place") if m.get("address_designator")=="addr:place" else m["strasse"],m["hausnummer"],m.get("hausnummerzusatz")) if x)
         place=" ".join(str(x) for x in (m["postal"]["plz"],m["ort"]) if x)
         if m.get("ort_method") == "vg25_municipality_search_alias":
             place += " (Gemeinde)"
