@@ -283,3 +283,17 @@ After creating the current municipality alias view, run `python -m behoerden_fin
 ### OSM `addr:place` diagnostic
 
 Run `python scripts/adressen/audit_osm_places.py --audit /path/to/quality-osm-localities.json --output /path/to/quality-osm-places.json` after the locality audit. The read-only diagnostic repeats the audited canonical identity and VG25 assignment checks and verifies the source snapshots and counts before counting street-less objects with `addr:place`. It distinguishes nonstandard numbers, unresolved municipalities, source `addr:city`, and geographic municipality aliases; reports where place equals or differs from the lookup city, source postcode availability, and nationwide exact-text-key ambiguity without using the postcode or state in the key. It neither converts `addr:place` into `addr:street` nor fills source postal city fields. Unique text keys are not proof of unique real-world addresses or additional addresses absent from the Landesbestand. No persistent data or search behavior is changed. The results guide a subsequent separately indexed, lower-priority place-address lookup.
+
+
+### Administrative Namenszusätze im Landesbestand
+
+`scripts/adressen/enrich_city_aliases.py` ermittelt bundesweit separat gespeicherte Suchnamen, wenn der Namensbestandteil vor dem ersten Komma exakt dem VG25-Gemeindenamen desselben AGS entspricht und alle nachfolgenden Zusätze in der geprüften Titelliste stehen. Keine pauschale Komma-Entfernung, keine Änderung von Originaladressdaten oder postalischen Ortsangaben. Der Bericht weist alle Ausnahmen aus. Die aktuelle Sicht `behoerden.adressen_de_city_alias_current` prüft den jeweiligen Landesimport und VG25-Lauf; nach Änderungen muss die Referenz erneut erzeugt werden. Der Aufbau allein aktiviert noch keine Suche oder Autovervollständigung.
+
+Beispiel für den geprüften Datenstand vom 22.12.2026 (436 Aliase, 2.502.669 Adresspunkte):
+
+```bash
+python scripts/adressen/enrich_city_aliases.py --expected-aliases 436 \
+  --expected-addresses 2502669 --output quality-city-aliases.json --apply
+```
+
+Ohne `--apply` bleibt die Prüfung vollständig lesend. Bei neuen Datenständen zunächst die geänderten Kandidatenzahlen und Ausnahmen prüfen.
