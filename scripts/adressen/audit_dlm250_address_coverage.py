@@ -142,15 +142,8 @@ def coverage(conn, inventory, previous):
     return result
 
 
-def main():
-    parser=argparse.ArgumentParser(description=__doc__)
-    for name in ("import-dir","matching-dir","reference-audit-dir","output-dir"):
-        parser.add_argument("--"+name,type=Path,required=True)
-    parser.add_argument("--expected-A",type=int,required=True,dest="expected_a")
-    parser.add_argument("--expected-additional",type=int,required=True)
-    parser.add_argument("--dsn")
-    a=parser.parse_args()
-    a.output_dir.mkdir(parents=True,exist_ok=False)
+def reproduce(conn, a):
+    """Reproduce the audited temporary stages in the caller's transaction."""
     ip,mp=a.import_dir/"quality-dlm250.json",a.matching_dir/"quality-district-matches.json"
     dp,op=a.import_dir/"gn250-dlm250-review.jsonl",a.matching_dir/"gn250-osm-matches.jsonl"
     ap=a.reference_audit_dir/"quality-dlm250-reference.json"
@@ -163,41 +156,55 @@ def main():
         and prior["candidate_sha256"]==hashes[cp]
         and sorted(prior["input_sha256"].values())==sorted(hashes[p] for p in (ip,mp,dp,op)),
         "Input audit files or checksums incompatible")
+    computed,ref,runs=compute(conn,a.output_dir,i,m,read_rows(dp),read_rows(op))
+    require(Counter(r["status"] for r in computed)==prior["classes"]
+            and ref==prior["vg25_reference"] and runs==prior["vg25_runs"],
+            "Recomputed DLM audit summary changed")
+    selected=verify_audit(read_rows(cp),computed,a.expected_additional)
+    print(f"Zusätzliche DLM-Flächen validiert: {len(selected)}",flush=True)
+    stage(conn,selected)
+    # load_reference builds its own VG25 temp table and existing class-A indexes.
+    conn.execute("DROP TABLE pg_temp.address_admin_ref")
+    refid,old,land_sources,osm_sources=load_reference(conn,a.expected_a)
+    require(refid==hashes[mp] and old["gn250_source_sha256"]==prior["gn_shape_sha256"]
+        and old["vg25_run_id"]==runs[0]["run_id"], "Existing A reference is incompatible")
+    land=coverage(conn,"land",old["coverage"]["land"])
+    osm=coverage(conn,"osm",old["coverage"]["osm"])
+    require(all(sha256(p)==h for p,h in hashes.items()),"Input changed during audit")
+    report=dict(status="audited",generated_at=datetime.now(timezone.utc).isoformat(),
+        input_sha256={str(p):h for p,h in hashes.items()},reference_id=refid,
+        dlm_sha256=prior["dlm_sha256"],gn_csv_sha256=prior["gn_csv_sha256"],
+        vg25_run_id=runs[0]["run_id"],land_sources=land_sources,osm_sources=osm_sources,
+        existing_A=a.expected_a,additional_candidates=len(selected),coverage={"land":land,"osm":osm},
+        source_tables_unchanged=True,search_integration=False,
+        notes=["Every address touching an existing class-A polygon is protected, including ambiguous/boundary hits.",
+               "Only the 4368 (snapshot-specific) accepted additional candidates are compared, not all DLM geometries.",
+               "Raw searchability checks only nonempty number and street/place; not proof of unique textual search.",
+               "Source records and OSM identities are separate counts, not deduplicated postal addresses.",
+               "DLM settlement extent is not an administrative or postal boundary."])
+    return report, hashes
+
+
+def main():
+    parser=argparse.ArgumentParser(description=__doc__)
+    for name in ("import-dir","matching-dir","reference-audit-dir","output-dir"):
+        parser.add_argument("--"+name,type=Path,required=True)
+    parser.add_argument("--expected-A",type=int,required=True,dest="expected_a")
+    parser.add_argument("--expected-additional",type=int,required=True)
+    parser.add_argument("--dsn")
+    a=parser.parse_args()
+    a.output_dir.mkdir(parents=True,exist_ok=False)
     from behoerden_resolver.db import connect
     conn=connect(a.dsn)
     try:
         conn.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")
-        computed,ref,runs=compute(conn,a.output_dir,i,m,read_rows(dp),read_rows(op))
-        require(Counter(r["status"] for r in computed)==prior["classes"]
-                and ref==prior["vg25_reference"] and runs==prior["vg25_runs"],
-                "Recomputed DLM audit summary changed")
-        selected=verify_audit(read_rows(cp),computed,a.expected_additional)
-        print(f"Zusätzliche DLM-Flächen validiert: {len(selected)}",flush=True)
-        stage(conn,selected)
-        # load_reference builds its own VG25 temp table and existing class-A indexes.
-        conn.execute("DROP TABLE pg_temp.address_admin_ref")
-        refid,old,land_sources,osm_sources=load_reference(conn,a.expected_a)
-        require(refid==hashes[mp] and old["gn250_source_sha256"]==prior["gn_shape_sha256"]
-            and old["vg25_run_id"]==runs[0]["run_id"], "Existing A reference is incompatible")
-        land=coverage(conn,"land",old["coverage"]["land"])
-        osm=coverage(conn,"osm",old["coverage"]["osm"])
-        require(all(sha256(p)==h for p,h in hashes.items()),"Input changed during audit")
-        report=dict(status="audited",generated_at=datetime.now(timezone.utc).isoformat(),
-            input_sha256={str(p):h for p,h in hashes.items()},reference_id=refid,
-            dlm_sha256=prior["dlm_sha256"],gn_csv_sha256=prior["gn_csv_sha256"],
-            vg25_run_id=runs[0]["run_id"],land_sources=land_sources,osm_sources=osm_sources,
-            existing_A=a.expected_a,additional_candidates=len(selected),coverage={"land":land,"osm":osm},
-            source_tables_unchanged=True,search_integration=False,
-            notes=["Every address touching an existing class-A polygon is protected, including ambiguous/boundary hits.",
-                   "Only the 4368 (snapshot-specific) accepted additional candidates are compared, not all DLM geometries.",
-                   "Raw searchability checks only nonempty number and street/place; not proof of unique textual search.",
-                   "Source records and OSM identities are separate counts, not deduplicated postal addresses.",
-                   "DLM settlement extent is not an administrative or postal boundary."])
+        report, _ = reproduce(conn,a)
     finally:
         conn.rollback()
         conn.close()
     write_json(a.output_dir/"quality-dlm250-address-coverage.json",report)
     print("Bericht:",a.output_dir/"quality-dlm250-address-coverage.json",flush=True)
+
 
 
 if __name__=="__main__":
