@@ -44,7 +44,7 @@ Ergebnisse:
 
 ```bash
 python -u scripts/adressen/download_gn_de.py \
-  --output-dir /path/to/new/gn-de --page-size 1000
+  --output-dir /path/to/new/gn-de --page-size 1000 --allow-page-number-matched
 ```
 
 Quelle: https://sgx.geodatenzentrum.de/wfs_gnde
@@ -60,6 +60,17 @@ Jede Seite wird hinsichtlich Anzahl, FeatureType und GML-ID validiert.
 Wiederholte IDs, fehlende Seiten, nicht numerische Gesamtzahlen oder
 geänderte Objektzahlen führen zum Abbruch. Die letzte Seite wird
 zusätzlich auf stabile ID-Reihenfolge geprüft.
+
+Kompatibilitätsmodus (explizit `--allow-page-number-matched`): Beim
+GN-DE-Abruf von gn:Ags am 23.12.2026 meldete hits 11.322 Objekte,
+die erste Ergebnisseite jedoch numberMatched=numberReturned=1000.
+In diesem Modus ist ein vom hits-Gesamtwert abweichendes numberMatched
+nur zulässig, wenn es exakt numberReturned entspricht. Die Originalwerte
+und die Abweichung werden im Manifest protokolliert. Bei betroffenen
+FeatureTypes muss zusätzlich ein Abruf am ersten Offset hinter der
+Sollmenge leer sein. Doppelte IDs, falsche Seitengrößen und Änderungen
+der hits-Gesamtwerte bleiben Abbruchgründe. Ohne Option gilt weiterhin
+die strikte ursprüngliche Prüfung.
 
 manifest.json hat erst nach allen Prüfungen status=count_verified.
 Das bedeutet überprüfte Objektzahlen und eindeutige IDs, keine garantierte
