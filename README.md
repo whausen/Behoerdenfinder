@@ -1,8 +1,8 @@
 # LeBeZi – Behörden-Zuständigkeitsfinder
 
-LeBeZi verbindet ein frei formuliertes Bürgeranliegen mit einem Standort und sucht die passende Behörde. Die finale Hackathon-Anwendung besteht aus einer **Webapp mit Python-Backend**, einer **CLI**, einem **Leistungs-Matcher** und einem **räumlichen Resolver**. Stand: 14. November 2026.
+LeBeZi verbindet ein frei formuliertes Bürgeranliegen mit einem Standort und sucht die passende Behörde. Die finale Hackathon-Anwendung besteht aus einer **Webapp mit Python-Backend**, einer **CLI**, einem **Leistungs-Matcher** und einem **räumlichen Resolver**. Ursprung: Hackathon am 14. November 2026. **DEV-Version 0.7.0 (23.12.2026) – [Release-Hinweise](docs/dev-0.7.0.md).**
 
-Die Oberfläche bietet Adresssuche mit Nominatim oder Photon, eine interaktive Karte mit Zuständigkeitsflächen, Kontaktdaten und Öffnungszeiten sowie Leistungsinformationen wie erforderliche Unterlagen, Kosten, Fristen und Online-Dienste, soweit die Quellen diese enthalten. Das Erscheinungsbild orientiert sich an der GDI-DE-Übungsaufgabe.
+Die Oberfläche bietet Adresssuche mit Nominatim, Photon oder optional dem eigenen bundesweiten lokalen Geocoder, eine interaktive Karte mit Zuständigkeitsflächen, Kontaktdaten und Öffnungszeiten sowie Leistungsinformationen wie erforderliche Unterlagen, Kosten, Fristen und Online-Dienste, soweit die Quellen diese enthalten. Das Erscheinungsbild orientiert sich an der GDI-DE-Übungsaufgabe.
 
 > Das Projekt ist ein lokal betriebener Prototyp. Die 36 Behördenkategorien haben unterschiedliche Datenabdeckung. Ein naher Standort, eine redaktionelle Kategoriezuordnung und ein belegter Flächentreffer sind unterschiedliche Ergebnisse; eine verbindliche Zuständigkeitsauskunft für jeden Einzelfall ist damit nicht garantiert.
 
@@ -112,11 +112,11 @@ Die Beispielanfragen illustrieren die Bedienung; die Ergebnisse hängen vom Date
 ## Wie die Suche arbeitet
 
 1. Der Matcher sucht Leistungen im lokal importierten FIM-Katalog über Elasticsearch BM25 und optional E5-Embeddings. PVOG/JZuFi ergänzt belegte Beziehungen zwischen Leistungen und Organisationen. Der Finder ergänzt einen redaktionellen Fallkatalog und Themenregeln; diese sind fachliche Heuristiken.
-2. Nominatim oder Photon übersetzt die Adresse in WGS84-Koordinaten. Bereits gewählte Koordinaten können direkt übergeben werden.
+2. Nominatim, Photon oder der optionale lokale Geocoder übersetzt die Adresse in WGS84-Koordinaten. Der lokale Geocoder priorisiert amtliche Landesadressdaten und ergänzt sie mit getrennten OSM- und geografischen Suchreferenzen. Bereits gewählte Koordinaten können direkt übergeben werden.
 3. Der Resolver sucht Fachzuständigkeitsflächen per WFS und/oder PostGIS. Explizite gesetzliche Zuordnungen auf vorhandene Verwaltungsflächen können ergänzen. Erst danach kommen als solche gekennzeichnete nahe Behördenstandorte in Betracht.
 4. Das Web-Backend ergänzt Kontaktinformationen, Öffnungszeiten, Online-Dienste und vorhandene Leistungsbeschreibungen. Das Herkunftsland eines Leistungstextes kann vom gesuchten Standort abweichen.
 
-Die vorhandene Python-Pipeline kann aus weiteren Integrationen aufgerufen werden. **Ein MCP-Server ist in diesem Repository nicht enthalten.** Eine gesonderte MCP-Umsetzung gehört nicht zum hier dokumentierten Quellstand.
+Die vorhandene Python-Pipeline kann aus weiteren Integrationen aufgerufen werden. Der [MCP-Server](mcp/README.md) ist Bestandteil dieses Repositories. Seine Freitext-Geocodierung bietet weiterhin Nominatim und Photon; der neue lokale Geocoder ist in der Webanwendung und ihrer Adress-API integriert.
 
 ## Konfiguration und Datenhaltung
 

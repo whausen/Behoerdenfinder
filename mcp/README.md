@@ -117,3 +117,11 @@ Grünes Kennzeichen Nominatim bzw. Photon am Anfrageort und im Ausgangspunkt-Pop
 ## DEV 0.3.17 – Behördenart
 
 Behördenart oberhalb des Anfrageorts sichtbar, Klassifikationsquelle in den technischen Angaben. Bei nicht ermittelter Kategorie entsprechender Hinweis. Keine Änderung der fachlichen oder räumlichen Zuordnungslogik.
+
+## DEV 0.7.0 (23.12.2026) – Bundesweiter lokaler Geocoder
+
+Die Version kennzeichnet den gemeinsamen DEV-Quellstand. Die neue A/S-Adresssuche
+ist in der Webanwendung und lokalen Adress-API integriert. Der MCP-Parameter
+`geocoder` bietet weiterhin Nominatim und Photon; die MCP-Karte übernimmt die
+Funktionalität von v0.6.1 unter einer neuen Ressourcen-URI. Bestehende
+Ressourcen-URIs bleiben verfügbar. Siehe [Release-Hinweise](../docs/dev-0.7.0.md).

@@ -136,7 +136,7 @@ class App:
             info = dataset_info()
             if info:
                 result["finanzamtsgebiete_de"] = info
-        result["version"] = "0.6.1"
+        result["version"] = "0.7.0"
         return 200, decorate(result)
 
     def abgleich(self, payload: dict) -> tuple[int, dict]:

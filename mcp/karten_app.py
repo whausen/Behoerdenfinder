@@ -266,3 +266,10 @@ apps.add_html_resource(MAP060_RESOURCE_URI,(Path(__file__).parent / "ui" / "kart
 
 MAP061_RESOURCE_URI = "ui://behoerdenfinder/v061/karte.html"
 apps.add_html_resource(MAP061_RESOURCE_URI,(Path(__file__).parent / "ui" / "karte061.html").read_text(encoding="utf-8"),title="Behördenfinder DEV – Adressdatenbestand",csp=ResourceCsp(resource_domains=["https://sgx.geodatenzentrum.de"],connect_domains=["https://sgx.geodatenzentrum.de"]),prefers_border=True)
+
+# v0.7.0 has no map functionality changes. Reuse the versioned v0.6.1
+# bundle with a new resource URI and release label; keep older URI immutable.
+MAP070_RESOURCE_URI = "ui://behoerdenfinder/v070/karte.html"
+_map070_html = (Path(__file__).parent / "ui" / "karte061.html").read_text(encoding="utf-8")
+_map070_html = _map070_html.replace("· Version 0.6.1", "· Version 0.7.0").replace('version:"0.6.1"', 'version:"0.7.0"')
+apps.add_html_resource(MAP070_RESOURCE_URI,_map070_html,title="Behördenfinder DEV – bundesweiter lokaler Geocoder",csp=ResourceCsp(resource_domains=["https://sgx.geodatenzentrum.de"],connect_domains=["https://sgx.geodatenzentrum.de"]),prefers_border=True)

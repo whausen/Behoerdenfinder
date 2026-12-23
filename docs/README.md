@@ -4,6 +4,10 @@ Die [Haupt-README](../README.md) ist der Einstieg für Einrichtung und Benutzung
 
 | Dokument | Inhalt |
 | --- | --- |
+| [DEV 0.7.0](dev-0.7.0.md) | Release-Stand, lokale Adresssuche und Prüfergebnisse |
+| [Changelog](../CHANGELOG.md) | Änderungen nach Version |
+| [Adressdaten Deutschland](adressen-de.md) | Quellenkatalog, Import, Aktualisierung und Qualität |
+| [Ortsteil-Suchintegration](ortsteile-suchintegration.md) | Klasse A/S, Suchpriorität und Dubletten |
 | [Architektur](architecture.md) | Komponenten, Verarbeitung, Datenhaltung und Ergebnisgrenzen |
 | [Betrieb](operations.md) | Konfiguration, Wartung, Backups und Fehlerbehebung |
 | [Web-API](web-api.md) | Tatsächliche HTTP-Endpunkte und Antwortverhalten |
