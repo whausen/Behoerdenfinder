@@ -1,0 +1,11 @@
+{
+  "product": "BKG Geographische Namen 1:250 000 (GN250)",
+  "source_url": "https://daten.gdz.bkg.bund.de/produkte/sonstige/gn250/aktuell/gn250.utm32s.shape.zip",
+  "documentation": "https://sgx.geodatenzentrum.de/web_public/gdz/dokumentation/deu/gn250.pdf",
+  "license": "dl-de/by-2-0",
+  "license_url": "https://www.govdata.de/dl-de/by-2-0",
+  "attribution": "© BKG (Jahr des letzten Datenbezugs), dl-de/by-2-0, Datenquellen: https://sgx.geodatenzentrum.de/web_public/gdz/datenquellen/datenquellen_gn250.pdf",
+  "crs": 25832,
+  "layers": {"points": "gn250/GN250_p.shp", "bbox": "gn250/GN250_b.shp"},
+  "scope": "Names and representative points/bounding boxes; not administrative district boundaries."
+}
