@@ -12,10 +12,15 @@ from audit_admin import REFERENCE_SQL, VALIDATION_SQL
 
 THRESHOLDS = (0.90, 0.95, 0.99)
 EPS = 1e-8
+# Topology stays in the already validated WGS84 CRS. Densify long planar
+# edges before ellipsoidal area measurement to reduce edge partition effects.
+AREA_SQL = "ST_Area(ST_Segmentize({geom}, 0.01)::geography, true)"
 
 
-def assess(candidates, threshold=0.95, name_ags=()):
+def assess(candidates, threshold=0.95, name_ags=(), geometry_issues=()):
     """Shares are fractions of the entire district, not of its intersection."""
+    if geometry_issues:
+        return "geometry_review_required", None
     ranked = sorted(candidates, key=lambda x: (-x["share"], x["ags"]))
     if not ranked:
         return "no_overlap", None
@@ -90,23 +95,49 @@ def compute(conn, folder, report):
     if len(runs)!=1 or runs!=report["vg25_runs"] or ref!=report["vg25_reference"]:
         raise ValueError("VG25 differs from previous audit; rerun phase 1")
     actual = load_audit(conn,folder,report)
-    print("Gleichflächige Geometrien in EPSG:3035 vorbereiten",flush=True)
+    print("Validierte Originalgeometrien EPSG:4326 vorbereiten",flush=True)
     conn.execute("""CREATE TEMP TABLE weighted_gem ON COMMIT DROP AS
-      SELECT ags,ars,municipality_name,ST_Transform(geom,3035) AS geom FROM address_admin_ref""")
+      SELECT ags,ars,municipality_name,geom FROM address_admin_ref""")
     conn.execute("""CREATE TEMP TABLE weighted_poly ON COMMIT DROP AS
-      SELECT source_id,kind,name,geom AS original_geom,ST_Transform(geom,3035) AS geom
+      SELECT source_id,kind,name,geom AS original_geom,geom
       FROM weighted_valid WHERE kind IN ('admin_9','admin_10')""")
     for table in ("weighted_gem","weighted_poly"):
-        if conn.execute(f"SELECT count(*) AS n FROM {table} WHERE NOT ST_IsValid(geom) OR ST_Area(geom)<=0").fetchone()["n"]:
-            raise ValueError("Invalid projected geometry: "+table)
+        if conn.execute(f"""SELECT count(*) AS n FROM {table}
+            WHERE NOT ST_IsValid(geom) OR ST_IsEmpty(geom)
+            OR ST_GeometryType(geom) NOT IN ('ST_Polygon','ST_MultiPolygon')
+            OR ST_Area(geom)<=0""").fetchone()["n"]:
+            raise ValueError("Invalid source polygon: "+table)
         conn.execute(f"CREATE INDEX ON {table} USING gist(geom)")
         conn.execute(f"ANALYZE {table}")
-    print("Flächenanteile berechnen",flush=True)
-    conn.execute("""CREATE TEMP TABLE weighted_intersections ON COMMIT DROP AS
+    print("Ellipsoidische Grundflächen berechnen",flush=True)
+    conn.execute("ALTER TABLE weighted_poly ADD COLUMN area_m2 double precision")
+    conn.execute("UPDATE weighted_poly SET area_m2="+AREA_SQL.format(geom="geom"))
+    if conn.execute("SELECT count(*) AS n FROM weighted_poly WHERE area_m2 IS NULL OR area_m2<=0").fetchone()["n"]:
+        raise ValueError("Nonpositive ellipsoidal district area")
+    print("Schnittflächen in EPSG:4326 bilden",flush=True)
+    conn.execute("""CREATE TEMP TABLE weighted_intersection_geoms ON COMMIT DROP AS
        SELECT p.source_id,p.kind,g.ags,g.ars,g.municipality_name,
-         ST_Area(ST_Intersection(p.geom,g.geom)) AS overlap_m2,ST_Area(p.geom) AS district_m2
+         ST_CollectionExtract(ST_Intersection(p.geom,g.geom),3) AS overlap_geom,
+         p.area_m2 AS district_m2
        FROM weighted_poly p JOIN weighted_gem g ON p.geom && g.geom
        AND ST_Relate(p.geom,g.geom,'2********')""")
+    print("Schnittflächen ellipsoidisch in Quadratmetern messen",flush=True)
+    area=AREA_SQL.format(geom="overlap_geom")
+    conn.execute(f"""CREATE TEMP TABLE weighted_intersections ON COMMIT DROP AS
+       SELECT source_id,kind,ags,ars,municipality_name,district_m2,
+         CASE WHEN ST_IsValid(overlap_geom) AND NOT ST_IsEmpty(overlap_geom)
+               THEN {area} END AS overlap_m2,
+         CASE WHEN ST_IsEmpty(overlap_geom) THEN 'empty_polygon_intersection'
+              WHEN NOT ST_IsValid(overlap_geom) THEN ST_IsValidReason(overlap_geom)
+         END AS geometry_issue
+       FROM weighted_intersection_geoms""")
+    geometry_issues = {}
+    for r in conn.execute("""SELECT source_id,kind,ags,coalesce(geometry_issue,
+         'nonpositive_intersection_area') AS reason FROM weighted_intersections
+         WHERE overlap_m2 IS NULL OR overlap_m2<=0 ORDER BY source_id,kind,ags"""):
+        geometry_issues.setdefault((r["source_id"],r["kind"]),[]).append(
+            {"ags":r["ags"],"reason":r["reason"]})
+    print("Geometrische Prüffälle:",len(geometry_issues),flush=True)
     # Independent name evidence: point of the same (case-insensitive) name inside
     # the OSM polygon, with its own VG25 municipality match. No nearest-neighbour guess.
     conn.execute("CREATE INDEX ON weighted_valid USING gist(geom)")
@@ -129,16 +160,18 @@ def compute(conn, folder, report):
             {k:v for k,v in dict(r).items() if k not in ("source_id","kind")})
     results=[]
     summary={str(t):Counter() for t in THRESHOLDS}
-    for r in conn.execute("SELECT source_id,kind,name,ST_Area(geom) AS area_m2 FROM weighted_poly ORDER BY kind,source_id"):
+    for r in conn.execute("SELECT source_id,kind,name,area_m2 FROM weighted_poly ORDER BY kind,source_id"):
         key=(r["source_id"],r["kind"])
         candidates=hit_map.get(key,[])
         name_ags=evidence.get(key,[])
+        issues=geometry_issues.get(key,[])
         for t in THRESHOLDS:
-            status,_=assess(candidates,t,name_ags)
+            status,_=assess(candidates,t,name_ags,issues)
             summary[str(t)][status]+=1
-        status,ags=assess(candidates,0.95,name_ags)
+        status,ags=assess(candidates,0.95,name_ags,issues)
         results.append(dict(r, status=status, candidate_ags=ags, name_point_ags=name_ags,
-                            candidates=candidates, overlap_sum=sum(c["share"] for c in candidates)))
+                            candidates=candidates, geometry_issues=issues,
+                            overlap_sum=sum(c["share"] for c in candidates)))
     if len(results)!=actual["admin_9"]+actual["admin_10"]:
         raise ValueError("District count mismatch")
     state_summary={}
@@ -149,7 +182,7 @@ def compute(conn, folder, report):
             s["candidate_polygons"]+=1
             s["municipalities"].add(r["candidate_ags"])
     return results,dict(vg25_runs=runs,vg25_reference=ref,thresholds={k:dict(v) for k,v in summary.items()},
-        examined=len(results),state_summary={k:dict(candidate_polygons=v["candidate_polygons"],
+        examined=len(results),geometry_review_districts=len(geometry_issues),state_summary={k:dict(candidate_polygons=v["candidate_polygons"],
             municipalities=len(v["municipalities"])) for k,v in sorted(state_summary.items())},
         ebersheim=[r for r in results if r["name"].casefold() in ("ebersheim","mainz-ebersheim")])
 
@@ -182,10 +215,12 @@ def main():
     part.replace(path)
     summary.update(generated_at=datetime.now(timezone.utc).isoformat(),status="audited",
         prior_audit_sha256=digest,prior_audit=str(source),candidate_file_sha256=sha256(path),
-        method="equal_area_overlap_epsg3035",default_threshold=0.95,source_tables_unchanged=True,
+        method="wgs84_topology_ellipsoidal_area",topology_crs="EPSG:4326",area_unit="m2",area_segment_max_degrees=0.01,default_threshold=0.95,source_tables_unchanged=True,
         search_integration=False,license="ODbL-1.0",notes=[
             "Candidates only, not verified legal or postal municipality assignments.",
             "Area shares use the entire district; overlap sums may differ from 1.",
+            "Intersections use original valid EPSG:4326 polygons; areas are ellipsoidal after densification.",
+            "Unmeasurable intersections block the entire district candidate; no repair or silent omission.",
             "Thresholds are sensitivity analysis, not a measured precision guarantee.",
             "Same-name OSM points can block a contradictory assignment but do not prove one.",
             "OSM-derived records remain separate; VG25 reference run recorded."])
