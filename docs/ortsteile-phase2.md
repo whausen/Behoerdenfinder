@@ -76,7 +76,43 @@ manifest.json hat erst nach allen Prüfungen status=count_verified.
 Das bedeutet überprüfte Objektzahlen und eindeutige IDs, keine garantierte
 serverseitige transaktionale Momentaufnahme. Der Dienst muss Paging
 korrekt unterstützen; andernfalls bleibt das Archiv als failed markiert.
-Ein neuer Versuch erhält einen neuen Ausgabeordner.
+Ein neuer vollständiger Abruf erhält einen neuen Ausgabeordner.
+
+### Unterbrochenen GN-DE-Abruf fortsetzen
+
+```bash
+python -u scripts/adressen/download_gn_de.py \
+  --output-dir /path/to/existing/gn-de --page-size 1000 \
+  --allow-page-number-matched --resume
+```
+
+Netzwerkabbrüche (einschließlich RemoteDisconnected, ConnectionError und
+IncompleteRead) sowie vorübergehende HTTP-Fehler werden bis zu fünfmal mit
+2/4/8/16/32 Sekunden Wartezeit wiederholt (numerisches Retry-After wird
+bis 300 Sekunden berücksichtigt). Danach bleibt der Abruf fortsetzbar.
+Eine Dateisperre verhindert gleichzeitige neue Downloader im selben Archiv.
+
+Resume setzt einen vorhandenen vollständigen initialen hits-Katalog voraus
+und benötigt identischen Endpunkt, Seitengröße und Kompatibilitätsmodus.
+Vor neuen Seiten werden alle gespeicherten GML-Seiten anhand SHA-256,
+Dateigröße, Seitengrenzen, FeatureType, Anzahl und eindeutiger GML-IDs
+überprüft. Frische Capabilities, Schema und hits müssen mit den initialen
+Referenzen übereinstimmen (FeatureType-Liste bzw. Schema-Prüfsumme und
+Objektzahlen). Stichproben der ersten, mittleren und letzten vorhandenen
+Seite jedes bereits begonnenen FeatureTypes müssen in IDs und
+Member-Inhalten mit dem aktuellen Dienst übereinstimmen.
+
+Erst danach geht es am ersten nicht im Manifest bestätigten Offset weiter.
+Vorherige Manifest-Versionen, Original-GML und neue Prüfantworten bleiben
+erhalten. Nicht im Manifest bestätigte Seiten werden separat archiviert
+und erneut abgerufen. Vollständig gespeicherte FeatureTypes erhalten
+erneute Abschlussprüfungen, aber keinen vollständigen Neudownload.
+Bei Abweichungen endet die Prüfung ohne Fortsetzung; keine automatische
+Vermischung oder Überschreibung des bestehenden Datenbestands.
+Stichproben und stabile Anzahlen beweisen keine transaktionale
+Momentaufnahme aller Daten über die Dauer eines unterbrochenen Abrufs.
+Bei einem Abbruch vor dem vollständigen initialen hits-Katalog ist ein
+neuer Ausgabeordner erforderlich.
 Der Datenstand ist separat aus Metadaten zu ermitteln. Kein automatischer
 Import oder Umdeuten der Bounding Boxes in Ortsteilgrenzen.
 Die zugangsbeschränkten Full-/Flat-Varianten sind nicht Bestandteil.
