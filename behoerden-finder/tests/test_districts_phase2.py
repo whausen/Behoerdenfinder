@@ -19,6 +19,8 @@ class WeightedTests(unittest.TestCase):
         self.assertEqual(assess([{"ags":"a","share":.99}],name_ags=["b"]),("name_point_conflict",None))
     def test_point_agrees(self):
         self.assertEqual(assess([{"ags":"a","share":1}],name_ags=["a"]),("dominant_candidate","a"))
+    def test_unmeasurable_intersection_blocks_winner(self):
+        self.assertEqual(assess([{"ags":"a","share":.99}],geometry_issues=[{"ags":"b","reason":"invalid"}]),("geometry_review_required",None))
     def test_no_hits(self):
         self.assertEqual(assess([]),("no_overlap",None))
     def test_threshold(self):
