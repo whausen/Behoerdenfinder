@@ -4,6 +4,7 @@ import json
 import re
 from itertools import product
 from .address_search import search
+from .address_search_district import search_district, available as district_available
 from .address_search_osm import (available as osm_available, search_osm,
                                  alias_available, search_osm_alias, place_available, search_osm_place)
 
@@ -138,8 +139,10 @@ def search_text(conn,text,lookup=None):
 def search_text_with_osm(conn,text):
     result=search_text(conn,text)
     # A rejected postcode or ambiguous existing record must not be overridden.
-    if result["status"]!="no_match" or result["examined"]!=0 or not osm_available(conn):
+    if result["status"]!="no_match" or result["examined"]!=0:
         return result
+    if not osm_available(conn):
+        return district_fallback(conn,text,result)
     supplementary=search_text(conn,text,lookup=search_osm)
     supplementary["fallback_inventory"]="osm"
     # An inferred geographic name must not override even a rejected OSM source candidate.
@@ -152,11 +155,22 @@ def search_text_with_osm(conn,text):
             return alias
         supplementary=alias
     if not place_available(conn):
-        return supplementary
+        return district_fallback(conn,text,supplementary)
     # A place designation is not a street: do not expand street-type suffixes.
     candidates=parse_candidates(text)
     result=_lookup_candidates(conn,candidates,"exact",search_osm_place)
     result.update(parsed_candidates=candidates,fallback_inventory="osm")
+    return district_fallback(conn,text,result)
+
+def district_fallback(conn,text,prior):
+    if prior["status"]!="no_match" or prior["examined"]!=0 or not district_available(conn):
+        return prior
+    candidates=parse_candidates(text)
+    # Exact designator only: addr:place must not acquire street suffix variants.
+    result=_lookup_candidates(conn,candidates,"exact",search_district)
+    if result["status"]=="no_match" and result["examined"]==0:
+        return prior
+    result.update(parsed_candidates=candidates,fallback_inventory="district")
     return result
 
 def main():
@@ -175,3 +189,4 @@ def main():
 
 if __name__=="__main__":
     main()
+

@@ -739,7 +739,7 @@ def suggest_osm_houses(conn,candidates,existing,limit,*,alias=False,place=False,
             break
     return rank_houses(existing+extra,candidates,limit)
 
-def suggest(conn,query,limit=6):
+def suggest_standard(conn,query,limit=6):
     existing=suggest_existing(conn,query,limit)
     query=" ".join(query.split())
     if not 3<=len(query)<=200:
@@ -800,6 +800,98 @@ def suggest(conn,query,limit=6):
     except QueryCanceled:
         return finish(direct)
     return finish(final)
+
+
+
+def suggest_districts(conn, candidates, existing, limit, classes):
+    from .address_search_district import suggestion_keys
+    from .address_text import search_text_with_osm
+    extra=[]
+    seen={key(item["text"]) for item in existing}
+    checked=set()
+    for road, locality, number, plz in candidates:
+        if len(locality.strip())<3:
+            continue
+        for row in suggestion_keys(conn,road,locality,number,classes):
+            alias=row["district_alias"]
+            number_text=row["number_key"]+row["suffix_key"]
+            query=f"{row['street_key']} {number_text}, "+(f"{plz} " if plz else "")+alias
+            k=key(query)
+            if k in checked or k in seen:
+                continue
+            checked.add(k)
+            hit=search_text_with_osm(conn,query)
+            if hit["status"]!="unique_match" or len(hit["matches"])!=1:
+                continue
+            match=hit["matches"][0]
+            if not match.get("ortsteil_quality_class"):
+                continue
+            name=match.get("strasse") or match.get("addr_place")
+            number_display=match["hausnummer"]+(match.get("hausnummerzusatz") or "")
+            text=f"{name} {number_display}, "+(f"{plz} " if plz else "")+alias
+            # Keep the verified alias selectable. Canonical place is display-only:
+            # another address may share the same street/number in that municipality.
+            canonical=f"{name} {number_display}, "+(f"{plz} " if plz else "")+(match.get("ort") or match["district_municipality"])
+            quality=match["ortsteil_quality_class"]
+            label=canonical+" · "+match["ortsteil"]+(" (Siedlungsreferenz)" if quality=="S" else " (Ortsteil)")
+            item=dict(text=text,label=label,genauigkeit="hausnummer",
+                      ortsteil=match["ortsteil"],ortsteil_quality_class=quality,
+                      ortsteil_method=match["ortsteil_method"],ortsteil_postal_authoritative=False,
+                      ortsteil_sources=match["ortsteil_sources"],ortsteil_licenses=match["ortsteil_licenses"],
+                      address_inventory=match["address_inventory"])
+            if match["address_inventory"]=="osm":
+                item.update(license=match["lizenz"],attribution=match["attribution"])
+            if match.get("address_designator"):
+                item["address_designator"]=match["address_designator"]
+            # Alternative spelling of the same confirmed address: retain one
+            # visible result, but never suppress an unverified canonical match.
+            def identity(m):
+                return (m.get("address_inventory","land"),m.get("bundesland") if m.get("address_inventory")!="osm" else None,m.get("source_id"))
+            represented={identity(match),*(identity(m) for m in match.get("duplicate_sources",[]))}
+            for old in list(existing)+extra:
+                if key(old["text"]) not in (key(canonical),key(text)):
+                    continue
+                verified=search_text_with_osm(conn,old["text"])
+                if verified["status"]=="unique_match" and len(verified["matches"])==1 and identity(verified["matches"][0]) in represented:
+                    if old in existing:
+                        existing=[x for x in existing if x is not old]
+                    else:
+                        extra.remove(old)
+                    item.setdefault("alternative_suggestions",[]).append(old)
+            extra.append(item)
+            seen.add(k)
+            if len(extra)>=limit:
+                break
+        if len(extra)>=limit:
+            break
+    return rank_houses(existing+extra,candidates,limit)
+
+
+def suggest(conn,query,limit=6):
+    existing=suggest_standard(conn,query,limit)
+    query=" ".join(query.split())
+    if not 3<=len(query)<=200:
+        return existing
+    candidates=[c for c in osm_house_candidates(query) if len(c[1].strip())>=3]
+    if not candidates or conn is None:
+        return existing
+    limit=max(1,min(6,limit))
+    # Exact existing suggestions already satisfy the user's search.
+    if existing and any(house_rank(item,candidates)==(0,0,0,0) for item in existing):
+        return existing
+    try:
+        from psycopg.errors import QueryCanceled
+    except ImportError:
+        QueryCanceled=TimeoutError
+    from .address_search_district import available
+    classes=available(conn)
+    if not classes:
+        return existing
+    try:
+        with conn.transaction():
+            return suggest_districts(conn,candidates,existing,limit,classes)
+    except QueryCanceled:
+        return existing
 
 
 def main():
