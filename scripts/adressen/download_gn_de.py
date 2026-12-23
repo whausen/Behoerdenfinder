@@ -74,13 +74,14 @@ def hits_count(root):
     return number(root,"numberMatched")
 
 
-def page_ids(root, typename, total, remaining, size):
+def page_ids(root, typename, total, remaining, size, allow_page_number_matched=False):
     if root.tag!=WFS+"FeatureCollection":
         raise ValueError("Not a WFS FeatureCollection")
     matched=number(root,"numberMatched",allow_unknown=True)
-    if matched is not None and matched!=total:
-        raise ValueError("Feature count changed during paging")
     returned=number(root,"numberReturned")
+    if matched is not None and matched!=total:
+        if not (allow_page_number_matched and matched==returned):
+            raise ValueError(f"{typename}: numberMatched={matched}, expected total={total}, numberReturned={returned}")
     members=root.findall(WFS+"member")
     if not 0<returned<=min(remaining,size) or returned!=len(members):
         raise ValueError("Unexpected page size or missing members")
@@ -97,13 +98,21 @@ def page_ids(root, typename, total, remaining, size):
     return ids
 
 
-def download(folder, size):
+def check_end_page(root, typename, total):
+    """For the observed page-local count variant, prove the final offset is empty."""
+    if (root.tag!=WFS+"FeatureCollection" or number(root,"numberReturned")!=0
+            or root.findall(WFS+"member")
+            or number(root,"numberMatched",allow_unknown=True) not in (0,total,None)):
+        raise ValueError(f"{typename}: unexpected response beyond expected final offset")
+
+
+def download(folder, size, allow_page_number_matched=False):
     manifest=dict(status="in_progress",endpoint=GN_URL,
          started_at=datetime.now(timezone.utc).isoformat(),license="dl-de/by-2-0",
          attribution="© GeoBasis-DE / BKG, Statistisches Bundesamt (Destatis) (Jahr des Datenbezugs siehe Dienstmetadaten)",
          product="https://gdz.bkg.bund.de/index.php/default/open-data/wfs-geographische-namen-gn-de-wfs-gnde.html",
          scope="All feature types advertised by the public WFS; not licensed full/flat products",
-         page_size=size,types={},notes=["Raw GML only; no database import or name mapping.",
+         page_size=size,allow_page_number_matched=allow_page_number_matched,types={},notes=["Raw GML only; no database import or name mapping.",
             "Count and identity checks are not a server-side snapshot guarantee.",
             "BBox geometries are not administrative district boundaries.",
             "Data vintage is not inferred from HTTP download timestamps."])
@@ -127,14 +136,20 @@ def download(folder, size):
             total=info["expected"]
             seen=set()
             offset=0
+            info["page_local_number_matched"]=False
             while offset<total:
                 root,meta=fetch(sub,f"page-{offset:09d}.gml",request="GetFeature",
                                 typeNames=name,count=size,startIndex=offset)
-                ids=page_ids(root,name,total,total-offset,size)
+                ids=page_ids(root,name,total,total-offset,size,allow_page_number_matched)
+                matched=number(root,"numberMatched",allow_unknown=True)
+                if matched is not None and matched!=total:
+                    if not info["page_local_number_matched"]:
+                        print(f"{name}: Seitenlokales numberMatched={matched}; Sollzahl aus hits={total}",flush=True)
+                    info["page_local_number_matched"]=True
                 if seen.intersection(ids):
                     raise ValueError(f"{name}: repeated feature ID across pages; paging not reliable")
                 seen.update(ids)
-                meta.update(start_index=offset,returned=len(ids))
+                meta.update(start_index=offset,returned=len(ids),number_matched=matched)
                 info["pages"].append(meta)
                 offset+=len(ids)
                 info["received"]=offset
@@ -147,11 +162,22 @@ def download(folder, size):
                 last=info["pages"][-1]
                 root,meta=fetch(sub,"last-page-check.gml",request="GetFeature",
                        typeNames=name,count=size,startIndex=last["start_index"])
-                ids=page_ids(root,name,total,last["returned"],size)
+                ids=page_ids(root,name,total,last["returned"],size,allow_page_number_matched)
                 original=ET.parse(sub/last["file"]).getroot()
-                if ids!=page_ids(original,name,total,last["returned"],size):
+                if ids!=page_ids(original,name,total,last["returned"],size,allow_page_number_matched):
                     raise ValueError(f"{name}: unstable last-page ordering")
+                meta["number_matched"]=number(root,"numberMatched",allow_unknown=True)
                 info["last_page_check"]=meta
+                if meta["number_matched"] not in (None,total):
+                    info["page_local_number_matched"]=True
+            if info["page_local_number_matched"]:
+                root,meta=fetch(sub,"end-page-check.gml",request="GetFeature",
+                                typeNames=name,count=1,startIndex=total)
+                check_end_page(root,name,total)
+                meta.update(start_index=total,returned=0,number_matched=number(root,"numberMatched",allow_unknown=True))
+                info["end_page_check"]=meta
+                print(f"{name}: Endposition {total} ist leer",flush=True)
+            write_json(folder/"manifest.json",manifest)
         for name in names:
             sub=folder/name.replace(":","_")
             root,meta=fetch(sub,"hits-after.xml",request="GetFeature",typeNames=name,resultType="hits")
@@ -177,11 +203,13 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output-dir",required=True,type=Path)
     parser.add_argument("--page-size",type=int,default=1000)
+    parser.add_argument("--allow-page-number-matched",action="store_true",
+                        help="GN-DE compatibility: accept numberMatched equal to page count; retain hits and ID checks")
     args=parser.parse_args()
     if not 1<=args.page_size<=5000:
         parser.error("--page-size must be between 1 and 5000")
     args.output_dir.mkdir(parents=True,exist_ok=False)
-    download(args.output_dir,args.page_size)
+    download(args.output_dir,args.page_size,args.allow_page_number_matched)
 
 
 if __name__=="__main__":
