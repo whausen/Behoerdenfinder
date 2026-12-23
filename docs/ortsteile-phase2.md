@@ -17,7 +17,14 @@ Objekte sowie der VG25-Run werden abgeglichen. Die Originaldaten werden nicht
 neu heruntergeladen. Ausschließlich temporäre Tabellen werden erzeugt und
 auch bei Fehlern zurückgerollt.
 
-Alle positiven Schnittflächen werden in EPSG:3035 ermittelt.
+Die Topologie wird in den validierten Originalgeometrien (EPSG:4326) berechnet.
+Die Fläche wird mit ST_Area(geography, true) ellipsoidisch in m² gemessen;
+lange Kanten werden vor der Flächenmessung auf maximal 0,01 Grad segmentiert.
+Damit wird die bei der Transformation nach EPSG:3035 beobachtete
+Ungültigkeit einzelner VG25-Polygone vermieden. Nicht messbare
+Schnittflächen blockieren die Zuordnung des gesamten Ortsteils und
+werden als geometry_review_required mit AGS und Grund dokumentiert.
+Die Originalgeometrien werden nicht repariert oder verändert.
 Nenner ist die gesamte Ortsteilfläche, nicht nur der in Deutschland
 liegende Anteil. Alle Schnittanteile werden gespeichert. Die Schwellen
 90/95/99 Prozent dienen einer Sensitivitätsanalyse.
