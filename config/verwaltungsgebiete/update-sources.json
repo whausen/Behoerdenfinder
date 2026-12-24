@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "reference_sources": {
+    "gv-isys": {
+      "authority": "Statistisches Bundesamt / Statistische Ämter der Länder",
+      "index_url": "https://www.destatis.de/DE/Themen/Laender-Regionen/Regionales/Gemeindeverzeichnis/_inhalt.html",
+      "mode": "gv100ad_monthly",
+      "baseline_snapshot": "gv-isys/snapshots/20261224T185651Z",
+      "archive_file": "gv100ad.zip",
+      "interval_days": 7
+    },
+    "gebietsaenderungen": {
+      "authority": "Statistisches Bundesamt",
+      "index_url": "https://www.destatis.de/DE/Themen/Laender-Regionen/Regionales/Gemeindeverzeichnis/Namens-Grenz-Aenderung/namens-grenz-aenderung.html",
+      "mode": "territorial_changes",
+      "baseline_snapshot": "gebietsaenderungen/snapshots/20261224T190633Z",
+      "archive_file": "gebietsaenderungen-2026.xlsx",
+      "interval_days": 7
+    },
+    "vg25": {
+      "authority": "Bundesamt für Kartographie und Geodäsie",
+      "url": "https://daten.gdz.bkg.bund.de/produkte/vg/vg25_ebenen/aktuell/vg25.utm32s.gpkg.zip",
+      "mode": "vg25_zip",
+      "baseline_snapshot": "vg25/snapshots/20261224T185425Z",
+      "archive_file": "vg25.utm32s.gpkg.zip",
+      "interval_days": 7
+    },
+    "gemfa": {
+      "authority": "Bundeszentralamt für Steuern",
+      "mode": "existing_updater",
+      "local_root": "geodaten/adressen/finanzaemter/gemfa",
+      "timer": "behoerdenfinder-dev-gemfa-update.timer",
+      "publication_pages": [
+        "https://www.bzst.de/DE/Service/Behoerdenwegweiser/Finanzamtsuche/finanzamtsuche_node.html",
+        "https://bzst.de/DE/Service/Behoerdenwegweiser/Finanzamtsuche/GemFa/finanzamtsuche_node.html"
+      ],
+      "interval_days": 1
+    }
+  },
+  "state_interval_days": 7,
+  "auto_activate": false
+}

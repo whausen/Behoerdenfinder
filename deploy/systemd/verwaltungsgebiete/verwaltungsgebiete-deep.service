@@ -1,0 +1,11 @@
+[Unit]
+Description=Verwaltungsgebiete - vollstaendiger Inhaltsvergleich
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/behoerdenfinder-dev/source
+ExecStart=/usr/bin/flock -w 1800 /run/lock/verwaltungsgebiete-update.lock /opt/behoerdenfinder-dev/.venv/bin/python -u /opt/behoerdenfinder-dev/source/scripts/verwaltungsgebiete/update.py --state de.sh --check-only --deep
+TimeoutStartSec=60min
+UMask=0027

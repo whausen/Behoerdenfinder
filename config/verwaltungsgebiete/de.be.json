@@ -1,0 +1,18 @@
+{
+  "directory_layout": [
+    "snapshots",
+    "nachweise",
+    "validierung",
+    "konsolidierung",
+    "hierarchiepruefung",
+    "geometriekonsolidierung",
+    "releases"
+  ],
+  "geometry_source": null,
+  "name": "Berlin",
+  "release": null,
+  "schema_version": 1,
+  "state": "de.be",
+  "state_code": "11",
+  "status": "pending"
+}

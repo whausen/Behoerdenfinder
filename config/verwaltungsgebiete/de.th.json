@@ -1,0 +1,18 @@
+{
+  "directory_layout": [
+    "snapshots",
+    "nachweise",
+    "validierung",
+    "konsolidierung",
+    "hierarchiepruefung",
+    "geometriekonsolidierung",
+    "releases"
+  ],
+  "geometry_source": null,
+  "name": "Thüringen",
+  "release": null,
+  "schema_version": 1,
+  "state": "de.th",
+  "state_code": "16",
+  "status": "pending"
+}

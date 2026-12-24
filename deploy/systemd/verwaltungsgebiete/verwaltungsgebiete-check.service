@@ -1,0 +1,11 @@
+[Unit]
+Description=Verwaltungsgebiete - kompakte Quellenpruefung
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/behoerdenfinder-dev/source
+ExecStart=/usr/bin/flock -w 1800 /run/lock/verwaltungsgebiete-update.lock /opt/behoerdenfinder-dev/.venv/bin/python -u /opt/behoerdenfinder-dev/source/scripts/verwaltungsgebiete/update.py --state de.sh --check-only
+TimeoutStartSec=45min
+UMask=0027

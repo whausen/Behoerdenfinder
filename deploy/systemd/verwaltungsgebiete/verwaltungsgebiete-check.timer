@@ -1,0 +1,10 @@
+[Unit]
+Description=Taegliche Quellenpruefung Verwaltungsgebiete
+
+[Timer]
+OnCalendar=*-*-* 05:00:00 Europe/Berlin
+Persistent=true
+Unit=verwaltungsgebiete-check.service
+
+[Install]
+WantedBy=timers.target

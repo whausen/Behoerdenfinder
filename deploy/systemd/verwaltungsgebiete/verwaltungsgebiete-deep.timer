@@ -1,0 +1,10 @@
+[Unit]
+Description=Woechentlicher Inhaltsvergleich Verwaltungsgebiete
+
+[Timer]
+OnCalendar=Sun *-*-* 05:30:00 Europe/Berlin
+Persistent=true
+Unit=verwaltungsgebiete-deep.service
+
+[Install]
+WantedBy=timers.target

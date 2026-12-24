@@ -1,0 +1,18 @@
+{
+  "directory_layout": [
+    "snapshots",
+    "nachweise",
+    "validierung",
+    "konsolidierung",
+    "hierarchiepruefung",
+    "geometriekonsolidierung",
+    "releases"
+  ],
+  "geometry_source": null,
+  "name": "Hamburg",
+  "release": null,
+  "schema_version": 1,
+  "state": "de.hh",
+  "state_code": "02",
+  "status": "pending"
+}

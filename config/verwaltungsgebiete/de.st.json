@@ -1,0 +1,18 @@
+{
+  "directory_layout": [
+    "snapshots",
+    "nachweise",
+    "validierung",
+    "konsolidierung",
+    "hierarchiepruefung",
+    "geometriekonsolidierung",
+    "releases"
+  ],
+  "geometry_source": null,
+  "name": "Sachsen-Anhalt",
+  "release": null,
+  "schema_version": 1,
+  "state": "de.st",
+  "state_code": "15",
+  "status": "pending"
+}

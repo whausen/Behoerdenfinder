@@ -1,0 +1,74 @@
+{
+  "schema_version": 1,
+  "version": "1.0.0",
+  "land": "de.sh",
+  "reference_date": "2026-11-30",
+  "description": "Statistische ARS und administrative Amtszugehoerigkeit getrennt erhalten.",
+  "sources": {
+    "statistik-nord-gebietsänderungen.pdf": {
+      "url": "https://www.statistik-nord.de/fileadmin/Dokumente/Gebiets%C3%A4nderungenSH_ab_2004_bis_2027_Internet.pdf",
+      "sha256": "5d4ccd23435eac50b9aa121ba00a72c815e4ad199e2e31ea0632395df0f5a214",
+      "retrieved_at": "2026-12-24T19:36:52.183272+00:00",
+      "archive": "/opt/behoerdenfinder-dev/geodaten/verwaltungsgebiete/de.sh/konsolidierung/20261224T193650Z/nachweise/statistik-nord-gebietsänderungen.pdf"
+    },
+    "amtsblatt-2025-414.pdf": {
+      "url": "https://verkuendungsportal.schleswig-holstein.de/home/amtsblatt/ab_veroeffentlichungen/2025/12_2025/2025-414.pdf?__blob=publicationFile",
+      "sha256": "f51a76717e2f4901a1526caba0d07148238e008199a373d83b9bbe063a8bc1ca",
+      "retrieved_at": "2026-12-24T19:36:52.183752+00:00",
+      "archive": "/opt/behoerdenfinder-dev/geodaten/verwaltungsgebiete/de.sh/konsolidierung/20261224T193650Z/nachweise/amtsblatt-2025-414.pdf"
+    },
+    "amt-grosser-ploener-see.html": {
+      "url": "https://www.amt-gps.de/startseite",
+      "sha256": "d6de0f0bc91426e56bfcd4dfb6756f5e3257702dc5dcc29d4a2f51e03240414e",
+      "retrieved_at": "2026-12-24T19:36:52.183931+00:00",
+      "archive": "/opt/behoerdenfinder-dev/geodaten/verwaltungsgebiete/de.sh/konsolidierung/20261224T193650Z/nachweise/amt-grosser-ploener-see.html"
+    },
+    "kreis-stormarn-amt-itzstedt.html": {
+      "url": "https://www.kreis-stormarn.de/kreis/staedte-und-gemeinden/aemter/itzstedt.html",
+      "sha256": "be517e6babd5804603cf02065ad1efc789f34e0db4a1dcfb6efcd3c4a0c3606a",
+      "retrieved_at": "2026-12-24T19:36:52.184068+00:00",
+      "archive": "/opt/behoerdenfinder-dev/geodaten/verwaltungsgebiete/de.sh/konsolidierung/20261224T193650Z/nachweise/kreis-stormarn-amt-itzstedt.html"
+    }
+  },
+  "rules": {
+    "01055007": {
+      "name": "Bosau",
+      "ars_source": "010555739007",
+      "ars_statistical": "010550007007",
+      "administrative_name": "Amt Großer Plöner See",
+      "administrative_parent_source": "DE010555739",
+      "valid_from": "2007-01-01",
+      "type": "kreisuebergreifende_amtszugehoerigkeit",
+      "evidence": [
+        "statistik-nord-gebietsänderungen.pdf",
+        "amt-grosser-ploener-see.html"
+      ]
+    },
+    "01057008": {
+      "name": "Bönebüttel",
+      "ars_source": "010570008008",
+      "ars_statistical": "010575785008",
+      "administrative_name": "Amt Bokhorst-Wankendorf",
+      "administrative_parent_source": "DE010570008",
+      "valid_from": "2026-01-01",
+      "type": "amtliche_schluesselaenderung",
+      "change_id": "01/2026/0001-R",
+      "evidence": [
+        "amtsblatt-2025-414.pdf"
+      ]
+    },
+    "01062076": {
+      "name": "Tangstedt",
+      "ars_source": "010625034076",
+      "ars_statistical": "010620076076",
+      "administrative_name": "Amt Itzstedt",
+      "administrative_parent_source": "DE010625034",
+      "valid_from": "2008-01-01",
+      "type": "kreisuebergreifende_amtszugehoerigkeit",
+      "evidence": [
+        "statistik-nord-gebietsänderungen.pdf",
+        "kreis-stormarn-amt-itzstedt.html"
+      ]
+    }
+  }
+}

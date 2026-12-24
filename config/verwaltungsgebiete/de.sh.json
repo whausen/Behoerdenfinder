@@ -1,0 +1,184 @@
+{
+  "administrative_targets": {
+    "01055007": {
+      "name": "Großer Plöner See",
+      "source_parent": "DE010555739",
+      "target_parent": "DE010575739",
+      "valid_from": "2007-01-01"
+    },
+    "01057008": {
+      "name": "Bokhorst-Wankendorf",
+      "source_parent": "DE010570008",
+      "target_parent": "DE010575785",
+      "valid_from": "2026-01-01"
+    },
+    "01062076": {
+      "name": "Itzstedt",
+      "source_parent": "DE010625034",
+      "target_parent": "DE010605034",
+      "valid_from": "2008-01-01"
+    }
+  },
+  "directory_layout": [
+    "snapshots",
+    "nachweise",
+    "validierung",
+    "konsolidierung",
+    "hierarchiepruefung",
+    "geometriekonsolidierung",
+    "releases"
+  ],
+  "evidence": [
+    {
+      "ags": "01055007",
+      "effective_date": "2007-01-01",
+      "file": "nachweise/statistik-nord-gebietsänderungen.pdf",
+      "url": "https://www.statistik-nord.de/fileadmin/Dokumente/Gebiets%C3%A4nderungenSH_ab_2004_bis_2027_Internet.pdf"
+    },
+    {
+      "ags": "01057008",
+      "effective_date": "2026-01-01",
+      "file": "nachweise/amtsblatt-2025-414.pdf",
+      "url": "https://verkuendungsportal.schleswig-holstein.de/home/amtsblatt/ab_veroeffentlichungen/2025/12_2025/2025-414.pdf?__blob=publicationFile"
+    },
+    {
+      "ags": "01062076",
+      "effective_date": "2008-01-01",
+      "file": "nachweise/statistik-nord-gebietsänderungen.pdf",
+      "url": "https://www.statistik-nord.de/fileadmin/Dokumente/Gebiets%C3%A4nderungenSH_ab_2004_bis_2027_Internet.pdf"
+    },
+    {
+      "ags": "01055007",
+      "file": "nachweise/amt-grosser-ploener-see.html",
+      "url": "https://www.amt-gps.de/startseite"
+    },
+    {
+      "ags": "01062076",
+      "file": "nachweise/kreis-stormarn-amt-itzstedt.html",
+      "url": "https://www.kreis-stormarn.de/kreis/staedte-und-gemeinden/aemter/itzstedt.html"
+    }
+  ],
+  "expected_administrative_parents": {
+    "01055007": "DE010575739",
+    "01057008": "DE010575785",
+    "01062076": "DE010605034"
+  },
+  "geometry_source": {
+    "attribution": "© GeoBasis-DE/LVermGeo SH/CC BY 4.0",
+    "authority": "LVermGeo Schleswig-Holstein",
+    "baseline_snapshot": "de.sh/snapshots/20261224T192645Z-full",
+    "crs": "EPSG:25832",
+    "date_note": "Abruf 2026-12-24; objektbezogene Aktualität im Original. Nicht mit GV-ISys-Stichtag gleichsetzen.",
+    "layer": "ave:VerwaltungsEinheit",
+    "license": "CC BY 4.0",
+    "license_url": "https://creativecommons.org/licenses/by/4.0/",
+    "product": "ALKIS Verwaltungsgebiete",
+    "service": "WFS",
+    "url": "https://dienste.gdi-sh.de/WFS_SH_ALKIS_VWG_OpenGBD",
+    "version": "2.0.0"
+  },
+  "key_reference": {
+    "authority": "Statistisches Bundesamt / Statistische Ämter der Länder",
+    "baseline_reference_date": "2026-11-30",
+    "baseline_snapshot": "gv-isys/snapshots/20261224T185651Z",
+    "product": "GV-ISys GV100AD",
+    "url": "https://www.destatis.de/DE/Themen/Laender-Regionen/Regionales/Gemeindeverzeichnis/_inhalt.html"
+  },
+  "name": "Schleswig-Holstein",
+  "release": {
+    "attachments": [
+      "geometriekonsolidierung-bericht.json",
+      "gemeindezuordnungen.json",
+      "build_geometries_sh.py"
+    ],
+    "crs": "EPSG:25832",
+    "layers": [
+      {
+        "count_field": "gemeinden",
+        "file": "gemeinden.gpkg",
+        "input": "gemeinden.geojson",
+        "key": "ags",
+        "key_regex": "01[0-9]{6}",
+        "layer": "gemeinden",
+        "preserve_fields": [
+          "ars",
+          "statistical_parent",
+          "administrative_parent"
+        ]
+      },
+      {
+        "count_field": "statistische_gemeindeverbaende",
+        "file": "gemeindeverbaende.gpkg",
+        "input": "gemeindeverbaende-statistisch.geojson",
+        "key": "ars",
+        "key_regex": "01[0-9]{7}",
+        "layer": "gemeindeverbaende"
+      },
+      {
+        "count_field": "administrative_gebiete",
+        "file": "verwaltungszustaendigkeiten.gpkg",
+        "input": "amtsgebiete-administrativ.geojson",
+        "key": "administrative_id",
+        "key_regex": "DE01[0-9]{7}",
+        "layer": "verwaltungszustaendigkeiten"
+      },
+      {
+        "count_field": "kreise",
+        "file": "kreise.gpkg",
+        "input": "kreise-ohne-sondergebiete.geojson",
+        "key": "ars",
+        "key_regex": "01[0-9]{3}",
+        "layer": "kreise"
+      },
+      {
+        "count_field": "sondergebiete",
+        "file": "sondergebiete.gpkg",
+        "input": "sondergebiete.geojson",
+        "key": "ags",
+        "key_regex": "01[0-9]{6}",
+        "layer": "sondergebiete"
+      },
+      {
+        "count": 1,
+        "file": "land.gpkg",
+        "input": "landesgebiet.geojson",
+        "key": "ars",
+        "key_regex": "01",
+        "layer": "land"
+      }
+    ],
+    "notes": [
+      "Kreise ohne sechs Sondergebiete; Sondergebiete separat, im Landesgebiet enthalten.",
+      "Statistische und administrative Verbände sind unterschiedliche Ebenen.",
+      "Keine eigenständige Regierungsbezirksebene für SH.",
+      "Noch keine Finanzamtsflächen und keine automatische Freigabe."
+    ],
+    "report": "geometriekonsolidierung-bericht.json",
+    "topology_checks": [
+      "statistische_gemeindeverbaende",
+      "administrative_amtsgebiete",
+      "kreisgebiete",
+      "gemeinden_und_sondergebiete",
+      "landesgebiet"
+    ]
+  },
+  "schema_version": 1,
+  "source_mapping": {
+    "administrative_parent": "uebobjekt",
+    "ags": "ags",
+    "ars": "rs",
+    "level": "art",
+    "name": "name",
+    "object_date": "aktualit",
+    "object_id": "oid"
+  },
+  "state": "de.sh",
+  "state_code": "01",
+  "statistical_key_rules": {
+    "evidence_directory": "de.sh/konsolidierung/20261224T193650Z",
+    "note": "Bestehendes, geprüftes Regelwerk bleibt erhalten; keine zweite Berechnung.",
+    "path": "config/verwaltungsgebiete/de.sh-schluessel.json",
+    "sha256": "470a76170f3c34fc98986f2ded36e1c87af6fca74f686ac6b59950cb4224948f"
+  },
+  "status": "configured_candidate"
+}
