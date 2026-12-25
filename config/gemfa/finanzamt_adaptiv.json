@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "version": "1.1.8",
+  "basis_version": "1.1.7",
+  "cities": ["14511000", "14612000", "14713000", "05315000", "05911000"],
+  "radii_m": [50, 100, 250, 500, 1000],
+  "max_radii_m": [250, 500, 1000],
+  "k_values": [5, 7, 10],
+  "support_values": [3, 5],
+  "score_values": [0.95, 0.99, 1.0],
+  "max_house_number_gap": 20,
+  "block_m": 500,
+  "max_validation_points": 1000,
+  "min_calibration_answered": 1000,
+  "min_calibration_accuracy": 0.995,
+  "min_city_answered": 100,
+  "min_city_accuracy": 0.98,
+  "automatic_assignment": false
+}
