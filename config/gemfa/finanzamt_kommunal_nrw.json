@@ -314,7 +314,20 @@
       "count": 6,
       "catalogue_type": "ckan_json",
       "catalogue_api": "https://opendata.ruhr/api/3/action/package_show?id=bochum-stadtgebiet_stadtbezirke",
-      "catalogue_resource": "400fb5d4-df7f-4dfd-84fc-66a3d2bf1a39"
+      "catalogue_resource": "400fb5d4-df7f-4dfd-84fc-66a3d2bf1a39",
+      "foreign_offices": {
+        "5314": {
+          "name": "Dortmund-West",
+          "finanzbehoerde_id": "FA489",
+          "general_ags": "05913000",
+          "general_city": "Dortmund",
+          "number": 18,
+          "clause_sha256": "9a37c413160d5c4496ca75e7b9a17f8465329ddd41011ea4fd78b74f969a96de",
+          "citation": "FA-ZVO NRW, § 2 Abs. 3 Nr. 18; allgemeiner Bezirk Dortmund-West",
+          "expected_historical_support_points": 1,
+          "policy": "only_archived_address_voronoi_geometry_inside_verified_legal_mask"
+        }
+      }
     }
   },
   "max_border_difference_fraction": 0.01,

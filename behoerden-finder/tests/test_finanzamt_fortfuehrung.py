@@ -69,11 +69,92 @@ class Tests(unittest.TestCase):
                    "b":("B","2000","Stadtteil","b",box(5,0,10,10))}
         old=[({"bufa_nr":"1000"},box(-5,0,4,10)),({"bufa_nr":"2000"},box(6,0,10,10))]
         opened=[({"ags":"01"},box(4,0,6,10))]
-        legal,mask,residual,revised,remaining,changes,report=k.partition_city("01",city,districts,boundary,old,opened,[],.01)
+        legal,mask,residual,revised,remaining,changes,report=n.partition_city("01",city,districts,boundary,old,opened,[],.01)
         self.assertAlmostEqual(report["offen_vorher_m2"],20.)
         self.assertTrue(remaining.is_empty);self.assertTrue(residual.is_empty)
         self.assertAlmostEqual(sum(g.area for g in revised.values()),100.)
         self.assertAlmostEqual(old[0][1].difference(boundary).area,50.)
+    def test_foreign_bufa_mask_and_national_preservation(self):
+        from shapely.geometry import box
+        boundary=box(0,0,10,10)
+        city={"name":"Test","offices":{"1000":{},"2000":{}}}
+        districts={"a":("A","1000","Stadtteil","a",box(0,0,5,10)),
+                   "b":("B","2000","Stadtteil","b",box(5,0,9,10))}
+        def feat(code,g):
+            return ({"bufa_nr":code,"methoden":'["address_voronoi"]'},g)
+        old=[feat("1000",box(0,0,4,10)),feat("2000",box(5,0,8,10)),
+             feat("3000",box(8,0,15,10)),feat("4000",box(20,0,21,10))]
+        opened=[({"ags":"01"},box(4,0,5,10))]
+        with self.assertRaisesRegex(ValueError,"Unbelegte fremde BUFA"):
+            n.partition_city("01",city,districts,boundary,old,opened,[],.2)
+        with self.assertRaises(ValueError):
+            n.partition_city("01",city,districts,boundary,old,opened,[],.2,{"3000":box(8,0,9,10)})
+        legal,mask,residual,revised,remaining,changes,report=n.partition_city(
+            "01",city,districts,boundary,old,opened,[],.2,{"3000":box(8,0,10,10)})
+        self.assertAlmostEqual(report["fremdbufa"]["3000"]["korrigiert_m2"],10.)
+        self.assertAlmostEqual(report["fremdbufa"]["3000"]["rest_ausserhalb_rechtsmaske_m2"],10.)
+        self.assertTrue(revised["3000"].equals(box(9,0,10,10)))
+        self.assertTrue(remaining.is_empty)
+        rebuilt,proof=n.rebuild_offices(old,{"01":legal},{"01":mask},{"01":(revised,remaining)},{"01":boundary})
+        current={p["bufa_nr"]:(p,g) for p,g in rebuilt}
+        self.assertTrue(current["3000"][1].equals(box(9,0,15,10)))
+        self.assertTrue(current["4000"][1].equals(old[-1][1]))
+        self.assertEqual(current["4000"][0],old[-1][0])
+        self.assertAlmostEqual(proof["3000"]["verlust_m2"],10.)
+        self.assertEqual(proof["3000"]["differenz_ausserhalb_rechtsmasken_m2"],0.)
+        # Full transfer inside the city must still retain the national office outside it.
+        districts["b"]=("B","2000","Stadtteil","b",box(5,0,10,10))
+        legal,mask,_,revised,remaining,_,report=n.partition_city(
+            "01",city,districts,boundary,old,opened,[],.2,{"3000":box(8,0,10,10)})
+        self.assertTrue(revised["3000"].is_empty)
+        rebuilt,_=n.rebuild_offices(old,{"01":legal},{"01":mask},{"01":(revised,remaining)},{"01":boundary})
+        self.assertTrue(dict((p["bufa_nr"],g) for p,g in rebuilt)["3000"].equals(box(10,0,15,10)))
+    def test_foreign_bufa_historical_evidence(self):
+        from shapely.geometry import box
+        city={"offices":{"1000":{},"2000":{}}}
+        original=box(8,0,10,10)
+        old=[({"bufa_nr":"3000"},box(8,0,15,10))]
+        p={"ags":"01","bufa_nr":"3000","gebiet_id":"teil:01:3000","geometry_status":"address_voronoi",
+           "source_id":"gemfa_adressen_de_vg25","adresspunkte":1,"eindeutige_punkte":1}
+        hist=[(p,original)]
+        report={"ags":"01","status":"teilgebiete_abgeleitet","direkte_bufa":["1000","2000"],
+                "eindeutige_bufa":{"3000":1},"teilflaechen":{"3000":20.},"adress_sha256":"a"*64}
+        auth={"3000":{"rule":{"expected_historical_support_points":1}}}
+        proof,geoms=n.foreign_evidence("01",city,box(0,0,10,10),old,hist,report,auth)
+        self.assertEqual(proof["3000"]["historische_stuetzpunkte"],1)
+        self.assertTrue(geoms["3000"].equals(original))
+        with self.assertRaises(ValueError):
+            n.foreign_evidence("01",city,box(0,0,10,10),old,[(p,box(6,0,8,10))],report,auth)
+        with self.assertRaises(ValueError):
+            n.foreign_evidence("01",city,box(0,0,10,10),old,hist,{**report,"eindeutige_bufa":{"3000":2}},auth)
+        with self.assertRaises(ValueError):
+            n.foreign_evidence("01",city,box(0,0,10,10),old,[(dict(p,geometry_status="official"),original)],report,auth)
+    def test_foreign_bufa_identity(self):
+        cfg={"cities":{"01":{"offices":{"1000":{},"2000":{}},"foreign_offices":{"3000":{
+             "name":"Test","finanzbehoerde_id":"F3","general_ags":"02",
+             "policy":"only_archived_address_voronoi_geometry_inside_verified_legal_mask"}}}}}
+        vals=({"01":{},"02":{}},{"F1":{"BuFaNr":"1000"},"F2":{"BuFaNr":"2000"},
+              "F3":{"BuFaNr":"3000","Name":"Test"}},{"01":{"F1","F2"},"02":{"F3"}},None,None,None)
+        with patch.object(n.b,"catalog",return_value=vals):
+            self.assertEqual(n.foreign_office_verify(None,cfg)["01"]["3000"]["gemfa_id"],"F3")
+            vals[2]["01"].add("F3")
+            with self.assertRaises(ValueError):n.foreign_office_verify(None,cfg)
+    def test_foreign_law_fingerprint(self):
+        cfg=copy.deepcopy(self.nrw)
+        rule=cfg["cities"]["05911000"]["foreign_offices"]["5314"]
+        self.assertEqual(rule["general_ags"],"05913000")
+        self.assertEqual(rule["name"],"Dortmund-West")
+        self.assertEqual(rule["clause_sha256"],"9a37c413160d5c4496ca75e7b9a17f8465329ddd41011ea4fd78b74f969a96de")
+        synthetic={"reference_date":"2026-11-30","law":{"citation":"test","version_date":"2026-01-01",
+          "valid_until":"2026-12-31","known_versions":["2026-01-01"]},"cities":{"01":{
+          "name":"Test","offices":{},"foreign_offices":{"3000":{"name":"Test B","number":18,
+          "general_city":"Other","citation":"Test scope","clause_sha256":hashlib.sha256(b"bezirk b,").hexdigest()}}}}}
+        raw="Fassungen aktuellste Fassungen weitere Fassungen vom 01.01.2026 weitere Funktionen Fassung gültig ab 01.01.2026 gültig bis 31.12.2026 18. der Bezirk des Finanzamts Test B mit Sitz in Other Bezirk B, 19. der Bezirk"
+        with tempfile.TemporaryDirectory() as t:
+            p=Path(t)/"law.html";p.write_text(raw)
+            self.assertIn("3000",n.legal_verify(p,synthetic)["foreign_clauses"]["01"])
+            p.write_text(raw.replace("Bezirk B,","Bezirk C,"))
+            with self.assertRaises(ValueError):n.legal_verify(p,synthetic)
     def test_catalogue_license_guard(self):
         city=self.nrw["cities"]["05911000"]
         data={"success":True,"result":{"license_id":"http://dcat-ap.de/def/licenses/dl-zero-de/2.0","resources":[{"id":city["catalogue_resource"],"url":city["url"]+"/query?f=geojson"}]}}

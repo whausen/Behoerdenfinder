@@ -135,3 +135,35 @@ sein konkreter strukturierter Nachweis im Snapshot-Manifest festgehalten
 und bei der Wiederverwendung des Snapshots erneut geprüft. Der Parser
 wird mit dem Release samt SHA256 archiviert. Diese Korrektur ändert
 keine geometrische oder fachliche Zuordnungsregel.
+
+### Korrektur fremder BUFA innerhalb einer geprüften Stadt (1.1.6)
+
+Die archivierte Adressauswertung 1.1.1 (im Bezugsrelease 1.1.5 erhalten)
+enthält für Bochum (AGS 05911000) einen eindeutigen Stützpunkt mit BUFA 5314
+und daraus eine Voronoi-Fläche von 22.148,644469 m². Die direkten
+GemFA-Gemeindereferenzen lauten 5306 und 5350. BUFA 5314 ist FA489
+(Dortmund-West), mit direkter Referenz zur Stadt Dortmund (05913000).
+Nach § 2 Abs. 3 Nr. 18 FA-ZVO NRW, Fassung 01.01.2026, liegt der
+allgemeine Bezirk in Dortmund. Sonderzuständigkeiten und der GemFA-Export
+werden nicht verändert.
+
+Die Konfiguration erlaubt diesen konkret belegten Konfliktfall, nicht
+beliebige Fremd-BUFA. Vor einem Wechsel werden Dienststellenidentität und
+direkte Referenzen im originalen GemFA, der SHA256-Fingerabdruck der
+Rechtsklausel, die historische Stützpunktzahl und die Geometrie im
+archivierten Layer `teilgebiete` geprüft. Die alte Fläche der BUFA innerhalb
+der Stadt muss mit diesem Voronoi-Polygon übereinstimmen (0,1 m²
+numerische Toleranz). Unbekannte Fremd-BUFA, andere Herkunft, zusätzliche
+direkte Referenzen und nicht identische Geometrien blockieren den Lauf.
+
+Nur der durch Stadtbezirke und Rechtsgrundlage belegte Teil wird an die
+dortigen allgemeinen Finanzämter übertragen. Nicht belegte Restflächen
+sowie die vollständige Geometrie außerhalb der belegten Masken bleiben
+je BUFA unverändert (numerische Toleranz 0,1 m²). Die bundesweite BUFA-Menge
+bleibt identisch. Wechsel werden aufgeschlüsselt im räumlichen Layer
+`kommunale_zuordnungswechsel_nrw`, als Prüftabelle
+`fremdbufa_konflikte_nrw` und in `fremdbufa-konflikte-nrw.json` abgelegt.
+Der erneute Adressabgleich dokumentiert Treffer des früheren fremden
+Finanzamts innerhalb seines bisherigen Polygons, ohne Einzelfallregeln
+umzuschreiben. Der historische Stützpunkt ist erst dann als konkrete
+Adresse identifiziert, wenn dieser Abgleich ihn tatsächlich findet.
