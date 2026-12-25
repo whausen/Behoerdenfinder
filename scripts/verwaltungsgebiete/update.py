@@ -22,7 +22,7 @@ from download_wfs import download
 
 import archive_sources as archival
 
-VERSION="1.1.0"
+VERSION="1.1.1"
 HEX=re.compile(r"[a-f0-9]{64}")
 RUN=re.compile(r"\d{8}T\d{6}(?:\d{6})?Z")
 DEST_HOSTS={"www.destatis.de","destatis.de"}
@@ -480,6 +480,20 @@ def run(root,states,deep,archive=False):
                 if key=="gemfa": return check_gemfa(root,source,dst)
                 raise ValueError(f"Unbekannter Quellenadapter: {key}")
             attempt(dst,key,report["sources"],check,source)
+        # Financial source monitoring shares the existing daily/deep schedule.
+        fc=root/"source/config/gemfa/gemfa-konflikte-de.sn.json"
+        if fc.is_file():
+            try:
+                import sys
+                for path in (root/"source/behoerden-finder/src",root/"source/behoerden-resolver/src"):
+                    if str(path) not in sys.path:sys.path.insert(0,str(path))
+                from behoerden_finder.finanzamt_fortfuehrung import monitor
+                financial=monitor(root,stage/"finanzamtsgebiete",report["sources"]["gemfa"],stage/"gemfa",deep or archive)
+            except Exception as exc:
+                financial={"status":"prueffehler","error":f"{type(exc).__name__}: {exc}","review_required":True}
+            report["finanzamtsgebiete"]=financial
+            write(stage/"finanzamtsgebiete-result.json",financial)
+            print(json.dumps({"id":"finanzamtsgebiete","status":financial["status"],"gemfa_conflicts":financial.get("gemfa_conflicts")},ensure_ascii=False),flush=True)
         for state in states:
             dst=stage/state
             attempt(dst,state,report["states"],lambda state=state,dst=dst:check_state(root,state,dst,deep,retain=True) if archive else check_state(root,state,dst,deep),{"state":state,"config_sha256":sha(root/"source/config/verwaltungsgebiete"/f"{state}.json")} if archive and (root/"source/config/verwaltungsgebiete"/f"{state}.json").is_file() else None)
@@ -498,6 +512,7 @@ def run(root,states,deep,archive=False):
         report["finished_at"]=utc()
         report["errors"]=sum(v["status"]=="prueffehler" or "comparison_error" in v or (archive and v["status"] in ("quelle_aelter_als_lokal","lokal_geprueft_remote_offen")) for v in [*report["sources"].values(),*report["states"].values()])
         if report.get("evidence_error"): report["errors"]+=1
+        if report.get("finanzamtsgebiete",{}).get("status")=="prueffehler":report["errors"]+=1
         write(stage/"report.json",report)
         with (stage/"SHA256SUMS").open("w",encoding="utf-8") as out:
             for p in sorted(stage.rglob("*")):

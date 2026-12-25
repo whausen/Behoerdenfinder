@@ -1,0 +1,323 @@
+{
+  "schema_version": 1,
+  "version": "1.1.6",
+  "reference_date": "2026-11-30",
+  "law": {
+    "url": "https://recht.nrw.de/lrgv/rechtsverordnung/01012026-finanzamtszustaendigkeitsverordnung-fa-zvo/",
+    "version_date": "2026-01-01",
+    "valid_until": "2026-12-31",
+    "citation": "FA-ZVO NRW, § 2 Abs. 2 Nr. 14–20 und Abs. 3 Nr. 7–8",
+    "known_versions": [
+      "2027-01-30",
+      "2027-01-01",
+      "2026-01-01"
+    ]
+  },
+  "cities": {
+    "05315000": {
+      "name": "Köln",
+      "kind": "arcgis-municipal",
+      "url": "https://geoportal.stadt-koeln.de/arcgis/rest/services/Basiskarten/kgg/MapServer/3",
+      "landing": "https://data.gov.de/suche/daten/stadtteile-koln",
+      "license": "DL-DE Zero 2.0",
+      "attribution": "Stadt Köln",
+      "name_field": "name",
+      "id_field": "nummer",
+      "label": "Stadtteil",
+      "offices": {
+        "5214": {
+          "name": "Köln-Altstadt",
+          "districts": [
+            "Altstadt/Süd",
+            "Deutz",
+            "Neustadt/Süd"
+          ],
+          "district_ids": {
+            "102": "Neustadt/Süd",
+            "105": "Deutz",
+            "101": "Altstadt/Süd"
+          },
+          "number": 14,
+          "clause_sha256": "52696dbae608935706c627888f8addf7f393a1a11a67adccad9b74bf6e912c0e"
+        },
+        "5215": {
+          "name": "Köln-Mitte",
+          "districts": [
+            "Altstadt/Nord",
+            "Neustadt/Nord"
+          ],
+          "district_ids": {
+            "103": "Altstadt/Nord",
+            "104": "Neustadt/Nord"
+          },
+          "number": 15,
+          "clause_sha256": "de813f3065c13329f5fca6082ebfed65e98c9982bc7d0bfad96d87030e6810ea"
+        },
+        "5216": {
+          "name": "Köln-Porz",
+          "districts": [
+            "Brück",
+            "Eil",
+            "Elsdorf",
+            "Ensen",
+            "Finkenberg",
+            "Gremberghoven",
+            "Grengel",
+            "Langel",
+            "Libur",
+            "Lind",
+            "Neubrück",
+            "Ostheim",
+            "Poll",
+            "Porz",
+            "Rath/Heumar",
+            "Urbach",
+            "Wahn",
+            "Wahnheide",
+            "Westhoven",
+            "Zündorf"
+          ],
+          "district_ids": {
+            "708": "Elsdorf",
+            "707": "Urbach",
+            "709": "Grengel",
+            "807": "Brück",
+            "809": "Neubrück",
+            "805": "Ostheim",
+            "808": "Rath/Heumar",
+            "701": "Poll",
+            "716": "Finkenberg",
+            "710": "Wahnheide",
+            "711": "Wahn",
+            "714": "Zündorf",
+            "704": "Gremberghoven",
+            "713": "Libur",
+            "715": "Langel",
+            "712": "Lind",
+            "705": "Eil",
+            "702": "Westhoven",
+            "706": "Porz",
+            "703": "Ensen"
+          },
+          "number": 18,
+          "clause_sha256": "9c125a850f20d9fd57997bc6a76012307e14720af9d45e1619e4ce3fa31eb67d"
+        },
+        "5217": {
+          "name": "Köln-Nord",
+          "districts": [
+            "Bickendorf",
+            "Bilderstöckchen",
+            "Blumenberg",
+            "Chorweiler",
+            "Ehrenfeld",
+            "Fühlingen",
+            "Heimersdorf",
+            "Lindweiler",
+            "Longerich",
+            "Mauenheim",
+            "Merkenich",
+            "Neuehrenfeld",
+            "Niehl",
+            "Nippes",
+            "Ossendorf",
+            "Riehl",
+            "Roggendorf/Thenhoven",
+            "Seeberg",
+            "Volkhoven/Weiler",
+            "Weidenpesch",
+            "Worringen"
+          ],
+          "district_ids": {
+            "605": "Lindweiler",
+            "506": "Longerich",
+            "611": "Roggendorf/Thenhoven",
+            "612": "Worringen",
+            "610": "Blumenberg",
+            "507": "Bilderstöckchen",
+            "609": "Chorweiler",
+            "502": "Mauenheim",
+            "402": "Neuehrenfeld",
+            "401": "Ehrenfeld",
+            "603": "Seeberg",
+            "604": "Heimersdorf",
+            "608": "Volkhoven/Weiler",
+            "601": "Merkenich",
+            "403": "Bickendorf",
+            "602": "Fühlingen",
+            "504": "Niehl",
+            "503": "Riehl",
+            "505": "Weidenpesch",
+            "406": "Ossendorf",
+            "501": "Nippes"
+          },
+          "number": 16,
+          "clause_sha256": "97c603a2d09853f2f64cee027f4e67c89f166b0d5d9a1323a663f48c7cfb3ee2"
+        },
+        "5218": {
+          "name": "Köln-Ost",
+          "districts": [
+            "Buchforst",
+            "Buchheim",
+            "Dellbrück",
+            "Dünnwald",
+            "Flittard",
+            "Holweide",
+            "Humboldt/Gremberg",
+            "Höhenberg",
+            "Höhenhaus",
+            "Kalk",
+            "Merheim",
+            "Mülheim",
+            "Stammheim",
+            "Vingst"
+          ],
+          "district_ids": {
+            "801": "Humboldt/Gremberg",
+            "909": "Flittard",
+            "901": "Mülheim",
+            "908": "Stammheim",
+            "902": "Buchforst",
+            "903": "Buchheim",
+            "905": "Dellbrück",
+            "907": "Dünnwald",
+            "804": "Höhenberg",
+            "906": "Höhenhaus",
+            "904": "Holweide",
+            "806": "Merheim",
+            "803": "Vingst",
+            "802": "Kalk"
+          },
+          "number": 17,
+          "clause_sha256": "51fe84cfc44273feaedc114dfed3eea237b970d57849f4ae6b4d2c1949fccc22"
+        },
+        "5219": {
+          "name": "Köln-Süd",
+          "districts": [
+            "Bayenthal",
+            "Godorf",
+            "Hahnwald",
+            "Immendorf",
+            "Klettenberg",
+            "Marienburg",
+            "Meschenich",
+            "Raderberg",
+            "Raderthal",
+            "Rodenkirchen",
+            "Rondorf",
+            "Sülz",
+            "Sürth",
+            "Weiß",
+            "Zollstock"
+          ],
+          "district_ids": {
+            "205": "Zollstock",
+            "203": "Raderberg",
+            "302": "Sülz",
+            "202": "Marienburg",
+            "201": "Bayenthal",
+            "209": "Weiß",
+            "204": "Raderthal",
+            "301": "Klettenberg",
+            "207": "Hahnwald",
+            "211": "Godorf",
+            "206": "Rondorf",
+            "212": "Immendorf",
+            "210": "Sürth",
+            "208": "Rodenkirchen",
+            "213": "Meschenich"
+          },
+          "number": 19,
+          "clause_sha256": "bc65a1d6e6aa521bab797d5f3ae161778f6d036283eb25d7b089e4a630153bd9"
+        },
+        "5223": {
+          "name": "Köln-West",
+          "districts": [
+            "Bocklemünd/Mengenich",
+            "Braunsfeld",
+            "Esch/Auweiler",
+            "Junkersdorf",
+            "Lindenthal",
+            "Lövenich",
+            "Müngersdorf",
+            "Pesch",
+            "Vogelsang",
+            "Weiden",
+            "Widdersdorf"
+          ],
+          "district_ids": {
+            "607": "Esch/Auweiler",
+            "606": "Pesch",
+            "304": "Braunsfeld",
+            "305": "Müngersdorf",
+            "405": "Bocklemünd/Mengenich",
+            "306": "Junkersdorf",
+            "308": "Lövenich",
+            "307": "Weiden",
+            "309": "Widdersdorf",
+            "404": "Vogelsang",
+            "303": "Lindenthal"
+          },
+          "number": 20,
+          "clause_sha256": "e77cffbb3466fb05825a2238a3bb4eb3bed299aa0882a586f81e0654eb565ede"
+        }
+      },
+      "count": 86,
+      "catalogue_type": "govdata_html"
+    },
+    "05911000": {
+      "name": "Bochum",
+      "kind": "arcgis-municipal",
+      "url": "https://geoservicekkm.bochum.de/arcgis/rest/services/maponline/Stadtbezirksgliederung/MapServer/13",
+      "landing": "https://opendata.ruhr/dataset/bochum-stadtgebiet_stadtbezirke",
+      "license": "DL-DE Zero 2.0",
+      "attribution": "Stadt Bochum",
+      "name_field": "BEZ_NAME",
+      "id_field": "BEZ_NR",
+      "label": "Stadtbezirk",
+      "offices": {
+        "5306": {
+          "name": "Bochum-Mitte",
+          "districts": [
+            "Mitte",
+            "Nord",
+            "Ost"
+          ],
+          "district_ids": {
+            "1": "Mitte",
+            "4": "Ost",
+            "3": "Nord"
+          },
+          "number": 7,
+          "clause_sha256": "5c96cfd34124208c2dbc3a08a77933a9173afd6ef9829c4de180f6524ebd87ec"
+        },
+        "5350": {
+          "name": "Bochum-Süd",
+          "districts": [
+            "Süd",
+            "Südwest",
+            "Wattenscheid"
+          ],
+          "district_ids": {
+            "6": "Südwest",
+            "2": "Wattenscheid",
+            "5": "Süd"
+          },
+          "number": 8,
+          "clause_sha256": "6b2c1a6943f3f937192fee2e610426053d65e9154617b1e098d938f02e289da0"
+        }
+      },
+      "count": 6,
+      "catalogue_type": "ckan_json",
+      "catalogue_api": "https://opendata.ruhr/api/3/action/package_show?id=bochum-stadtgebiet_stadtbezirke",
+      "catalogue_resource": "400fb5d4-df7f-4dfd-84fc-66a3d2bf1a39"
+    }
+  },
+  "max_border_difference_fraction": 0.01,
+  "priority_sources": {
+    "05315000": "rechtsgrundlage_und_kommunalgeometrie_verifiziert",
+    "05911000": "rechtsgrundlage_und_kommunalgeometrie_verifiziert",
+    "13003000": "rechtsgrundlage_und_gemfa_einzelamt_pruefen",
+    "09563000": "bayerischer_wfs_dienststellenidentitaet_pruefen",
+    "05513000": "nrw_rechtsgrundlage_gemeindebezirk_pruefen"
+  }
+}

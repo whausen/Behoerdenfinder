@@ -1,0 +1,111 @@
+{
+  "schema_version": 1,
+  "baseline_version": "1.1.5",
+  "ags": "14511000",
+  "gemfa_sha256": "9f2ddfc4455dd55304d8a39bc4462eca1caa36a6134798af48e4406eb7952bec",
+  "law_version": "2025-07-10",
+  "reference_date": "2026-11-30",
+  "source_report": "kommunal-adressabgleich.json",
+  "method": "gemfa_flaechen.assign; baseline only direct positive results",
+  "cases": [
+    {
+      "plz": "09127",
+      "strasse": "An der Heideschänke",
+      "hausnummer": "5",
+      "hk_ortsteil": "Adelsberg",
+      "stadtteil_polygon": "Adelsberg",
+      "gemfa_bufa": "3215",
+      "kommunal_bufa": "3214"
+    },
+    {
+      "plz": "09119",
+      "strasse": "Haydnstraße",
+      "hausnummer": "1",
+      "hk_ortsteil": "Kapellenberg",
+      "stadtteil_polygon": "Kapellenberg",
+      "gemfa_bufa": "3214",
+      "kommunal_bufa": "3215"
+    },
+    {
+      "plz": "09120",
+      "strasse": "Parkstraße",
+      "hausnummer": "17a",
+      "hk_ortsteil": "Kapellenberg",
+      "stadtteil_polygon": "Kapellenberg",
+      "gemfa_bufa": "3214",
+      "kommunal_bufa": "3215"
+    },
+    {
+      "plz": "09120",
+      "strasse": "Parkstraße",
+      "hausnummer": "17b",
+      "hk_ortsteil": "Kapellenberg",
+      "stadtteil_polygon": "Kapellenberg",
+      "gemfa_bufa": "3214",
+      "kommunal_bufa": "3215"
+    },
+    {
+      "plz": "09120",
+      "strasse": "Parkstraße",
+      "hausnummer": "17c",
+      "hk_ortsteil": "Kapellenberg",
+      "stadtteil_polygon": "Kapellenberg",
+      "gemfa_bufa": "3214",
+      "kommunal_bufa": "3215"
+    },
+    {
+      "plz": "09120",
+      "strasse": "Parkstraße",
+      "hausnummer": "17d",
+      "hk_ortsteil": "Kapellenberg",
+      "stadtteil_polygon": "Kapellenberg",
+      "gemfa_bufa": "3214",
+      "kommunal_bufa": "3215"
+    },
+    {
+      "plz": "09120",
+      "strasse": "Parkstraße",
+      "hausnummer": "17e",
+      "hk_ortsteil": "Kapellenberg",
+      "stadtteil_polygon": "Kapellenberg",
+      "gemfa_bufa": "3214",
+      "kommunal_bufa": "3215"
+    },
+    {
+      "plz": "09120",
+      "strasse": "Parkstraße",
+      "hausnummer": "17f",
+      "hk_ortsteil": "Kapellenberg",
+      "stadtteil_polygon": "Kapellenberg",
+      "gemfa_bufa": "3214",
+      "kommunal_bufa": "3215"
+    },
+    {
+      "plz": "09120",
+      "strasse": "Parkstraße",
+      "hausnummer": "17g",
+      "hk_ortsteil": "Kapellenberg",
+      "stadtteil_polygon": "Kapellenberg",
+      "gemfa_bufa": "3214",
+      "kommunal_bufa": "3215"
+    },
+    {
+      "plz": "09120",
+      "strasse": "Parkstraße",
+      "hausnummer": "17h",
+      "hk_ortsteil": "Kapellenberg",
+      "stadtteil_polygon": "Kapellenberg",
+      "gemfa_bufa": "3214",
+      "kommunal_bufa": "3215"
+    },
+    {
+      "plz": "09120",
+      "strasse": "Parkstraße",
+      "hausnummer": "17i",
+      "hk_ortsteil": "Kapellenberg",
+      "stadtteil_polygon": "Kapellenberg",
+      "gemfa_bufa": "3214",
+      "kommunal_bufa": "3215"
+    }
+  ]
+}

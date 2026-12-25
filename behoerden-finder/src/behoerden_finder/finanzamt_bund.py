@@ -183,6 +183,12 @@ if __name__ == "__main__":
     elif sys.argv[1:2] == ["kommunal"]:
         from .finanzamt_kommunal import main as kommunal_main
         kommunal_main(sys.argv[2:])
+    elif sys.argv[1:2] == ["kommunal-nrw"]:
+        from .finanzamt_kommunal_nrw import main as nrw_main
+        nrw_main(sys.argv[2:])
+    elif sys.argv[1:2] == ["fortfuehrung"]:
+        from .finanzamt_fortfuehrung import main as fort_main
+        fort_main(sys.argv[2:])
     else:
         parser=argparse.ArgumentParser(description=__doc__)
         parser.add_argument("--dsn")
