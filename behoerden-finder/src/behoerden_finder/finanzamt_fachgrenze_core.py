@@ -34,7 +34,10 @@ def legal_guard(q, m7, offices, memberships, margin):
         return result(m7, "fachreferenz_unbekannt_oder_mehrdeutig", rechts_bufa=target)
     code = target[0]
     g = offices[code]
-    distance = float(g.boundary.distance(pt))
+    # Include foreign polygons even where source districts overlap. In that
+    # case the dissolved own boundary alone can overstate safe distance.
+    distance = min([float(g.boundary.distance(pt))] +
+                   [float(other.distance(pt)) for b,other in offices.items() if b != code])
     evidence = supports(m7)
     footprint = max((math.hypot(e["x"]-q.x,e["y"]-q.y) for e in evidence), default=0)
     meta = dict(rechts_bufa=target, grenzdistanz_m=distance, stuetzweite_m=footprint)

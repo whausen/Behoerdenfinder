@@ -103,6 +103,14 @@ class Tests(unittest.TestCase):
         self.assertEqual(f.legal_guard(q.q,m7,offices,run.site_membership(ps,offices),1.)["reason"],
                          "fachgrenze_stuetzpfad_unsicher")
 
+    def test_legal_guard_overlapping_foreign_interior(self):
+        s=self.geometry()
+        ps=[pt(1,10),pt(2,20),pt(3,30)]
+        q=query(ps);m7,_=q.predict(POL)
+        offices={"3215":s.box(-100,-100,100,100),"3216":s.box(4,-2,6,2)}
+        self.assertEqual(f.legal_guard(q.q,m7,offices,run.site_membership(ps,offices),1.)["reason"],
+                         "fachgrenze_stuetzpfad_unsicher")
+
     def test_legal_guard_wrong_reference(self):
         s=self.geometry()
         ps=[pt(1,10),pt(2,20),pt(3,30)]
