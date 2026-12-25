@@ -1,0 +1,16 @@
+{
+  "version": "1.2.1",
+  "automatic_assignment": false,
+  "ags": "13003000",
+  "offices": {
+    "4079": "Finanzamt Rostock",
+    "4081": "Finanzamt Ribnitz-Damgarten"
+  },
+  "wfs_date": "2022-01-01",
+  "url": "https://www.geodaten-mv.de/dienste/finanzamt_wfs",
+  "wfs_layer": "gz:fa_gebiete",
+  "metadata_id": "c6c63237-876c-4880-93ad-dc34b822a4a2",
+  "service_metadata_id": "d9f94378-f0ff-47db-9f9c-edd7e2cb9396",
+  "license": "DL-DE Zero 2.0",
+  "count": 10
+}
