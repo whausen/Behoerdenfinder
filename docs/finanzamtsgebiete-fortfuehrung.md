@@ -116,3 +116,22 @@ Fälle. Gemeindefreie Flächen werden nicht durch bloße Nachbarschaft einem
 Amt zugeschlagen. Der zuletzt gemeldete Restbestand 1.1.5 beträgt 505,51 km²;
 die genaue neue Reihenfolge und der Gewinn für 1.1.6 müssen auf dem Server
 berechnet werden, nicht aus älteren Berichten geschätzt.
+
+### Katalogprüfung Köln (Korrektur 1.1.6)
+
+GovData veröffentlicht die Lizenz nicht zwingend im sichtbaren HTML.
+Der Parser `govdata_catalogue.py` liest die JSON-Modelle der eingebetteten
+Next.js/React-Flight-Blöcke **ohne JavaScript-Ausführung**; Textblöcke sind
+kein Lizenznachweis. Gepinnt sind der Datensatz `stadtteile-koln`
+(ID `78a94908-8085-4e45-8fc2-b2b65becf890`) und die Ressource
+Stadtteil JSON (ID `d3f244d7-1515-4fad-afbe-ae383ec4b7b5`).
+Geprüft werden Titel, IDs, Format, exakter HTTPS-Dienstpfad und die
+eigene aktive, offene Lizenz dieser Ressource
+(`http://dcat-ap.de/def/licenses/dl-zero-de/2.0`). Eine Lizenz
+einer anderen Ressource oder ein Worttreffer im HTML reicht nicht.
+Änderungen an der Identität, der Lizenz oder nicht lesbare Metadaten
+blockieren die Verarbeitung. Der Katalog wird unverändert archiviert,
+sein konkreter strukturierter Nachweis im Snapshot-Manifest festgehalten
+und bei der Wiederverwendung des Snapshots erneut geprüft. Der Parser
+wird mit dem Release samt SHA256 archiviert. Diese Korrektur ändert
+keine geometrische oder fachliche Zuordnungsregel.

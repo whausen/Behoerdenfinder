@@ -112,7 +112,18 @@ class Tests(unittest.TestCase):
                 root=Path(t);snap=root/"snapshot";snap.mkdir();work=root/"work";work.mkdir()
                 import shutil
                 raw=snap/"stadtteile.geojson";shutil.copyfile(base/(fn+".geojson"),raw)
-                f.b.write_json(snap/"manifest.json",{"raw":raw.name,"requests":{raw.name:{"sha256":f.b.sha(raw)}},"metadata":{"signature":n.city_signature(raw,city)}})
+                if ags=="05315000":
+                    cat=snap/"catalogue.html";shutil.copyfile(base/"koeln-catalogue.html",cat)
+                else:
+                    # Geometry fixture has no archived CKAN response; supply a
+                    # minimal catalogue fixture (actual build downloads CKAN).
+                    cat=snap/"catalogue.json";f.b.write_json(cat,{"success":True,"result":{
+                        "license_id":"http://dcat-ap.de/def/licenses/dl-zero-de/2.0",
+                        "resources":[{"id":city["catalogue_resource"],"url":city["url"]+"/query?f=geojson"}]}})
+                proof=n.catalogue_verify(cat,city)
+                f.b.write_json(snap/"manifest.json",{"raw":raw.name,"requests":{
+                    raw.name:{"sha256":f.b.sha(raw)},cat.name:{"sha256":f.b.sha(cat)}},
+                    "metadata":{"signature":n.city_signature(raw,city),"license_proof":proof}})
                 f.h.write_sums(snap);data,report,_=n.read_city(snap,city,work,backend)
                 self.assertEqual(len(data),city["count"]);self.assertLessEqual(report["cross_bufa_overlap_m2"],k.TOL)
 

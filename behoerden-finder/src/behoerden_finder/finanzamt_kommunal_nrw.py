@@ -15,6 +15,7 @@ import subprocess
 
 import shapely as s
 from . import finanzamt_kommunal as k
+from . import govdata_catalogue
 
 b,d,h,need = k.b,k.d,k.h,k.need
 VERSION = "1.1.6"
@@ -69,9 +70,8 @@ def city_signature(raw,city):
 
 def catalogue_verify(path,city):
     if city["catalogue_type"]=="govdata_html":
-        v=k.r.Visible(); v.feed(path.read_text(encoding="utf-8-sig"))
-        t=k.norm("".join(v.parts)).replace("–","-")
-        need("stadtteile köln" in t and "datenlizenz deutschland - zero - version 2.0" in t,"Kölner Quellenlizenz oder Titel geändert")
+        proof=govdata_catalogue.verify(path.read_text(encoding="utf-8-sig"),city)
+        return {"license":city["license"],"source":city["landing"],**proof}
     else:
         obj=b.read_json(path)
         need(obj.get("success") is True,"CKAN-Katalog ungültig")
@@ -97,7 +97,7 @@ def acquire_city(folder,city):
     after=b.read_json(get("hits-after.json",counturl))["count"]
     sig=city_signature(raw,city)
     need(before==after==city["count"] and sig==city_signature(confirm,city),"Änderung während Abruf oder Objektzahl falsch")
-    b.write_json(folder/"manifest.json",{"raw":raw.name,"requests":req,"metadata":{"hits":before,"signature":sig,"license":city["license"],"license_source":licence["source"]},"attribution":city["attribution"],"landing":city["landing"]})
+    b.write_json(folder/"manifest.json",{"raw":raw.name,"requests":req,"metadata":{"hits":before,"signature":sig,"license":city["license"],"license_source":licence["source"],"license_proof":licence},"attribution":city["attribution"],"landing":city["landing"]})
     h.write_sums(folder)
     return sig
 
@@ -105,6 +105,9 @@ def read_city(snapshot,city,temp,backend):
     hashes=k.checksum_dir(snapshot)
     manifest=b.read_json(snapshot/"manifest.json")
     need(city_signature(snapshot/manifest["raw"],city)==manifest["metadata"]["signature"],"Kommunale Signatur abweichend")
+    cat=snapshot/("catalogue.html" if city["catalogue_type"]=="govdata_html" else "catalogue.json")
+    need(cat.name in hashes and b.sha(cat)==manifest["requests"][cat.name]["sha256"],"Katalogarchiv verändert")
+    need(catalogue_verify(cat,city)==manifest["metadata"]["license_proof"],"Archivierter Lizenznachweis abweichend")
     raw=snapshot/manifest["raw"]
     need(raw.parent==snapshot and b.sha(raw)==manifest["requests"][raw.name]["sha256"],"Originalquelle verändert")
     local=temp/raw.name;shutil.copyfile(raw,local);gpkg=temp/"districts.gpkg"
@@ -310,7 +313,7 @@ def build(args):
            "historische_kennzahlen_hinweis":"Sachsen-/Adress-/GV-/WFS-Kennzahlen sind archivierte Befunde. Neue NRW- und Gesamtflächen separat.",
            "rechtsfassung_nrw":lawinfo}
         m={**om,"version":VERSION,"schema_version":7,"created_at":h.now(),"disclaimer":NOTE,"builder_sha256":b.sha(Path(__file__)),
-           "sources":{**src,"previous_v115":str(old),"previous_v115_sha256":oldh,"kommunal_nrw_config_sha256":cfg_hash,"kommunale_quellen_nrw":sources,
+           "sources":{**src,"previous_v115":str(old),"previous_v115_sha256":oldh,"kommunal_nrw_config_sha256":cfg_hash,"govdata_catalogue_sha256":b.sha(Path(govdata_catalogue.__file__)),"kommunale_quellen_nrw":sources,
            "fa_zvo_nrw":{"path":str(law),"sha256":law_h,"citation":cfg["law"]["citation"]},"adresscode_sha256_nrw":fingerprints,"koeln_strassenkatalog":{"path":str(catalog),"sha256":catalog_hash}},
            "method_config":{**om["method_config"],"nrw_policy":"Explicit legal district mask, preserve residual and outside, no automatic approval."}}
         with closing(sqlite3.connect(dst)) as conn:
@@ -322,6 +325,8 @@ def build(args):
         for name,value in (("manifest.json",m),("qualitaetsbericht.json",q),("kommunalabgleich-nrw.json",reports),("kommunal-adressabgleich-nrw.json",audit),("offene_zuordnungen.json",[p for p,g in unresolved])):
             b.write_json(folder/name,value)
         shutil.copy2(Path(__file__),folder/Path(__file__).name);shutil.copy2(cfgpath,folder/cfgpath.name)
+        shutil.copy2(Path(govdata_catalogue.__file__),folder/Path(govdata_catalogue.__file__).name)
+        need(b.sha(folder/Path(govdata_catalogue.__file__).name)==m["sources"]["govdata_catalogue_sha256"],"Katalogparser während Lauf verändert")
         need(b.sha(catalog)==catalog_hash and b.sha(cfgpath)==cfg_hash and k.address_fingerprints()==fingerprints and k.checksum_dir(old)==oldh and b.verify_release(vg)[0]==vg_h and b.sha(gemfa)==src["gemfa_sha256"] and k.checksum_dir(law)==law_h and all(k.checksum_dir(p)==hs for p,hs in snapshots.values()),"Quellen während Lauf verändert")
         h.write_sums(folder);k.checksum_dir(folder);need(not out.exists(),"Ausgabe existiert inzwischen");folder.rename(out)
     print(json.dumps({a:v for a,v in q.items() if a not in ("kommunale_staedte","kommunale_staedte_nrw")},ensure_ascii=False,indent=2),flush=True)

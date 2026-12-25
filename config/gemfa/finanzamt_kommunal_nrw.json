@@ -262,7 +262,12 @@
         }
       },
       "count": 86,
-      "catalogue_type": "govdata_html"
+      "catalogue_type": "govdata_html",
+      "catalogue_dataset_id": "78a94908-8085-4e45-8fc2-b2b65becf890",
+      "catalogue_dataset_slug": "stadtteile-koln",
+      "catalogue_title": "Stadtteile Köln",
+      "catalogue_resource": "d3f244d7-1515-4fad-afbe-ae383ec4b7b5",
+      "catalogue_resource_name": "Stadtteil JSON"
     },
     "05911000": {
       "name": "Bochum",
