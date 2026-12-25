@@ -1,0 +1,599 @@
+{
+  "excluded_groups": {
+    "691881": "München: funktionale Untergliederungen; keine pauschale BUFA",
+    "692400": "Nürnberg: mehrere BUFA; Adress-/Aufgabenevidenz erforderlich"
+  },
+  "gemfa_sha256": "9f2ddfc4455dd55304d8a39bc4462eca1caa36a6134798af48e4406eb7952bec",
+  "gemfa_source": "GemFA Export 20261216_0631, exakt benannte allgemeine BUFA mit Gemeinde-Referenz in Bayern",
+  "groups": {
+    "691055": {
+      "bufa_names": {
+        "9105": "Berchtesgaden-Laufen"
+      },
+      "legal_entry": 1,
+      "members": {
+        "STMFH_STEUERVERWALTUNGFLAECHE_b0a72b52-b0c5-4124-814a-8e393b9595ba": {
+          "lfdnr": "0",
+          "name": "Finanzamt Berchtesgaden-Laufen",
+          "stand": "2025-11-30",
+          "subgroup": "finanzaemter"
+        },
+        "STMFH_STEUERVERWALTUNGFLAECHE_b6e4a4b3-0be4-46d3-bc36-cdd526d29d99": {
+          "lfdnr": "1",
+          "name": "Finanzamt Berchtesgaden-Laufen Außenstelle Laufen",
+          "stand": "2026-01-13",
+          "subgroup": "finanzaemter-aussenstellen"
+        }
+      },
+      "mode": "single"
+    },
+    "691097": {
+      "bufa_names": {
+        "9109": "Dillingen"
+      },
+      "legal_entry": 61,
+      "members": {
+        "STMFH_STEUERVERWALTUNGFLAECHE_a92f56d2-12c3-4b4b-86cb-906304e94c1b": {
+          "lfdnr": "0",
+          "name": "Finanzamt Dillingen a.d.Donau",
+          "stand": "2025-11-30",
+          "subgroup": "finanzaemter"
+        }
+      },
+      "mode": "single"
+    },
+    "691253": {
+      "bufa_names": {
+        "9125": "Kaufbeuren m. ASt Füssen"
+      },
+      "legal_entry": 63,
+      "members": {
+        "STMFH_STEUERVERWALTUNGFLAECHE_1865be7c-a181-4ec4-a6ff-c6fed63ba170": {
+          "lfdnr": "0",
+          "name": "Finanzamt Kaufbeuren",
+          "stand": "2025-11-30",
+          "subgroup": "finanzaemter"
+        },
+        "STMFH_STEUERVERWALTUNGFLAECHE_cda775bf-2fbc-4b99-8aa9-7e100573d3bf": {
+          "lfdnr": "1",
+          "name": "Finanzamt Kaufbeuren Außenstelle Füssen",
+          "stand": "2025-11-30",
+          "subgroup": "finanzaemter-aussenstellen"
+        }
+      },
+      "mode": "single"
+    },
+    "691279": {
+      "bufa_names": {
+        "9123": "Kempten-Immenstadt",
+        "9127": "Kempten-Immenstadt"
+      },
+      "legal_entry": 64,
+      "members": {
+        "STMFH_STEUERVERWALTUNGFLAECHE_aabe7768-6793-45bb-bb6c-6f71d61e50a1": {
+          "lfdnr": "1",
+          "name": "Finanzamt Kempten - Immenstadt Außenstelle Immenstadt i.Allgäu",
+          "stand": "2025-11-30",
+          "subgroup": "finanzaemter-aussenstellen"
+        },
+        "STMFH_STEUERVERWALTUNGFLAECHE_e3985cdb-8194-4a47-9a40-c0587d8d661e": {
+          "lfdnr": "0",
+          "name": "Finanzamt Kempten - Immenstadt",
+          "stand": "2025-11-30",
+          "subgroup": "finanzaemter"
+        }
+      },
+      "mode": "gv_only"
+    },
+    "691345": {
+      "bufa_names": {
+        "9134": "Lindau"
+      },
+      "legal_entry": 65,
+      "members": {
+        "STMFH_STEUERVERWALTUNGFLAECHE_e4737ed6-e394-454c-90ab-a876083894ff": {
+          "lfdnr": "0",
+          "name": "Finanzamt Lindau (Bodensee)",
+          "stand": "2025-11-30",
+          "subgroup": "finanzaemter"
+        }
+      },
+      "mode": "single"
+    },
+    "691386": {
+      "bufa_names": {
+        "9138": "Memmingen-Mindelheim",
+        "9140": "Memmingen-Mindelheim"
+      },
+      "legal_entry": 66,
+      "members": {
+        "STMFH_STEUERVERWALTUNGFLAECHE_54068523-8eec-4666-a9a0-5b3835296f19": {
+          "lfdnr": "0",
+          "name": "Finanzamt Memmingen-Mindelheim",
+          "stand": "2025-11-30",
+          "subgroup": "finanzaemter"
+        },
+        "STMFH_STEUERVERWALTUNGFLAECHE_a725064a-5e7e-45b2-b1ca-1ccb6c305d6e": {
+          "lfdnr": "1",
+          "name": "Finanzamt Memmingen-Mindelheim Außenstelle Mindelheim",
+          "stand": "2025-11-30",
+          "subgroup": "finanzaemter-aussenstellen"
+        }
+      },
+      "mode": "gv_only"
+    },
+    "691410": {
+      "bufa_names": {
+        "9141": "Mühldorf"
+      },
+      "legal_entry": 13,
+      "members": {
+        "STMFH_STEUERVERWALTUNGFLAECHE_25415f36-25d6-429f-a4fb-b9c619868557": {
+          "lfdnr": "0",
+          "name": "Finanzamt Mühldorf a.Inn",
+          "stand": "2025-11-30",
+          "subgroup": "finanzaemter"
+        }
+      },
+      "mode": "single"
+    },
+    "691527": {
+      "bufa_names": {
+        "9111": "Nördlingen mit ASt Donauwörth",
+        "9152": "Nördlingen mit ASt Donauwörth"
+      },
+      "legal_entry": 68,
+      "members": {
+        "STMFH_STEUERVERWALTUNGFLAECHE_f683ca69-04d2-4e06-b259-c422eab11988": {
+          "lfdnr": "1",
+          "name": "Finanzamt Nördlingen Außenstelle Donauwörth",
+          "stand": "2026-03-29",
+          "subgroup": "finanzaemter-aussenstellen"
+        },
+        "STMFH_STEUERVERWALTUNGFLAECHE_fbef96c1-28d2-4551-82e1-36731f7284db": {
+          "lfdnr": "0",
+          "name": "Finanzamt Nördlingen",
+          "stand": "2026-03-29",
+          "subgroup": "finanzaemter"
+        }
+      },
+      "mode": "gv_only"
+    },
+    "691535": {
+      "bufa_names": {
+        "9153": "Passau mit Außenstellen"
+      },
+      "legal_entry": 28,
+      "members": {
+        "STMFH_STEUERVERWALTUNGFLAECHE_2baab59f-ca68-456d-a9e2-b5cf55382646": {
+          "lfdnr": "1",
+          "name": "Finanzamt Passau Außenstelle Bad Griesbach i.Rottal",
+          "stand": "2025-11-30",
+          "subgroup": "finanzaemter-aussenstellen"
+        },
+        "STMFH_STEUERVERWALTUNGFLAECHE_3d96be6e-7f16-4e06-b4d6-70bd640cbe75": {
+          "lfdnr": "2",
+          "name": "Finanzamt Passau Außenstelle Vilshofen an der Donau",
+          "stand": "2025-11-30",
+          "subgroup": "finanzaemter-aussenstellen"
+        },
+        "STMFH_STEUERVERWALTUNGFLAECHE_c4c37bc3-e817-4d30-bc59-d5fbf340a533": {
+          "lfdnr": "0",
+          "name": "Finanzamt Passau",
+          "stand": "2025-11-30",
+          "subgroup": "finanzaemter"
+        }
+      },
+      "mode": "single"
+    },
+    "691543": {
+      "bufa_names": {
+        "9154": "Pfaffenhofen"
+      },
+      "legal_entry": 15,
+      "members": {
+        "STMFH_STEUERVERWALTUNGFLAECHE_1e34415d-404b-4fed-8470-21c2c60bd80a": {
+          "lfdnr": "0",
+          "name": "Finanzamt Pfaffenhofen a.d.Ilm",
+          "stand": "2025-11-30",
+          "subgroup": "finanzaemter"
+        }
+      },
+      "mode": "single"
+    },
+    "691568": {
+      "bufa_names": {
+        "9156": "Rosenheim m. ASt Wasserburg"
+      },
+      "legal_entry": 16,
+      "members": {
+        "STMFH_STEUERVERWALTUNGFLAECHE_74523f74-9aff-40a5-9c59-dd683cd0d153": {
+          "lfdnr": "1",
+          "name": "Finanzamt Rosenheim Außenstelle Wasserburg a.Inn",
+          "stand": "2025-11-30",
+          "subgroup": "finanzaemter-aussenstellen"
+        },
+        "STMFH_STEUERVERWALTUNGFLAECHE_f3e22859-62b9-401f-868a-899bcbcc6a4b": {
+          "lfdnr": "0",
+          "name": "Finanzamt Rosenheim",
+          "stand": "2025-11-30",
+          "subgroup": "finanzaemter"
+        }
+      },
+      "mode": "single"
+    },
+    "691592": {
+      "bufa_names": {
+        "9159": "Schrobenhausen m. ASt Neuburg"
+      },
+      "legal_entry": 17,
+      "members": {
+        "STMFH_STEUERVERWALTUNGFLAECHE_0cd223bc-440e-426e-8c21-dfe447623762": {
+          "lfdnr": "0",
+          "name": "Finanzamt Schrobenhausen",
+          "stand": "2025-11-30",
+          "subgroup": "finanzaemter"
+        },
+        "STMFH_STEUERVERWALTUNGFLAECHE_a9c8a0b9-62a0-4674-86d5-c52865bbeceb": {
+          "lfdnr": "1",
+          "name": "Finanzamt Schrobenhausen Außenstelle Neuburg a.d.Donau",
+          "stand": "2025-11-30",
+          "subgroup": "finanzaemter-aussenstellen"
+        }
+      },
+      "mode": "single"
+    },
+    "691683": {
+      "bufa_names": {
+        "9168": "Weilheim-Schongau"
+      },
+      "legal_entry": 20,
+      "members": {
+        "STMFH_STEUERVERWALTUNGFLAECHE_1d8bce98-54b3-4f55-821a-232fbc099e5b": {
+          "lfdnr": "0",
+          "name": "Finanzamt Weilheim-Schongau",
+          "stand": "2025-11-30",
+          "subgroup": "finanzaemter"
+        },
+        "STMFH_STEUERVERWALTUNGFLAECHE_c42ed0a5-453c-466c-b75f-97ba33dab3f4": {
+          "lfdnr": "1",
+          "name": "Finanzamt Weilheim-Schongau Außenstelle Schongau",
+          "stand": "2025-11-30",
+          "subgroup": "finanzaemter-aussenstellen"
+        }
+      },
+      "mode": "single"
+    },
+    "691691": {
+      "bufa_names": {
+        "9104": "Wolfratshausen - Bad Tölz",
+        "9169": "Wolfratshausen - Bad Tölz"
+      },
+      "legal_entry": 21,
+      "members": {
+        "STMFH_STEUERVERWALTUNGFLAECHE_5e12c5f4-e0fd-45c2-8813-10446b067b7f": {
+          "lfdnr": "1",
+          "name": "Finanzamt Wolfratshausen-Bad Tölz Außenstelle Bad Tölz",
+          "stand": "2025-11-30",
+          "subgroup": "finanzaemter-aussenstellen"
+        },
+        "STMFH_STEUERVERWALTUNGFLAECHE_811f3618-c35f-4f5b-acfc-b9cdd2b863bf": {
+          "lfdnr": "0",
+          "name": "Finanzamt Wolfratshausen-Bad Tölz",
+          "stand": "2025-11-30",
+          "subgroup": "finanzaemter"
+        }
+      },
+      "mode": "gv_only"
+    },
+    "691709": {
+      "bufa_names": {
+        "9170": "Zwiesel m. ASt Viechtach"
+      },
+      "legal_entry": 30,
+      "members": {
+        "STMFH_STEUERVERWALTUNGFLAECHE_341f9170-452a-448a-950f-f3f9b0302c55": {
+          "lfdnr": "1",
+          "name": "Finanzamt Zwiesel Außenstelle Viechtach",
+          "stand": "2025-11-30",
+          "subgroup": "finanzaemter-aussenstellen"
+        },
+        "STMFH_STEUERVERWALTUNGFLAECHE_907332f6-063e-49b6-9373-7ae852a6d694": {
+          "lfdnr": "0",
+          "name": "Finanzamt Zwiesel",
+          "stand": "2025-11-30",
+          "subgroup": "finanzaemter"
+        }
+      },
+      "mode": "single"
+    },
+    "692061": {
+      "bufa_names": {
+        "9206": "Bad Neustadt a.d.S."
+      },
+      "legal_entry": 52,
+      "members": {
+        "STMFH_STEUERVERWALTUNGFLAECHE_b8a55651-be04-4236-b584-d511d3aa9706": {
+          "lfdnr": "0",
+          "name": "Finanzamt Bad Neustadt a.d.Saale",
+          "stand": "2025-11-30",
+          "subgroup": "finanzaemter"
+        }
+      },
+      "mode": "single"
+    },
+    "692111": {
+      "bufa_names": {
+        "9211": "Cham mit Außenstelle Bad Kötzting"
+      },
+      "legal_entry": 32,
+      "members": {
+        "STMFH_STEUERVERWALTUNGFLAECHE_57e97a88-7883-47bf-8347-f3552d587aee": {
+          "lfdnr": "0",
+          "name": "Finanzamt Cham",
+          "stand": "2026-01-26",
+          "subgroup": "finanzaemter"
+        },
+        "STMFH_STEUERVERWALTUNGFLAECHE_c06e59d3-eca8-4c47-9546-f96feff5ccfb": {
+          "lfdnr": "1",
+          "name": "Finanzamt Cham Außenstelle Bad Kötzting",
+          "stand": "2026-01-26",
+          "subgroup": "finanzaemter-aussenstellen"
+        }
+      },
+      "mode": "single"
+    },
+    "692236": {
+      "bufa_names": {
+        "9223": "Hof mit Außenstellen"
+      },
+      "legal_entry": 42,
+      "members": {
+        "STMFH_STEUERVERWALTUNGFLAECHE_8797014b-a9b6-40ee-b228-c7aab910792f": {
+          "lfdnr": "0",
+          "name": "Finanzamt Hof",
+          "stand": "2025-11-30",
+          "subgroup": "finanzaemter"
+        },
+        "STMFH_STEUERVERWALTUNGFLAECHE_a5c3638c-2270-4e2c-b177-ac93ff4d00a3": {
+          "lfdnr": "2",
+          "name": "Finanzamt Hof Außenstelle Naila",
+          "stand": "2025-11-30",
+          "subgroup": "finanzaemter-aussenstellen"
+        },
+        "STMFH_STEUERVERWALTUNGFLAECHE_ba8d488d-72c1-4dcc-8e95-3c10246b5355": {
+          "lfdnr": "1",
+          "name": "Finanzamt Hof Außenstelle Münchberg",
+          "stand": "2025-11-30",
+          "subgroup": "finanzaemter-aussenstellen"
+        }
+      },
+      "mode": "single"
+    },
+    "692319": {
+      "bufa_names": {
+        "9231": "Lohr a. Main mit Außenstellen"
+      },
+      "legal_entry": 54,
+      "members": {
+        "STMFH_STEUERVERWALTUNGFLAECHE_59537577-51fe-4cbd-9de1-01eeefc26a1e": {
+          "lfdnr": "1",
+          "name": "Finanzamt Lohr a.Main Außenstelle Karlstadt",
+          "stand": "2025-11-30",
+          "subgroup": "finanzaemter-aussenstellen"
+        },
+        "STMFH_STEUERVERWALTUNGFLAECHE_a8880c91-d324-4112-a1bf-7d8c6b870af1": {
+          "lfdnr": "2",
+          "name": "Finanzamt Lohr a.Main Außenstelle Marktheidenfeld",
+          "stand": "2025-11-30",
+          "subgroup": "finanzaemter-aussenstellen"
+        },
+        "STMFH_STEUERVERWALTUNGFLAECHE_fd302df8-c251-43d0-a995-a6e4cfa4252f": {
+          "lfdnr": "0",
+          "name": "Finanzamt Lohr a.Main",
+          "stand": "2025-11-30",
+          "subgroup": "finanzaemter"
+        }
+      },
+      "mode": "single"
+    },
+    "692483": {
+      "bufa_names": {
+        "9248": "Schwandorf mit Außenstelle Neunburg v. W."
+      },
+      "legal_entry": 35,
+      "members": {
+        "STMFH_STEUERVERWALTUNGFLAECHE_5babdf21-6720-4d12-8f7d-54bfa61cd3b8": {
+          "lfdnr": "1",
+          "name": "Finanzamt Schwandorf Außenstelle Neunburg vorm Wald",
+          "stand": "2026-01-26",
+          "subgroup": "finanzaemter-aussenstellen"
+        },
+        "STMFH_STEUERVERWALTUNGFLAECHE_91f4048c-9225-4cc6-acbb-65f74301c59a": {
+          "lfdnr": "0",
+          "name": "Finanzamt Schwandorf",
+          "stand": "2026-01-26",
+          "subgroup": "finanzaemter"
+        }
+      },
+      "mode": "single"
+    },
+    "692574": {
+      "bufa_names": {
+        "9257": "Würzburg mit Außenstelle Ochsenfurt"
+      },
+      "legal_entry": 57,
+      "members": {
+        "STMFH_STEUERVERWALTUNGFLAECHE_bf0a629a-36c6-4cee-901b-617d773865eb": {
+          "lfdnr": "1",
+          "name": "Finanzamt Würzburg Außenstelle Ochsenfurt",
+          "stand": "2025-11-30",
+          "subgroup": "finanzaemter-aussenstellen"
+        },
+        "STMFH_STEUERVERWALTUNGFLAECHE_e5899343-9921-432e-b772-7e2a0e3ca860": {
+          "lfdnr": "0",
+          "name": "Finanzamt Würzburg",
+          "stand": "2025-11-30",
+          "subgroup": "finanzaemter"
+        }
+      },
+      "mode": "single"
+    },
+    "692582": {
+      "bufa_names": {
+        "9258": "Wunsiedel mit Außenstelle Selb"
+      },
+      "legal_entry": 46,
+      "members": {
+        "STMFH_STEUERVERWALTUNGFLAECHE_40a60574-6dd4-41e2-b7d3-26887f5794a7": {
+          "lfdnr": "1",
+          "name": "Finanzamt Wunsiedel Außenstelle Selb",
+          "stand": "2025-11-30",
+          "subgroup": "finanzaemter-aussenstellen"
+        },
+        "STMFH_STEUERVERWALTUNGFLAECHE_4a0371c3-8d4e-48cb-babe-d159271e2bcc": {
+          "lfdnr": "0",
+          "name": "Finanzamt Wunsiedel",
+          "stand": "2025-11-30",
+          "subgroup": "finanzaemter"
+        }
+      },
+      "mode": "single"
+    },
+    "692590": {
+      "bufa_names": {
+        "9259": "Zeil am Main mit Außenstelle Ebern"
+      },
+      "legal_entry": 58,
+      "members": {
+        "STMFH_STEUERVERWALTUNGFLAECHE_12bc2759-76db-42a2-91a3-0af36a3d04d5": {
+          "lfdnr": "1",
+          "name": "Finanzamt Zeil a.Main Außenstelle Ebern",
+          "stand": "2025-11-30",
+          "subgroup": "finanzaemter-aussenstellen"
+        },
+        "STMFH_STEUERVERWALTUNGFLAECHE_847c8b44-b8a7-4e01-a263-70800ef56fd0": {
+          "lfdnr": "0",
+          "name": "Finanzamt Zeil a.Main",
+          "stand": "2025-11-30",
+          "subgroup": "finanzaemter"
+        }
+      },
+      "mode": "single"
+    },
+    "692616": {
+      "bufa_names": {
+        "9202": "Obernburg am Main mit Außenstelle Amorbach"
+      },
+      "legal_entry": 55,
+      "members": {
+        "STMFH_STEUERVERWALTUNGFLAECHE_45c09504-473e-4ea1-bdf8-0e368a36903e": {
+          "lfdnr": "1",
+          "name": "Finanzamt Obernburg a.Main Außenstelle Amorbach",
+          "stand": "2025-11-30",
+          "subgroup": "finanzaemter-aussenstellen"
+        },
+        "STMFH_STEUERVERWALTUNGFLAECHE_4ed68e3c-1835-4e30-86f2-917e6a243d0a": {
+          "lfdnr": "0",
+          "name": "Finanzamt Obernburg a.Main",
+          "stand": "2025-11-30",
+          "subgroup": "finanzaemter"
+        }
+      },
+      "mode": "single"
+    },
+    "695007": {
+      "bufa_names": {
+        "9216": "Mittelfranken-Ost (216) (bis 31.12.2025 FA Erlangen)",
+        "9221": "Mittelfranken-Ost (221) (bis 31.12.2025 FA Hersbruck)",
+        "9222": "Mittelfranken-Ost (222) (bis 31.12.2025 FA Hilpoltstein)",
+        "9247": "Mittelfranken-Ost (247) (bis 31.12.2025 FA Schwabach)"
+      },
+      "legal_entry": 47,
+      "members": {
+        "STMFH_STEUERVERWALTUNGFLAECHE_07926d6b-6681-4a3f-805b-42a9006a3e15": {
+          "lfdnr": "2",
+          "name": "Finanzamt Mittelfranken-Ost Standort Hilpoltstein",
+          "stand": "2026-01-16",
+          "subgroup": "finanzaemter-aussenstellen"
+        },
+        "STMFH_STEUERVERWALTUNGFLAECHE_55485e9f-9bb3-4ef3-9fd0-bb81fae43a62": {
+          "lfdnr": "0",
+          "name": "Finanzamt Mittelfranken-Ost",
+          "stand": "2026-01-12",
+          "subgroup": "finanzaemter"
+        },
+        "STMFH_STEUERVERWALTUNGFLAECHE_c841e463-c423-4369-ac40-665ed7b51aab": {
+          "lfdnr": "3",
+          "name": "Finanzamt Mittelfranken-Ost Standort Schwabach",
+          "stand": "2026-10-19",
+          "subgroup": "finanzaemter-aussenstellen"
+        },
+        "STMFH_STEUERVERWALTUNGFLAECHE_f7aad5b8-f3a0-4b38-b73c-88803ec0864c": {
+          "lfdnr": "1",
+          "name": "Finanzamt Mittelfranken-Ost Standort Hersbruck",
+          "stand": "2026-01-16",
+          "subgroup": "finanzaemter-aussenstellen"
+        }
+      },
+      "mode": "gv_only"
+    },
+    "695056": {
+      "bufa_names": {
+        "9203": "Mittelfranken-West (203) (bis 31.12.2025 FA Ansbach mit Außenstellen)",
+        "9218": "Mittelfranken-West (218) (bis 31.12.2025 FA Fürth)",
+        "9220": "Mittelfranken-West (220) (bis 31.12.2025 FA Gunzenhausen)",
+        "9252": "Mittelfranken-West (252) (bis 31.12.2025 FA Uffenheim)"
+      },
+      "legal_entry": 48,
+      "members": {
+        "STMFH_STEUERVERWALTUNGFLAECHE_1c4a745e-9ccb-4522-b122-628dbe2797cf": {
+          "lfdnr": "3",
+          "name": "Finanzamt Mittelfranken-West Standort Fürth",
+          "stand": "2026-01-12",
+          "subgroup": "finanzaemter-aussenstellen"
+        },
+        "STMFH_STEUERVERWALTUNGFLAECHE_42855ee1-ffe0-43ac-8cda-e5602cfe8705": {
+          "lfdnr": "5",
+          "name": "Finanzamt Mittelfranken-West Standort Uffenheim",
+          "stand": "2026-01-12",
+          "subgroup": "finanzaemter-aussenstellen"
+        },
+        "STMFH_STEUERVERWALTUNGFLAECHE_47917153-b631-4a8b-97f6-3166babb6aa8": {
+          "lfdnr": "0",
+          "name": "Finanzamt Mittelfranken-West",
+          "stand": "2026-01-12",
+          "subgroup": "finanzaemter"
+        },
+        "STMFH_STEUERVERWALTUNGFLAECHE_ad5ac9b6-3546-4478-8803-b8916b7c1549": {
+          "lfdnr": "2",
+          "name": "Finanzamt Mittelfranken-West Standort Rothenburg ob der Tauber",
+          "stand": "2026-01-12",
+          "subgroup": "finanzaemter-aussenstellen"
+        },
+        "STMFH_STEUERVERWALTUNGFLAECHE_b5e3a2a6-a168-4a1f-965e-9186e0aa3f01": {
+          "lfdnr": "4",
+          "name": "Finanzamt Mittelfranken-West Standort Gunzenhausen",
+          "stand": "2026-01-12",
+          "subgroup": "finanzaemter-aussenstellen"
+        },
+        "STMFH_STEUERVERWALTUNGFLAECHE_d9e9a444-2fc7-43ff-a8bd-cf1fcf4c297d": {
+          "lfdnr": "1",
+          "name": "Finanzamt Mittelfranken-West Standort Dinkelsbühl",
+          "stand": "2026-01-12",
+          "subgroup": "finanzaemter-aussenstellen"
+        }
+      },
+      "mode": "gv_only"
+    }
+  },
+  "legal_source": {
+    "scope": "Organisatorischer Amtsbezirk nach §4; keine Auflösung mehrerer BUFA in einem Bezirk",
+    "url": "https://www.gesetze-bayern.de/Content/Document/BayZustVSt-ANL_1",
+    "valid_from": "2026-12-01"
+  },
+  "review_date": "2026-12-25",
+  "schema_version": 1,
+  "version": "1.1.3",
+  "wfs_by_sha256": "0274a612c3f0ef4e17cacc154c7373baaeaee94e2896cf2f45ae3b92ae3bc768"
+}

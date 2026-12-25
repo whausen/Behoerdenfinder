@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "sources": {
+    "de.by": {
+      "ags_prefix": "09",
+      "url": "https://gdiserv.bayern.de/srv1970/services/verwaltungsatlas_stmfh-wfs",
+      "typename": "stmfh:SteuerverwaltungFlaeche",
+      "namespace": "http://gdi.bayern/stmfh",
+      "authority": "Bayerisches Staatsministerium der Finanzen und für Heimat",
+      "product": "Verwaltungsatlas Bayern – Steuerverwaltung",
+      "license": "CC BY 4.0",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/",
+      "attribution": "Bayerische Vermessungsverwaltung – www.geodaten.bayern.de und Bayerisches Staatsministerium der Finanzen und für Heimat",
+      "mapping": "by"
+    },
+    "de.hh": {
+      "ags_prefix": "02",
+      "url": "https://geodienste.hamburg.de/HH_WFS_Finanzamtbezirke",
+      "typename": "de.hh.up:finanzamtbezirke",
+      "namespace": "https://registry.gdi-de.org/id/de.hh.up",
+      "authority": "Freie und Hansestadt Hamburg",
+      "product": "Finanzamtbezirke Hamburg",
+      "license": "Datenlizenz Deutschland – Zero – Version 2.0",
+      "license_url": "https://www.govdata.de/dl-de/zero-2-0",
+      "attribution": "Freie und Hansestadt Hamburg – Finanzamtbezirke",
+      "metadata_note": "Lizenz laut Transparenzportal; ältere WFS-AccessConstraints im Original archiviert.",
+      "mapping": "hh"
+    }
+  }
+}

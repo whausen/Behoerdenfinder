@@ -1,0 +1,63 @@
+{
+  "schema_version": 1,
+  "version": "1.1.5",
+  "law": {
+    "url": "https://www.recht.sachsen.de/vorschrift/3402-Finanzamts-Zustaendigkeitsverordnung",
+    "version_date": "2025-07-10",
+    "citation": "FVwZuVO, Anlage II (allgemeine Amtsbezirke), Fassung gültig ab 10.07.2025"
+  },
+  "reference_date": "2026-11-30",
+  "vg_sha256": "6e3fa017cf80e8df7d210306b26396b4f5ee581bb55d622459c16dee54c46f67",
+  "gemfa_sha256": "9f2ddfc4455dd55304d8a39bc4462eca1caa36a6134798af48e4406eb7952bec",
+  "addresses_sha256": "a3ace7b67fbf30497b678cf9a1690bff2fc2dba441dc0be4dc357bd1cfdf0b32",
+  "max_border_difference_fraction": 0.01,
+  "cities": {
+    "14511000": {
+      "name": "Chemnitz",
+      "kind": "arcgis",
+      "url": "https://services6.arcgis.com/jiszdsDupTUO3fSM/arcgis/rest/services/Stadtteile_FL_1/FeatureServer/0",
+      "item": "42a13d7737f649409e981db3f0ba1455",
+      "landing": "https://portal-chemnitz.opendata.arcgis.com/datasets/chemnitz::stadtteile",
+      "catalogue": "https://www.govdata.de/suche/daten/stadtteile74048",
+      "attribution": "Stadt Chemnitz",
+      "name_field": "STADTTNAME",
+      "id_field": "STADTTS",
+      "label": "Stadtteile",
+      "offices": {
+        "3215": {"name": "Chemnitz-Mitte", "districts": ["Altendorf", "Borna-Heinersdorf", "Ebersdorf", "Euba", "Furth", "Glösa-Draisdorf", "Grüna", "Hilbersdorf", "Kapellenberg", "Kappel", "Kaßberg", "Mittelbach", "Rabenstein", "Reichenbrand", "Röhrsdorf", "Rottluff", "Schloßchemnitz", "Schönau", "Siegmar", "Sonnenberg", "Stelzendorf", "Wittgensdorf", "Yorckgebiet", "Zentrum"]},
+        "3214": {"name": "Chemnitz-Süd", "districts": ["Adelsberg", "Altchemnitz", "Bernsdorf", "Einsiedel", "Erfenschlag", "Gablenz", "Harthau", "Helbersdorf", "Hutholz", "Klaffenbach", "Kleinolbersdorf-Altenhain", "Lutherviertel", "Markersdorf", "Morgenleite", "Reichenhain"]}
+      }
+    },
+    "14612000": {
+      "name": "Dresden",
+      "kind": "wfs",
+      "url": "https://kommisdd.dresden.de/net3/public/ogc.ashx?NodeId=190",
+      "typename": "cls:L139",
+      "landing": "https://www.govdata.de/suche/daten/stadtbezirke-ortschaften1d6f5",
+      "attribution": "Landeshauptstadt Dresden, Kommunale Statistikstelle",
+      "name_field": "bez",
+      "id_field": "id",
+      "type_field": "art",
+      "label": "Stadtbezirke/Ortschaften",
+      "offices": {
+        "3202": {"name": "Dresden-Nord", "districts": ["Neustadt", "Pieschen", "Klotzsche", "Loschwitz"], "villages": ["Weixdorf", "Langebrück", "Schönborn", "Schönfeld-Weißig"]},
+        "3203": {"name": "Dresden-Süd", "districts": ["Altstadt", "Blasewitz", "Leuben", "Prohlis", "Plauen", "Cotta"], "villages": ["Altfranken", "Cossebaude", "Oberwartha", "Mobschatz", "Gompitz"]}
+      }
+    },
+    "14713000": {
+      "name": "Leipzig",
+      "kind": "ckan",
+      "url": "https://opendata.leipzig.de/api/3/action/package_show?id=geodaten-stadtbezirke-leipzig",
+      "resource": "81a423d8-1a2b-4f84-b9f1-0d8b9533d5a8",
+      "landing": "https://opendata.leipzig.de/dataset/geodaten-stadtbezirke-leipzig",
+      "attribution": "Stadt Leipzig, Amt für Statistik und Wahlen",
+      "name_field": "Name",
+      "id_field": "SBZ",
+      "label": "Stadtbezirke",
+      "offices": {
+        "3232": {"name": "Leipzig I", "districts": ["Alt-West", "Nord", "Nordost", "Nordwest", "Ost", "Südwest", "West"]},
+        "3231": {"name": "Leipzig II", "districts": ["Mitte", "Süd", "Südost"]}
+      }
+    }
+  }
+}

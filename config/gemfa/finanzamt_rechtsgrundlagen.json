@@ -1,0 +1,788 @@
+{
+  "gemfa_sha256": "9f2ddfc4455dd55304d8a39bc4462eca1caa36a6134798af48e4406eb7952bec",
+  "previous_sha256": {
+    "Finanzamtsgebiete-DE.gpkg": "fb19157366201badb7191a41754089afe4dc5f3bb1aecf72fd58f050e7c57fa1",
+    "amtliche-quellenobjekte.json": "585bea12e23349e248d5e8a7cff4db12d6a905d8745dcb23310faf26f0e6f98b",
+    "audit-ags-abgleich.json": "100f5b0a780a7242ebc25587fe115d1c7e051e308c981bf140fe8760a3a08b41",
+    "basis-erhalten.json": "f90c3a3c79cbaad7382131522ab6bd2d330a70424c7c109a109ea9cf88a3489f",
+    "detailpruefung.json": "b6d029adc8da46ffbc76ea107916358f18d62bc60b63f5cb5d9ed34d35f60d98",
+    "dienststellenabgleich.json": "cb9e96254b228acb412b18f07942e783a8f82648674a260e094ae3a963fbd674",
+    "finanzamt_amtlich.json": "5d692ce8ea565b8ad271ff01fd3dd2c5ce271141cb3ecd3f91c7f13ae67afe8c",
+    "finanzamt_harmonisierung.json": "90dd8c3793b966d0f354b5194e53fc0b6d76d99450060edd8019da07a89cdb52",
+    "finanzamt_harmonisierung.py": "19aab16a909d32506a8f85e146c7ec8648054c6a5852592aefe9e2229e2a3697",
+    "gv-isys-vergleich.json": "d1f4540b8c6f61fcc786c6c65b260ea1f3dea52b960ee3896ce9d80ca7524dc7",
+    "manifest.json": "29be376114aa486b1ae8a1c0a4320cde2b28f10a7adb42bca414b8f149a4958f",
+    "offene_zuordnungen.json": "d3955a03a79b951914f230f238a6f3aa9addba24113863f11c91acb209aa3af7",
+    "qualitaetsbericht.json": "977aa66f7ac221f673d6c744d72839ef0a0cf301e7b22ca3b6e4ed8f11ca9d9f",
+    "quellenabgleich.json": "ffc16c1e4828b38ff901e78d954d7cec7729570a83ffa08213030c8c8c825c3a",
+    "vergleich-v112.json": "f18f3ef2e5d7349701251a2a9391371e381c81f06afdcae3bd9004811f91edee",
+    "wfs-bestandsvergleich.json": "c2a266fd1e54eb12cb36bbcfb3c642b9721a20ab3d02bb142ec211f780e0016e"
+  },
+  "reference_date": "2026-11-30",
+  "review_date": "2026-12-25",
+  "rules": {
+    "01053012": {
+      "area_m2": 8410946.992065674,
+      "bufa": "2127",
+      "expected_address_sha": "1b939dcc8f1d22cc403ad386bd986e05983ebb4b3c67cf669f9341bd0543fa94",
+      "expected_coverage": 0.0,
+      "expected_direct": [
+        "2127"
+      ],
+      "expected_gv": {
+        "ags": "01053012",
+        "automatische_zuordnung": false,
+        "gemfa_direkte_bufa": [
+          "2127"
+        ],
+        "gemfa_katalog_bufa_eindeutig": true,
+        "gv_isys_bufa": "2127",
+        "gv_isys_finanzamt": [
+          "Ratzeburg"
+        ],
+        "gv_isys_stand": "2026-11-30",
+        "status": "direkte_gemfa_referenz_enthalten"
+      },
+      "expected_observed": {},
+      "expected_plz": [
+        "2244"
+      ],
+      "gebiet_id": "teil:01053012:offen",
+      "mode": "territorial",
+      "name": "Börnsen",
+      "office": "Ratzeburg",
+      "predecessor": null,
+      "predecessor_name": null,
+      "source": "sh-ratzeburg",
+      "successor_ags": null,
+      "valid_from": null
+    },
+    "01053028": {
+      "area_m2": 8902733.344980625,
+      "bufa": "2127",
+      "expected_address_sha": "edbc35edee9299fefc38bdbcca6940e4e2c9f6da6180017dcda8b9dc1c973d17",
+      "expected_coverage": 0.7081038552321007,
+      "expected_direct": [
+        "2127"
+      ],
+      "expected_gv": {
+        "ags": "01053028",
+        "automatische_zuordnung": false,
+        "gemfa_direkte_bufa": [
+          "2127"
+        ],
+        "gemfa_katalog_bufa_eindeutig": true,
+        "gv_isys_bufa": "2127",
+        "gv_isys_finanzamt": [
+          "Ratzeburg"
+        ],
+        "gv_isys_stand": "2026-11-30",
+        "status": "direkte_gemfa_referenz_enthalten"
+      },
+      "expected_observed": {
+        "2244": 9
+      },
+      "expected_plz": [
+        "2244"
+      ],
+      "gebiet_id": "teil:01053028:offen",
+      "mode": "territorial",
+      "name": "Escheburg",
+      "office": "Ratzeburg",
+      "predecessor": null,
+      "predecessor_name": null,
+      "source": "sh-ratzeburg",
+      "successor_ags": null,
+      "valid_from": null
+    },
+    "01062011": {
+      "area_m2": 7505152.281619858,
+      "bufa": "2130",
+      "expected_address_sha": "b6e910a48ab67c882e3d8e80dc276e6e97fea1b955635cab3e9e8411d428ce94",
+      "expected_coverage": 0.0,
+      "expected_direct": [
+        "2130"
+      ],
+      "expected_gv": {
+        "ags": "01062011",
+        "automatische_zuordnung": false,
+        "gemfa_direkte_bufa": [
+          "2130"
+        ],
+        "gemfa_katalog_bufa_eindeutig": true,
+        "gv_isys_bufa": "2130",
+        "gv_isys_finanzamt": [
+          "Stormarn"
+        ],
+        "gv_isys_stand": "2026-11-30",
+        "status": "direkte_gemfa_referenz_enthalten"
+      },
+      "expected_observed": {},
+      "expected_plz": [
+        "2244",
+        "2250"
+      ],
+      "gebiet_id": "teil:01062011:offen",
+      "mode": "territorial",
+      "name": "Braak",
+      "office": "Stormarn",
+      "predecessor": null,
+      "predecessor_name": null,
+      "source": "sh-stormarn",
+      "successor_ags": null,
+      "valid_from": null
+    },
+    "01062053": {
+      "area_m2": 11356592.608476114,
+      "bufa": "2130",
+      "expected_address_sha": "979f2c1e8f7d3927d45bdbdd2f750fe8d5afd9e50cfc72c1c38033321f743ed8",
+      "expected_coverage": 0.0,
+      "expected_direct": [
+        "2130"
+      ],
+      "expected_gv": {
+        "ags": "01062053",
+        "automatische_zuordnung": false,
+        "gemfa_direkte_bufa": [
+          "2130"
+        ],
+        "gemfa_katalog_bufa_eindeutig": true,
+        "gv_isys_bufa": "2130",
+        "gv_isys_finanzamt": [
+          "Stormarn"
+        ],
+        "gv_isys_stand": "2026-11-30",
+        "status": "direkte_gemfa_referenz_enthalten"
+      },
+      "expected_observed": {},
+      "expected_plz": [
+        "2244",
+        "2246"
+      ],
+      "gebiet_id": "teil:01062053:offen",
+      "mode": "territorial",
+      "name": "Oststeinbek",
+      "office": "Stormarn",
+      "predecessor": null,
+      "predecessor_name": null,
+      "source": "sh-stormarn",
+      "successor_ags": null,
+      "valid_from": null
+    },
+    "01062071": {
+      "area_m2": 10117224.139710436,
+      "bufa": "2130",
+      "expected_address_sha": "e7c4a29c8071f0365563163dd6fbe15b892a95db68831f29574af2734a162385",
+      "expected_coverage": 0.0,
+      "expected_direct": [
+        "2130"
+      ],
+      "expected_gv": {
+        "ags": "01062071",
+        "automatische_zuordnung": false,
+        "gemfa_direkte_bufa": [
+          "2130"
+        ],
+        "gemfa_katalog_bufa_eindeutig": true,
+        "gv_isys_bufa": "2130",
+        "gv_isys_finanzamt": [
+          "Stormarn"
+        ],
+        "gv_isys_stand": "2026-11-30",
+        "status": "direkte_gemfa_referenz_enthalten"
+      },
+      "expected_observed": {},
+      "expected_plz": [
+        "2244",
+        "2250"
+      ],
+      "gebiet_id": "teil:01062071:offen",
+      "mode": "territorial",
+      "name": "Stapelfeld",
+      "office": "Stormarn",
+      "predecessor": null,
+      "predecessor_name": null,
+      "source": "sh-stormarn",
+      "successor_ags": null,
+      "valid_from": null
+    },
+    "03154501": {
+      "area_m2": 4136975.417161404,
+      "bufa": "2313",
+      "expected_address_sha": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "expected_coverage": 0.0,
+      "expected_direct": [],
+      "expected_gv": {
+        "ags": "03154501",
+        "automatische_zuordnung": false,
+        "gemfa_direkte_bufa": [],
+        "gemfa_katalog_bufa_eindeutig": true,
+        "gv_isys_bufa": "2328",
+        "gv_isys_finanzamt": [
+          "Helmstedt"
+        ],
+        "gv_isys_stand": "2026-11-30",
+        "status": "nur_gv_isys_hinweis"
+      },
+      "expected_observed": {},
+      "expected_plz": [],
+      "gebiet_id": "teil:03154501:offen",
+      "mode": "office_successor",
+      "name": "Brunsleberfeld, gemfr. Gebiet",
+      "office": "Braunschweig-Helmstedt",
+      "predecessor": "2328",
+      "predecessor_name": "Helmstedt",
+      "source": "ni-helmstedt",
+      "successor_ags": null,
+      "valid_from": "2022-11-01"
+    },
+    "03154502": {
+      "area_m2": 18738949.83473133,
+      "bufa": "2313",
+      "expected_address_sha": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "expected_coverage": 0.0,
+      "expected_direct": [],
+      "expected_gv": {
+        "ags": "03154502",
+        "automatische_zuordnung": false,
+        "gemfa_direkte_bufa": [],
+        "gemfa_katalog_bufa_eindeutig": true,
+        "gv_isys_bufa": "2328",
+        "gv_isys_finanzamt": [
+          "Helmstedt"
+        ],
+        "gv_isys_stand": "2026-11-30",
+        "status": "nur_gv_isys_hinweis"
+      },
+      "expected_observed": {},
+      "expected_plz": [],
+      "gebiet_id": "teil:03154502:offen",
+      "mode": "office_successor",
+      "name": "Helmstedt, gemfr. Gebiet",
+      "office": "Braunschweig-Helmstedt",
+      "predecessor": "2328",
+      "predecessor_name": "Helmstedt",
+      "source": "ni-helmstedt",
+      "successor_ags": null,
+      "valid_from": "2022-11-01"
+    },
+    "03154503": {
+      "area_m2": 8872961.506999243,
+      "bufa": "2313",
+      "expected_address_sha": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "expected_coverage": 0.0,
+      "expected_direct": [],
+      "expected_gv": {
+        "ags": "03154503",
+        "automatische_zuordnung": false,
+        "gemfa_direkte_bufa": [],
+        "gemfa_katalog_bufa_eindeutig": true,
+        "gv_isys_bufa": "2328",
+        "gv_isys_finanzamt": [
+          "Helmstedt"
+        ],
+        "gv_isys_stand": "2026-11-30",
+        "status": "nur_gv_isys_hinweis"
+      },
+      "expected_observed": {},
+      "expected_plz": [],
+      "gebiet_id": "teil:03154503:offen",
+      "mode": "office_successor",
+      "name": "Königslutter, gemfr. Gebiet",
+      "office": "Braunschweig-Helmstedt",
+      "predecessor": "2328",
+      "predecessor_name": "Helmstedt",
+      "source": "ni-helmstedt",
+      "successor_ags": null,
+      "valid_from": "2022-11-01"
+    },
+    "03154504": {
+      "area_m2": 15845415.041734712,
+      "bufa": "2313",
+      "expected_address_sha": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "expected_coverage": 0.0,
+      "expected_direct": [],
+      "expected_gv": {
+        "ags": "03154504",
+        "automatische_zuordnung": false,
+        "gemfa_direkte_bufa": [],
+        "gemfa_katalog_bufa_eindeutig": true,
+        "gv_isys_bufa": "2328",
+        "gv_isys_finanzamt": [
+          "Helmstedt"
+        ],
+        "gv_isys_stand": "2026-11-30",
+        "status": "nur_gv_isys_hinweis"
+      },
+      "expected_observed": {},
+      "expected_plz": [],
+      "gebiet_id": "teil:03154504:offen",
+      "mode": "office_successor",
+      "name": "Mariental, gemfr. Gebiet",
+      "office": "Braunschweig-Helmstedt",
+      "predecessor": "2328",
+      "predecessor_name": "Helmstedt",
+      "source": "ni-helmstedt",
+      "successor_ags": null,
+      "valid_from": "2022-11-01"
+    },
+    "03154506": {
+      "area_m2": 11913007.593192495,
+      "bufa": "2313",
+      "expected_address_sha": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "expected_coverage": 0.0,
+      "expected_direct": [],
+      "expected_gv": {
+        "ags": "03154506",
+        "automatische_zuordnung": false,
+        "gemfa_direkte_bufa": [],
+        "gemfa_katalog_bufa_eindeutig": true,
+        "gv_isys_bufa": "2328",
+        "gv_isys_finanzamt": [
+          "Helmstedt"
+        ],
+        "gv_isys_stand": "2026-11-30",
+        "status": "nur_gv_isys_hinweis"
+      },
+      "expected_observed": {},
+      "expected_plz": [],
+      "gebiet_id": "teil:03154506:offen",
+      "mode": "office_successor",
+      "name": "Schöningen, gemfr. Gebiet",
+      "office": "Braunschweig-Helmstedt",
+      "predecessor": "2328",
+      "predecessor_name": "Helmstedt",
+      "source": "ni-helmstedt",
+      "successor_ags": null,
+      "valid_from": "2022-11-01"
+    },
+    "03255501": {
+      "area_m2": 23347039.096601374,
+      "bufa": "2322",
+      "expected_address_sha": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "expected_coverage": 0.0,
+      "expected_direct": [],
+      "expected_gv": {
+        "ags": "03255501",
+        "automatische_zuordnung": false,
+        "gemfa_direkte_bufa": [],
+        "gemfa_katalog_bufa_eindeutig": true,
+        "gv_isys_bufa": "2331",
+        "gv_isys_finanzamt": [
+          "Holzminden"
+        ],
+        "gv_isys_stand": "2026-11-30",
+        "status": "nur_gv_isys_hinweis"
+      },
+      "expected_observed": {},
+      "expected_plz": [],
+      "gebiet_id": "teil:03255501:offen",
+      "mode": "office_successor",
+      "name": "Boffzen, gemfr. Gebiet",
+      "office": "Hameln-Holzminden",
+      "predecessor": "2331",
+      "predecessor_name": "Holzminden",
+      "source": "ni-holzminden",
+      "successor_ags": null,
+      "valid_from": "2023-04-01"
+    },
+    "03255502": {
+      "area_m2": 12906466.521498749,
+      "bufa": "2322",
+      "expected_address_sha": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "expected_coverage": 0.0,
+      "expected_direct": [],
+      "expected_gv": {
+        "ags": "03255502",
+        "automatische_zuordnung": false,
+        "gemfa_direkte_bufa": [],
+        "gemfa_katalog_bufa_eindeutig": true,
+        "gv_isys_bufa": "2331",
+        "gv_isys_finanzamt": [
+          "Holzminden"
+        ],
+        "gv_isys_stand": "2026-11-30",
+        "status": "nur_gv_isys_hinweis"
+      },
+      "expected_observed": {},
+      "expected_plz": [],
+      "gebiet_id": "teil:03255502:offen",
+      "mode": "office_successor",
+      "name": "Eimen, gemfr. Gebiet",
+      "office": "Hameln-Holzminden",
+      "predecessor": "2331",
+      "predecessor_name": "Holzminden",
+      "source": "ni-holzminden",
+      "successor_ags": null,
+      "valid_from": "2023-04-01"
+    },
+    "03255503": {
+      "area_m2": 4911003.6336680185,
+      "bufa": "2322",
+      "expected_address_sha": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "expected_coverage": 0.0,
+      "expected_direct": [],
+      "expected_gv": {
+        "ags": "03255503",
+        "automatische_zuordnung": false,
+        "gemfa_direkte_bufa": [],
+        "gemfa_katalog_bufa_eindeutig": true,
+        "gv_isys_bufa": "2331",
+        "gv_isys_finanzamt": [
+          "Holzminden"
+        ],
+        "gv_isys_stand": "2026-11-30",
+        "status": "nur_gv_isys_hinweis"
+      },
+      "expected_observed": {},
+      "expected_plz": [],
+      "gebiet_id": "teil:03255503:offen",
+      "mode": "office_successor",
+      "name": "Eschershausen, gemfr. Gebiet",
+      "office": "Hameln-Holzminden",
+      "predecessor": "2331",
+      "predecessor_name": "Holzminden",
+      "source": "ni-holzminden",
+      "successor_ags": null,
+      "valid_from": "2023-04-01"
+    },
+    "03255504": {
+      "area_m2": 22825904.318488263,
+      "bufa": "2322",
+      "expected_address_sha": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "expected_coverage": 0.0,
+      "expected_direct": [],
+      "expected_gv": {
+        "ags": "03255504",
+        "automatische_zuordnung": false,
+        "gemfa_direkte_bufa": [],
+        "gemfa_katalog_bufa_eindeutig": true,
+        "gv_isys_bufa": "2331",
+        "gv_isys_finanzamt": [
+          "Holzminden"
+        ],
+        "gv_isys_stand": "2026-11-30",
+        "status": "nur_gv_isys_hinweis"
+      },
+      "expected_observed": {},
+      "expected_plz": [],
+      "gebiet_id": "teil:03255504:offen",
+      "mode": "office_successor",
+      "name": "Grünenplan, gemfr. Gebiet",
+      "office": "Hameln-Holzminden",
+      "predecessor": "2331",
+      "predecessor_name": "Holzminden",
+      "source": "ni-holzminden",
+      "successor_ags": null,
+      "valid_from": "2023-04-01"
+    },
+    "03255505": {
+      "area_m2": 15001608.372867826,
+      "bufa": "2322",
+      "expected_address_sha": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "expected_coverage": 0.0,
+      "expected_direct": [],
+      "expected_gv": {
+        "ags": "03255505",
+        "automatische_zuordnung": false,
+        "gemfa_direkte_bufa": [],
+        "gemfa_katalog_bufa_eindeutig": true,
+        "gv_isys_bufa": "2331",
+        "gv_isys_finanzamt": [
+          "Holzminden"
+        ],
+        "gv_isys_stand": "2026-11-30",
+        "status": "nur_gv_isys_hinweis"
+      },
+      "expected_observed": {},
+      "expected_plz": [],
+      "gebiet_id": "teil:03255505:offen",
+      "mode": "office_successor",
+      "name": "Holzminden, gemfr. Gebiet",
+      "office": "Hameln-Holzminden",
+      "predecessor": "2331",
+      "predecessor_name": "Holzminden",
+      "source": "ni-holzminden",
+      "successor_ags": null,
+      "valid_from": "2023-04-01"
+    },
+    "03255508": {
+      "area_m2": 15869481.537208928,
+      "bufa": "2322",
+      "expected_address_sha": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "expected_coverage": 0.0,
+      "expected_direct": [],
+      "expected_gv": {
+        "ags": "03255508",
+        "automatische_zuordnung": false,
+        "gemfa_direkte_bufa": [],
+        "gemfa_katalog_bufa_eindeutig": true,
+        "gv_isys_bufa": "2331",
+        "gv_isys_finanzamt": [
+          "Holzminden"
+        ],
+        "gv_isys_stand": "2026-11-30",
+        "status": "nur_gv_isys_hinweis"
+      },
+      "expected_observed": {},
+      "expected_plz": [],
+      "gebiet_id": "teil:03255508:offen",
+      "mode": "office_successor",
+      "name": "Wenzen, gemfr. Gebiet",
+      "office": "Hameln-Holzminden",
+      "predecessor": "2331",
+      "predecessor_name": "Holzminden",
+      "source": "ni-holzminden",
+      "successor_ags": null,
+      "valid_from": "2023-04-01"
+    },
+    "03359004": {
+      "area_m2": 58395028.19544942,
+      "bufa": "2343",
+      "expected_address_sha": "ca6af5faefdc0d685c89e1e04d8a7550edf3d882126b4038baa84366387911ba",
+      "expected_coverage": 0.0,
+      "expected_direct": [],
+      "expected_gv": {
+        "ags": "03359004",
+        "automatische_zuordnung": false,
+        "gemfa_direkte_bufa": [],
+        "gemfa_katalog_bufa_eindeutig": false,
+        "gv_isys_bufa": null,
+        "gv_isys_finanzamt": null,
+        "gv_isys_stand": "2026-11-30",
+        "status": "ags_nicht_in_vergleich"
+      },
+      "expected_observed": {},
+      "expected_plz": [],
+      "gebiet_id": "teil:03359004:offen",
+      "mode": "municipal_successor",
+      "name": "Balje",
+      "office": "Stade",
+      "predecessor": null,
+      "predecessor_name": null,
+      "source": "ni-nordkehdingen",
+      "successor_ags": "03359041",
+      "valid_from": "2026-11-01"
+    },
+    "03359018": {
+      "area_m2": 34153465.9568953,
+      "bufa": "2343",
+      "expected_address_sha": "a8aae745f3f607891fc60718791b738a8c5534905159c14f5b0954d1bc15b968",
+      "expected_coverage": 0.0,
+      "expected_direct": [],
+      "expected_gv": {
+        "ags": "03359018",
+        "automatische_zuordnung": false,
+        "gemfa_direkte_bufa": [],
+        "gemfa_katalog_bufa_eindeutig": false,
+        "gv_isys_bufa": null,
+        "gv_isys_finanzamt": null,
+        "gv_isys_stand": "2026-11-30",
+        "status": "ags_nicht_in_vergleich"
+      },
+      "expected_observed": {},
+      "expected_plz": [],
+      "gebiet_id": "teil:03359018:offen",
+      "mode": "municipal_successor",
+      "name": "Freiburg (Elbe), Flecken",
+      "office": "Stade",
+      "predecessor": null,
+      "predecessor_name": null,
+      "source": "ni-nordkehdingen",
+      "successor_ags": "03359041",
+      "valid_from": "2026-11-01"
+    },
+    "03359030": {
+      "area_m2": 30729605.76818455,
+      "bufa": "2343",
+      "expected_address_sha": "b6f4c259d7f302a0063305b70d99ddb0c77b57a3c4fce8324ce66942541da943",
+      "expected_coverage": 0.0,
+      "expected_direct": [],
+      "expected_gv": {
+        "ags": "03359030",
+        "automatische_zuordnung": false,
+        "gemfa_direkte_bufa": [],
+        "gemfa_katalog_bufa_eindeutig": false,
+        "gv_isys_bufa": null,
+        "gv_isys_finanzamt": null,
+        "gv_isys_stand": "2026-11-30",
+        "status": "ags_nicht_in_vergleich"
+      },
+      "expected_observed": {},
+      "expected_plz": [],
+      "gebiet_id": "teil:03359030:offen",
+      "mode": "municipal_successor",
+      "name": "Krummendeich",
+      "office": "Stade",
+      "predecessor": null,
+      "predecessor_name": null,
+      "source": "ni-nordkehdingen",
+      "successor_ags": "03359041",
+      "valid_from": "2026-11-01"
+    },
+    "03359035": {
+      "area_m2": 37096470.51961585,
+      "bufa": "2343",
+      "expected_address_sha": "313850aa64156e36eb2fbb20937d89f8dcc1c617304613444e9670a09d216990",
+      "expected_coverage": 0.0,
+      "expected_direct": [],
+      "expected_gv": {
+        "ags": "03359035",
+        "automatische_zuordnung": false,
+        "gemfa_direkte_bufa": [],
+        "gemfa_katalog_bufa_eindeutig": false,
+        "gv_isys_bufa": null,
+        "gv_isys_finanzamt": null,
+        "gv_isys_stand": "2026-11-30",
+        "status": "ags_nicht_in_vergleich"
+      },
+      "expected_observed": {},
+      "expected_plz": [],
+      "gebiet_id": "teil:03359035:offen",
+      "mode": "municipal_successor",
+      "name": "Oederquart",
+      "office": "Stade",
+      "predecessor": null,
+      "predecessor_name": null,
+      "source": "ni-nordkehdingen",
+      "successor_ags": "03359041",
+      "valid_from": "2026-11-01"
+    },
+    "03359040": {
+      "area_m2": 33728452.34402643,
+      "bufa": "2343",
+      "expected_address_sha": "22ff0d6b1d74087bbc27cc07bb4d5bf986839387043a61d14a6bcec61430c7c4",
+      "expected_coverage": 0.0,
+      "expected_direct": [],
+      "expected_gv": {
+        "ags": "03359040",
+        "automatische_zuordnung": false,
+        "gemfa_direkte_bufa": [],
+        "gemfa_katalog_bufa_eindeutig": false,
+        "gv_isys_bufa": null,
+        "gv_isys_finanzamt": null,
+        "gv_isys_stand": "2026-11-30",
+        "status": "ags_nicht_in_vergleich"
+      },
+      "expected_observed": {},
+      "expected_plz": [],
+      "gebiet_id": "teil:03359040:offen",
+      "mode": "municipal_successor",
+      "name": "Wischhafen",
+      "office": "Stade",
+      "predecessor": null,
+      "predecessor_name": null,
+      "source": "ni-nordkehdingen",
+      "successor_ags": "03359041",
+      "valid_from": "2026-11-01"
+    },
+    "05158016": {
+      "area_m2": 25939916.497758683,
+      "bufa": "5135",
+      "expected_address_sha": "0e73d867bd11878d7d13ce2f1b176ff69100f1fd0b65b138f9a82a2a39aaf86d",
+      "expected_coverage": 1.2221231043710972,
+      "expected_direct": [
+        "5135"
+      ],
+      "expected_gv": {
+        "ags": "05158016",
+        "automatische_zuordnung": false,
+        "gemfa_direkte_bufa": [
+          "5135"
+        ],
+        "gemfa_katalog_bufa_eindeutig": true,
+        "gv_isys_bufa": "5135",
+        "gv_isys_finanzamt": [
+          "Hilden"
+        ],
+        "gv_isys_stand": "2026-11-30",
+        "status": "direkte_gemfa_referenz_enthalten"
+      },
+      "expected_observed": {
+        "5106": 135,
+        "5128": 1,
+        "5135": 1
+      },
+      "expected_plz": [
+        "5106"
+      ],
+      "gebiet_id": "teil:05158016:offen",
+      "mode": "territorial",
+      "name": "Hilden, Stadt",
+      "office": "Hilden",
+      "predecessor": null,
+      "predecessor_name": null,
+      "source": "nw-hilden",
+      "successor_ags": null,
+      "valid_from": "2026-01-01"
+    }
+  },
+  "schema_version": 1,
+  "sources": {
+    "ni-helmstedt": {
+      "authority": "Landesamt für Steuern Niedersachsen",
+      "checks": [
+        "zum 1\\. november 2022 sind die finanzämter braunschweig-altewiekring und helmstedt erfolgreich fusioniert",
+        "das neue finanzamt braunschweig-helmstedt"
+      ],
+      "format": "html",
+      "section": "Fusion zum 01.11.2022",
+      "url": "https://lstn.niedersachsen.de/startseite/steuer/finanzamter/braunschweig_helmstedt/fusion-der-finanzamter-braunschweig-altewiekring-und-helmstedt-216995.html"
+    },
+    "ni-holzminden": {
+      "authority": "Landesamt für Steuern Niedersachsen",
+      "checks": [
+        "zum 1\\. april 2023 sind die finanzämter hameln und holzminden erfolgreich fusioniert",
+        "das neue finanzamt hameln-holzminden"
+      ],
+      "format": "html",
+      "section": "Fusion zum 01.04.2023",
+      "url": "https://lstn.niedersachsen.de/startseite/steuer/finanzamter/hameln_holzminden/fusion-der-finanzamter-hameln-und-holzminden-222441.html"
+    },
+    "ni-nordkehdingen": {
+      "authority": "Niedersächsische Staatskanzlei",
+      "checks": [
+        "aus dem flecken freiburg \\(elbe\\) und den gemeinden balje, krummendeich, oederquart und wischhafen wird die gemeinde nordkehdingen gebildet",
+        "dieses gesetz tritt am 1\\. november 2026 in kraft"
+      ],
+      "format": "pdf",
+      "section": "Nds. GVBl. 2026 Nr. 19, Art. 1 §§ 1–2 und Art. 3",
+      "url": "https://www.verkuendung-niedersachsen.de/api/ndsgvbl/2026/19/0/nds-gvbl-2026-19.pdf"
+    },
+    "nw-hilden": {
+      "authority": "Land Nordrhein-Westfalen, Recht.NRW",
+      "checks": [
+        "finanzamts hilden mit sitz in hilden\\s+vom kreis mettmann die städte haan, hilden, langenfeld und monheim am rhein"
+      ],
+      "format": "pdf",
+      "section": "FA-ZVO, § 2, Oberfinanzbezirk Düsseldorf Nr. 14, Fassung 01.01.2026",
+      "url": "https://recht.nrw.de/system/files/pdf/state-law-and-regulations/2025/10/13/bfcfd2/2026-01-01-fa-zvo-finanzamtszustaendigkeitsverordn.pdf"
+    },
+    "sh-ratzeburg": {
+      "authority": "Finanzministerium Schleswig-Holstein",
+      "checks": [
+        "das finanzamt ratzeburg ist zuständig für:\\s*kreis herzogtum[- ]lauenburg"
+      ],
+      "format": "html",
+      "section": "Amtsbezirk: Kreis Herzogtum Lauenburg",
+      "url": "https://www.schleswig-holstein.de/DE/landesregierung/ministerien-behoerden/FinanzaemterSH/FA_Ratzeburg/Ueber_FA_Ratzeburg/ueber_ratzeburg"
+    },
+    "sh-stormarn": {
+      "authority": "Finanzministerium Schleswig-Holstein",
+      "checks": [
+        "das finanzamt stormarn ist zuständig für:\\s*kreis stormarn"
+      ],
+      "format": "html",
+      "section": "Amtsbezirk: Kreis Stormarn",
+      "url": "https://www.schleswig-holstein.de/DE/landesregierung/ministerien-behoerden/FinanzaemterSH/FA_Stormarn/Ueber_FA_Stormarn/ueber_stormarn"
+    }
+  },
+  "version": "1.1.4",
+  "vg25_gemfa_sha256": {
+    "VG25-GemFA.gpkg": "6e3fa017cf80e8df7d210306b26396b4f5ee581bb55d622459c16dee54c46f67",
+    "build_vg25_gemfa.py": "4c2139489acf4a0951454b5842478686c7018069fe828fce6983e6173596faa5",
+    "manifest.json": "b5c77b9af5b0ac46e970efcc79cac89c18c9dc98ac479e98df83aef4d2dfb67c",
+    "qualitaetsbericht.json": "95e689007491e6d203ab4d9f0a34fb05aca19a6e1eb3b42c86611aee124c4cf2",
+    "schluesseltransformationen.json": "ae0c612c3c5c779b27bcb5dff9c5176b23728b6bda0885f9ad571d9e1e5c3dfd"
+  }
+}

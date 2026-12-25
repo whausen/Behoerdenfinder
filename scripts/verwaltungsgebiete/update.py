@@ -20,7 +20,9 @@ from release import STATES, current_id, parse_sums, digest_file, sha, relative, 
 from probe_wfs import probe
 from download_wfs import download
 
-VERSION="1.0.0"
+import archive_sources as archival
+
+VERSION="1.1.0"
 HEX=re.compile(r"[a-f0-9]{64}")
 RUN=re.compile(r"\d{8}T\d{6}(?:\d{6})?Z")
 DEST_HOSTS={"www.destatis.de","destatis.de"}
@@ -103,10 +105,10 @@ def verified_snapshot(data, source, filename=None):
     require(parent.is_dir(),f"Snapshot-Archiv fehlt: {parent}")
     options=[]
     for p in parent.iterdir():
-        if p.is_dir() and not p.is_symlink() and (p/"SHA256SUMS").is_file() and re.match(r"^\d{8}T\d{6}Z",p.name):
+        if p.is_dir() and not p.is_symlink() and (p/"SHA256SUMS").is_file() and archival.snapshot_key(p.name):
             options.append(p)
     require(bool(options),f"Keine manifestierten Snapshots: {parent}")
-    selected=max(options,key=lambda p:p.name)
+    selected=max(options,key=lambda p:archival.snapshot_key(p.name))
     files=parse_sums(selected/"SHA256SUMS")
     if filename is not None:
         required=filename
@@ -212,7 +214,11 @@ def check_changes(data,source,dest):
     digest_file(local/"source-url.txt",files["source-url.txt"])
     local_url=(local/"source-url.txt").read_text().strip()
     match=re.search(r"/(\d{4}-\d{2})\.xlsx$",urlsplit(local_url).path)
-    require(match is not None,"Lokaler Publikationszeitraum nicht erkennbar; Jahresausgabe als Baseline gesondert prüfen")
+    period_old=match[1] if match else None
+    if "archive-manifest.json" in files:
+        digest_file(local/"archive-manifest.json",files["archive-manifest.json"])
+        period_old=read(local/"archive-manifest.json")["remote"]["publication_period"]
+    require(period_old is not None,"Lokaler Publikationszeitraum nicht erkennbar; Jahresausgabe als Baseline gesondert prüfen")
     url,_=fetch(source["index_url"],dest/"index.html",DEST_HOSTS)
     links,_=page_links(dest/"index.html",url,DEST_HOSTS)
     candidates=change_candidates(links)
@@ -233,9 +239,9 @@ def check_changes(data,source,dest):
         tmp.rename(dest/"remote-gebietsaenderungen.xlsx")
     finally: tmp.unlink(missing_ok=True)
     status=result_status(new,old)
-    if period<match[1]: status="quelle_aelter_als_lokal"
+    if period<period_old: status="quelle_aelter_als_lokal"
     return {"status":status,"local_snapshot":str(local.relative_to(data)),
-            "local":{"publication_period":match[1],"sha256":old},
+            "local":{"publication_period":period_old,"sha256":old},
             "remote":{"publication_period":period,"sha256":new},"publication_url":pub,"download_url":final,
             "scope":"Original-XLSX; Publikationsmonat ist kein Gültigkeitsstichtag aller Änderungen"}
 
@@ -249,7 +255,7 @@ def vg_date(path):
     require(m is not None,"VG25-Datenstand fehlt")
     return parse_dmy(m[0].decode()).isoformat()
 
-def check_vg(data,source,dest,deep):
+def check_vg(data,source,dest,deep,retain=False):
     local,name,files=verified_snapshot(data,source)
     old={"reference_date":vg_date(local/name),"sha256":files[name]}
     head,headers=fetch(source["url"],dest/"head.txt",BKG_HOSTS,head=True)
@@ -274,6 +280,7 @@ def check_vg(data,source,dest,deep):
             status=result_status(new["sha256"],old["sha256"])
             if new["reference_date"]<old["reference_date"]: status="quelle_aelter_als_lokal"
             out.update(status=status,remote=new,download_url=final,scope="Vollständiges ZIP per SHA256 verglichen; keine Geometrievalidierung")
+            if retain and status=="inhalt_geaendert": shutil.move(str(tmp),str(dest/"remote-vg25.zip"))
     return out
 
 def gemfa_zip_content(path):
@@ -351,7 +358,7 @@ def compare_features(old,new):
     return {"previous":len(a),"remote":len(b),"added":len(b-a),"removed":len(a-b),
             "changed":len(changed),"added_ids":sorted(b-a),"removed_ids":sorted(a-b),"changed_ids":changed}
 
-def check_state(root,state,dest,deep):
+def check_state(root,state,dest,deep,retain=False):
     data=root/"geodaten/verwaltungsgebiete";land=data/state
     cfg=read(root/"source/config/verwaltungsgebiete"/f"{state}.json")
     stat=state_status(root,state)
@@ -370,6 +377,8 @@ def check_state(root,state,dest,deep):
     require(src["baseline_snapshot"],"Fehlender Landesquellennachweis")
     old_dir=relative(data,src["baseline_snapshot"])
     require(old_dir.is_relative_to(land/"snapshots"),"Baseline außerhalb Landesarchiv")
+    pinned=old_dir
+    if retain: old_dir=archival.latest_wfs(land,pinned,src)
     hashes=parse_sums(old_dir/"SHA256SUMS")
     for n in ("download-report.json","probe/probe-report.json"):
         require(n in hashes,"Historischer WFS-Nachweis fehlt")
@@ -389,6 +398,7 @@ def check_state(root,state,dest,deep):
     crs_equal=new["default_crs"]==old_probe["default_crs"]
     out={"status":"wfs_stichprobe_inhalt_ungeprueft","release":stat,
          "local_snapshot":str(old_dir.relative_to(data)),"source_url":src["url"],
+         "active_release_baseline":str(pinned.relative_to(data)),
          "layer":layer,"local_count":previous,"remote_count":count,"schema_equal":schema_equal,
          "crs_equal":crs_equal,"service_metadata_equal":np["service_metadata"]==op["service_metadata"],
          "scope":"Capabilities, Schema, hits, 10er-Stichprobe; unveränderte Objektzahl beweist keine unveränderte Geometrie"}
@@ -422,12 +432,13 @@ def check_state(root,state,dest,deep):
                    remote_count=len(new_features),remote_raw_sha256=sha(target/raw),local_raw_sha256=hashes[raw],
                    remote_object_dates=current["dates"],local_object_dates=old_layer["dates"],
                    scope="Vollständige WFS-Features je Objekt-ID verglichen, einschließlich Geometrie-XML; keine neue Topologievalidierung")
+        if retain and out["status"]=="wfs_inhalt_geaendert": shutil.move(str(target),str(dest/"remote-wfs"))
     return out
 
 def summarise(results):
     return {key:{"status":v["status"],**({"error":v["error"]} if "error" in v else {})} for key,v in results.items()}
 
-def run(root,states,deep):
+def run(root,states,deep,archive=False):
     data=root/"geodaten/verwaltungsgebiete"
     cfgpath=root/"source/config/verwaltungsgebiete/update-sources.json"
     cfg=read(cfgpath)
@@ -441,15 +452,20 @@ def run(root,states,deep):
         run_id=dt.datetime.now(dt.timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
         stage=Path(tempfile.mkdtemp(prefix=".checking-",dir=checks))
         report={"schema_version":1,"version":VERSION,"started_at":utc(),"deep":deep,
+                "mode":"download" if archive else "check",
+                "archive_module_sha256":sha(Path(archival.__file__)),
                 "source_config_sha256":sha(cfgpath),"script_sha256":sha(Path(__file__)),"states":{},"sources":{},
                 "financial_jurisdictions_approved":False,"auto_activate":False,
                 "compatibility_status":"nicht_geprueft","note":"Aktualitätsprüfung, keine fachliche Stichtagsharmonisierung oder Freigabe."}
         shutil.copy2(cfgpath,stage/"source-config.json")
-        def attempt(dest,key,what,fn):
+        def attempt(dest,key,what,fn,source=None):
             dest.mkdir()
             print(f"=== {key} ===",flush=True)
             try:
                 item=fn()
+                if archive:
+                    archival.archive(root,key,item,dest,run_id,source)
+                    if "comparison_error" in item: item["review_required"]=True
             except Exception as exc:
                 item={"status":"prueffehler","error":f"{type(exc).__name__}: {exc}"}
             what[key]=item
@@ -460,15 +476,28 @@ def run(root,states,deep):
             def check(key=key,source=source,dst=dst):
                 if key=="gv-isys": return check_gv(data,source,dst)
                 if key=="gebietsaenderungen": return check_changes(data,source,dst)
-                if key=="vg25": return check_vg(data,source,dst,deep)
+                if key=="vg25": return check_vg(data,source,dst,deep,retain=True) if archive else check_vg(data,source,dst,deep)
                 if key=="gemfa": return check_gemfa(root,source,dst)
                 raise ValueError(f"Unbekannter Quellenadapter: {key}")
-            attempt(dst,key,report["sources"],check)
+            attempt(dst,key,report["sources"],check,source)
         for state in states:
             dst=stage/state
-            attempt(dst,state,report["states"],lambda state=state,dst=dst:check_state(root,state,dst,deep))
+            attempt(dst,state,report["states"],lambda state=state,dst=dst:check_state(root,state,dst,deep,retain=True) if archive else check_state(root,state,dst,deep),{"state":state,"config_sha256":sha(root/"source/config/verwaltungsgebiete"/f"{state}.json")} if archive and (root/"source/config/verwaltungsgebiete"/f"{state}.json").is_file() else None)
+        if archive:
+            diffs={p.parent.name:read(p) for p in stage.glob("*/object-diff.json")}
+            if diffs:
+                try:
+                    c,n,_=verified_snapshot(data,cfg["reference_sources"]["gebietsaenderungen"])
+                    ev=archival.evidence(root,c,diffs,n)
+                    write(stage/"gebietsaenderungen-nachweise.json",ev)
+                    report["evidence_status"]=ev["status"]
+                except Exception as exc:
+                    report["evidence_status"]="nachweise_nicht_ausgewertet"
+                    report["evidence_error"]=f"{type(exc).__name__}: {exc}"
+            else: report["evidence_status"]="kein_objektvergleich_noetig"
         report["finished_at"]=utc()
-        report["errors"]=sum(v["status"]=="prueffehler" for v in [*report["sources"].values(),*report["states"].values()])
+        report["errors"]=sum(v["status"]=="prueffehler" or "comparison_error" in v or (archive and v["status"] in ("quelle_aelter_als_lokal","lokal_geprueft_remote_offen")) for v in [*report["sources"].values(),*report["states"].values()])
+        if report.get("evidence_error"): report["errors"]+=1
         write(stage/"report.json",report)
         with (stage/"SHA256SUMS").open("w",encoding="utf-8") as out:
             for p in sorted(stage.rglob("*")):
@@ -478,7 +507,7 @@ def run(root,states,deep):
         stage.rename(dest)
         print(json.dumps({"sources":summarise(report["sources"]),"states":summarise(report["states"]),"errors":report["errors"]},ensure_ascii=False,indent=2),flush=True)
         print("PRÜFLAUF:",dest,flush=True)
-        print("Keine Aktivierung, kein Download-Import, keine fachliche Stichtagsharmonisierung.",flush=True)
+        print("Nur Originalarchivierung, keine Aktivierung oder fachliche Stichtagsharmonisierung." if archive else "Keine Aktivierung, kein Download-Import, keine fachliche Stichtagsharmonisierung.",flush=True)
         return 1 if report["errors"] else 0
 
 def status(root,states):
@@ -498,6 +527,62 @@ def status(root,states):
     print(json.dumps({"sources":summaries,"states":rows},ensure_ascii=False,indent=2))
     return 1 if any(x["status"]=="freigabeprotokoll_abweichend" for x in rows) else 0
 
+def offline_compare(root,state,before=None,after=None,source_id=None):
+    """Compare two verified snapshots. Default: active WFS baseline vs latest archived WFS."""
+    data=root/"geodaten/verwaltungsgebiete"
+    checks=data/"aktualitaetspruefungen";checks.mkdir(exist_ok=True)
+    require(not checks.is_symlink(),"Prüfarchiv darf kein Symlink sein")
+    cfg=read(root/"source/config/verwaltungsgebiete/update-sources.json")
+    key=source_id or state
+    require(key is not None,"Quelle oder Bundesland erforderlich")
+    if source_id:
+        src=cfg["reference_sources"][key]
+        default=relative(data,src["baseline_snapshot"])
+        latest,_,_=verified_snapshot(data,src)
+    else:
+        land=data/state; active=current_id(land)
+        require(active and state_status(root,state)["status"]=="intern_aktiv","Kein gültiger aktiver Landesbestand")
+        release=land/"releases"/active
+        m=read(release/"manifest.json");digest_file(release/"landeskonfiguration.json",m["config_sha256"])
+        src=read(release/"landeskonfiguration.json")["geometry_source"]
+        default=relative(data,src["baseline_snapshot"])
+        latest=archival.latest_wfs(land,default,src)
+    with (checks/".lock").open("a") as f:
+        fcntl.flock(f,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        a,b=[relative(data,v) if v else d for v,d in [(before,default),(after,latest)]]
+        for p in (a,b):
+            require(p.parent==data/key/"snapshots","Snapshot außerhalb Quellenarchiv")
+            archival.verified_folder(p)
+            if not source_id:
+                r=read(p/"download-report.json")
+                require(r.get("complete") is True and r["source_url"]==src["url"] and any(x["name"]==src["layer"] for x in r["layers"]),"WFS-Quelle oder Layer abweichend")
+        if key=="gv-isys": detail=archival.compare_gv(a/src["archive_file"],b/src["archive_file"])
+        elif key=="vg25": detail=archival.compare_vg(a/src["archive_file"],b/src["archive_file"])
+        else: detail=archival.compare_wfs(a,b,src["layer"])
+        out=data/"aenderungsvergleiche";out.mkdir(exist_ok=True)
+        require(not out.is_symlink(),"Vergleichsarchiv darf kein Symlink sein")
+        rid=dt.datetime.now(dt.timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+        report={"schema_version":1,"version":VERSION,"source_id":key,"created_at":utc(),"auto_activate":False,
+                "previous":str(a.relative_to(data)),"remote":str(b.relative_to(data)),
+                "previous_manifest_sha256":sha(a/"SHA256SUMS"),"remote_manifest_sha256":sha(b/"SHA256SUMS"),
+                "comparison_script_sha256":sha(Path(archival.__file__)),"counts":detail["counts"],"comparison":detail}
+        rc=0
+        try:
+            d,n,_=verified_snapshot(data,cfg["reference_sources"]["gebietsaenderungen"])
+            report["evidence"]=archival.evidence(root,d,{key:detail},n)
+        except Exception as exc:
+            report["evidence_status"]="nachweise_nicht_ausgewertet"
+            report["evidence_error"]=f"{type(exc).__name__}: {exc}"
+            rc=1
+        with tempfile.TemporaryDirectory(prefix=".compare-",dir=out) as tmp:
+            stage=Path(tmp)/"report";stage.mkdir()
+            write(stage/"vergleich.json",report)
+            (stage/"SHA256SUMS").write_text(f"{sha(stage/'vergleich.json')}  vergleich.json\n")
+            stage.rename(out/rid)
+        print(json.dumps({"source":key,"before":report["previous"],"after":report["remote"],"counts":detail["counts"],
+                          "evidence_status":report.get("evidence_status","ausgewertet"),"result":str(out/rid)},ensure_ascii=False,indent=2))
+        return rc
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root",type=Path,default=Path("/opt/behoerdenfinder-dev"))
@@ -505,11 +590,23 @@ def main():
     group.add_argument("--state",choices=STATES);group.add_argument("--all",action="store_true")
     actions=parser.add_mutually_exclusive_group(required=True)
     actions.add_argument("--check-only",action="store_true");actions.add_argument("--status",action="store_true")
+    actions.add_argument("--download",action="store_true",help="Vollprüfung und Archivierung neuer Originale; keine Aktivierung")
+    actions.add_argument("--compare",action="store_true",help="Lokaler Objektvergleich ohne Netzabruf")
+    group.add_argument("--source",choices=("gv-isys","vg25"),help="Nationaler Objektvergleich")
+    parser.add_argument("--previous",help="Relativer Pfad des früheren Snapshots")
+    parser.add_argument("--current",dest="compare_current",help="Relativer Pfad des Vergleichssnapshots (kein current-Wechsel)")
+    parser.add_argument("--version",action="version",version=VERSION)
     parser.add_argument("--deep",action="store_true",help="Auch vollständige WFS-/VG25-Inhalte temporär abrufen und vergleichen")
     a=parser.parse_args()
-    require(not a.deep or a.check_only,"--deep nur mit --check-only")
     states=STATES if a.all else (a.state,)
-    try: return status(a.root.resolve(),states) if a.status else run(a.root.resolve(),states,a.deep)
+    try:
+        require(not a.deep or a.check_only,"--deep nur mit --check-only; --download ist immer vollständig")
+        require(not a.source or a.compare,"--source nur mit --compare")
+        require(not a.compare or not a.all,"--compare erfordert genau eine Quelle/ein Land")
+        require(a.compare or not (a.previous or a.compare_current),"Snapshot-Optionen nur mit --compare")
+        if a.compare: return offline_compare(a.root.resolve(),a.state,a.previous,a.compare_current,a.source)
+        if a.status: return status(a.root.resolve(),states)
+        return run(a.root.resolve(),states,a.deep or a.download,a.download)
     except (OSError,ValueError,KeyError,TypeError) as e:
         print("ABBRUCH:",e,file=sys.stderr);return 1
 

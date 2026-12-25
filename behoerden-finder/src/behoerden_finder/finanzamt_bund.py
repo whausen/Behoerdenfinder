@@ -164,6 +164,26 @@ def _build(dsn, progress):
 
 
 if __name__ == "__main__":
-    parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--dsn")
-    build(parser.parse_args().dsn)
+    import sys
+    if sys.argv[1:2] == ["candidate"]:
+        from .finanzamt_kandidat import main as candidate_main
+        candidate_main(sys.argv[2:])
+    elif sys.argv[1:2] == ["detail"]:
+        from .finanzamt_detail import main as detail_main
+        detail_main(sys.argv[2:])
+    elif sys.argv[1:2] == ["amtlich"]:
+        from .finanzamt_amtlich import main as amtlich_main
+        amtlich_main(sys.argv[2:])
+    elif sys.argv[1:2] == ["harmonisierung"]:
+        from .finanzamt_harmonisierung import main as harmonisierung_main
+        harmonisierung_main(sys.argv[2:])
+    elif sys.argv[1:2] == ["rechtsgrundlagen"]:
+        from .finanzamt_rechtsgrundlagen import main as rechtsgrundlagen_main
+        rechtsgrundlagen_main(sys.argv[2:])
+    elif sys.argv[1:2] == ["kommunal"]:
+        from .finanzamt_kommunal import main as kommunal_main
+        kommunal_main(sys.argv[2:])
+    else:
+        parser=argparse.ArgumentParser(description=__doc__)
+        parser.add_argument("--dsn")
+        build(parser.parse_args().dsn)
