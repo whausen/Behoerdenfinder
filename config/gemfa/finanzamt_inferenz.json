@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "version": "1.1.7",
+  "basis_version": "1.1.6",
+  "cities": ["14511000", "14612000", "14713000", "05315000", "05911000"],
+  "radius_m": 250,
+  "k": 5,
+  "min_support": 3,
+  "min_score": 0.95,
+  "max_house_number_gap": 20,
+  "block_m": 500,
+  "max_validation_points": 1000,
+  "min_boundary_contact_fraction": 0.8,
+  "min_boundary_dominance": 0.95,
+  "automatic_assignment": false
+}

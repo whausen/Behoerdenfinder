@@ -339,7 +339,7 @@ def records(conn, boundary):
     """, (s.to_wkb(boundary),))
 
 
-def address_audit(conn, ags, city, boundary, districts, xml, foreign=None):
+def address_audit(conn, ags, city, boundary, districts, xml, foreign=None, point_sink=None):
     from . import gemfa_flaechen, municipal_streets
     idx,offices=gemfa_flaechen.index_rules(xml)
     shapes=list(districts.values()); tree=s.STRtree([x[-1] for x in shapes])
@@ -378,6 +378,16 @@ def address_audit(conn, ags, city, boundary, districts, xml, foreign=None):
                     counts["kommunal_normalisierung_zusaetzlicher_treffer"]+=1;code=code2
         status="kommunal_offen" if not legal else "gemfa_offen" if not code else "gleich" if code==legal else "widerspruch"
         counts[status]+=1; matrix[(code or "offen",legal or "offen")]+=1
+        if point_sink is not None:
+            point_sink(ags, {"source_id":str(row["bundesland"])+":"+str(row["source_id"]),
+                "source_ags":row["ags"], "x":x, "y":y, "plz":plz, "strasse":street,
+                "hausnummer":nr, "street_key":row["strassenschluessel"], "locality_key":None,
+                "district_id":cand[0][3] if len(cand)==1 else None,
+                "stadtteil_polygon":cand[0][0] if len(cand)==1 else None,
+                "gemfa_bufa":code,"kommunal_bufa":legal,"in_vg25":True,"status":status,
+                "quelle":row["quelle"],"lizenz":row["lizenz"],"datenstand":row["datenstand"],
+                "plz_original":row["plz"]})
+
         for oldcode,geom in foreign.items():
             if not s.intersects_xy(geom,x,y):continue
             info=foreign_points[oldcode];info["counts"]["adresspunkte"]+=1

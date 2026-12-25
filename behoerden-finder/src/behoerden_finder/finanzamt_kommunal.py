@@ -390,7 +390,7 @@ def transform_hk(rows):
     need(len(result)==len(rows),"HK-OID bei Reprojektion nicht eindeutig")
     return result
 
-def audit_addresses(raw, gemfa, cfg, geometries):
+def audit_addresses(raw, gemfa, cfg, geometries, point_sink=None):
     """Use original HK, not interpolated postcode or municipal centroid."""
     from . import gemfa_adresse, gemfa_flaechen
     xml=gemfa_adresse.load_export(str(gemfa),gemfa.stat().st_mtime_ns)
@@ -446,6 +446,11 @@ def audit_addresses(raw, gemfa, cfg, geometries):
             rec={"oid":x["oid"],"plz":x["postplz"],"strasse":x["str"],"hausnummer":num,
                  "hk_ortsteil":x["ott"],"stadtteil_polygon":name,"gemfa_bufa_alt":previous,"gemfa_bufa":old,"gemfa_methode":rule_method,"kommunal_bufa":legal,
                  "in_vg25":inside,"status":status}
+            if point_sink is not None:
+                point_sink(ags, {**rec, "source_id":x["oid"], "x":xx, "y":yy,
+                                 "street_key":x["strschl"], "locality_key":x["ottschl"],
+                                 "district_id":cand[0][3] if len(cand)==1 else None,
+                                 "source_ags":ags})
             if status=="widerspruch" and len(cases)<50:cases.append(rec)
             if ags=="14511000" and norm(x["str"])==norm("Irkutsker Straße") and num=="141":target.append(rec)
         reports[ags]={"count":len(rows[ags]),"counts":dict(counts),
