@@ -1,4 +1,4 @@
-"""1.2.1: unabhängiger Quellenkonsens; ausschließlich unverbindlicher Prüfkandidat."""
+"""1.2.2: unabhängiger Quellenkonsens; WFS-Objektprüfung mit unknown."""
 import argparse
 from collections import Counter
 from contextlib import closing
@@ -15,7 +15,7 @@ import xml.etree.ElementTree as ET
 
 from .finanzamt_inferenz import layer_digests
 
-VERSION = "1.2.1"
+VERSION = "1.2.2"
 TOL = 0.1
 AGS = "13003000"
 NAMES = {"4079": "Finanzamt Rostock", "4081": "Finanzamt Ribnitz-Damgarten"}
@@ -54,18 +54,79 @@ def checksums(folder):
         need(name in expected and name not in result and re.fullmatch(r"[a-f0-9]{64}", h), "Prüfsummeneintrag: "+name)
         need(sha(folder/name) == h, "Quellhash: "+name)
         result[name] = h
-    need(set(result) == expected, "Unvollständiges Archiv: "+str(folder))
+    need(set(result) == expected, "Unvollständiges Archiv: "+str(folder)+
+         "; ohne Prüfsumme: "+repr(sorted(expected-set(result))))
     return result
+
+
+WFS_NS = "{http://www.opengis.net/wfs/2.0}"
+GML_NS = "{http://www.opengis.net/gml/3.2}"
+
+
+def wfs_integer(root, name, filename):
+    value = root.get(name, "").strip()
+    need(re.fullmatch(r"[+]?[0-9]+", value) is not None,
+         f"WFS-Zählwert {name} in {filename}: {value!r} (numerisch erforderlich)")
+    return int(value)
+
+
+def verify_wfs_counts(folder, config):
+    """Require independent numeric hits and a complete, unpaged feature response.
+
+    OGC WFS 2.0.2 (09-025r2), 7.7.4.2 permits numberMatched="unknown".
+    This is accepted only for the feature response, never as the hits evidence.
+    """
+    count = config["count"]
+    need(type(count) is int and count > 0, "Ungültige Soll-Objektanzahl")
+    hits = {}
+    for name in ("hits-before.xml", "hits-after.xml"):
+        root = ET.parse(folder/name).getroot()
+        need(root.tag == WFS_NS+"FeatureCollection", "WFS-XML: "+name)
+        matched = wfs_integer(root, "numberMatched", name)
+        need(matched == count, f"WFS-Anzahl {name}: {matched} != {count}")
+        need(wfs_integer(root, "numberReturned", name) == 0
+             and not root.findall(WFS_NS+"member"), "WFS-Hits enthält Objekte: "+name)
+        hits[name] = matched
+    name = "finanzamtsgebiete.gml"
+    root = ET.parse(folder/name).getroot()
+    need(root.tag == WFS_NS+"FeatureCollection", "WFS-XML: "+name)
+    matched_raw = root.get("numberMatched", "").strip()
+    matched = "unknown" if matched_raw == "unknown" else wfs_integer(root, "numberMatched", name)
+    need(matched == "unknown" or matched == count, f"WFS-Anzahl {name}: {matched} != {count}")
+    returned = wfs_integer(root, "numberReturned", name)
+    need(returned == count, f"WFS unvollständig: numberReturned {returned} != {count}")
+    need(not root.get("next", "").strip() and not root.get("previous", "").strip(),
+         "WFS-Antwort ist paginiert; vollständiger Abruf erforderlich")
+    members = root.findall(WFS_NS+"member")
+    need(len(members) == count, f"WFS-Mitglieder: {len(members)} != {count}")
+    ids = []
+    expected_type = config["wfs_layer"].split(":")[-1]
+    for member in members:
+        children = list(member)
+        need(len(children) == 1 and children[0].tag.rsplit("}",1)[-1] == expected_type,
+             "WFS-Mitglied ohne erwartetes direktes Feature")
+        id_ = children[0].get(GML_NS+"id")
+        need(id_ and id_.strip() == id_ and id_ not in ids, "WFS gml:id fehlt oder doppelt")
+        ids.append(id_)
+    return {"soll":count,"hits_vorher":hits["hits-before.xml"],
+            "hits_nachher":hits["hits-after.xml"],"numberMatched_gml":matched,
+            "numberReturned_gml":returned,"gml_member":len(members),
+            "gml_ids":sorted(ids)}
+
+
+def verify_wfs_rows(wf, evidence):
+    """The already converted GeoPackage must contain exactly the GML identities."""
+    ids = [p.get("gml_id") for p,g in wf]
+    names = [p.get("fa_name") for p,g in wf]
+    need(len(wf)==evidence["soll"] and all(ids) and len(set(ids))==len(ids)
+         and all(names) and len(set(names))==len(names),"WFS-GeoPackage: Identität/Anzahl")
+    need(set(ids)==set(evidence["gml_ids"]), "WFS-GeoPackage: gml_id-Menge weicht vom GML ab")
+    return {**evidence,"gpkg_objekte":len(wf),"gpkg_gml_ids_identisch":True}
 
 
 def verify_wfs(folder, config):
     h = checksums(folder)
-    for name in ("hits-before.xml", "hits-after.xml", "finanzamtsgebiete.gml"):
-        x = ET.parse(folder/name).getroot()
-        need(x.tag == "{http://www.opengis.net/wfs/2.0}FeatureCollection", "WFS-XML: "+name)
-        need(int(x.attrib["numberMatched"]) == config["count"], "WFS-Anzahl: "+name)
-        if name.endswith(".gml"):
-            need(int(x.attrib["numberReturned"]) == config["count"], "WFS unvollständig")
+    evidence = verify_wfs_counts(folder, config)
     def record(id_):
         root = ET.parse(folder/"metadaten"/(id_+".xml")).getroot()
         ids = [e.text.strip() for f in root.findall(".//{*}fileIdentifier") for e in f.iter() if e.text and e.text.strip()]
@@ -78,7 +139,7 @@ def verify_wfs(folder, config):
     caps = ET.parse(folder/"metadaten/wfs-capabilities.xml").getroot()
     need(config["wfs_layer"] in [e.findtext("{*}Name") for e in caps.findall(".//{*}FeatureTypeList/{*}FeatureType")], "WFS-Layer fehlt")
     need(config["url"] in (folder/"source-url.txt").read_text(), "WFS-Quell-URL")
-    return h
+    return h,evidence
 
 
 def ogr_api():
@@ -273,7 +334,8 @@ def build(args):
          and cfg["wfs_date"]=="2022-01-01" and cfg["ags"]==AGS and cfg["offices"]==NAMES,
          "Konfiguration")
     need(not out.exists(),"Ausgabe existiert")
-    bh,wh = checksums(previous),verify_wfs(wfsdir,cfg)
+    bh = checksums(previous)
+    wh,wfs_evidence = verify_wfs(wfsdir,cfg)
     q,m = read(previous/"qualitaetsbericht.json"),read(previous/"manifest.json")
     need(q["version"]==m["version"]=="1.2.0" and q["freigabe"] is False and
          m["automatic_assignment"] is False and q["basislayer_unveraendert"],"Basisversion/Freigabe")
@@ -288,8 +350,8 @@ def build(args):
     legal = {code:g for code,(p,g) in unique(legal_rows,"bufa").items()}
     need(set(legal)==set(NAMES),"Rechtsmodell-Dienststellen")
     wf = rows(wfsdir/"Finanzamtsgebiete-MV.gpkg","finanzamtsgebiete_mv")
-    need(len(wf)==cfg["count"] and len({p["gml_id"] for p,g in wf})==len(wf) and
-         len({p["fa_name"] for p,g in wf})==len(wf),"WFS-Identität")
+    wfs_evidence = verify_wfs_rows(wf,wfs_evidence)
+    print("WFS-Objektprüfung:",json.dumps(wfs_evidence,ensure_ascii=False),flush=True)
     reverse = {v:k for k,v in NAMES.items()}
     wfs = {reverse.get(p["fa_name"],"wfs:"+p["gml_id"]):g for p,g in wf}
     safe = exclusive_consensus(legal,wfs)
@@ -335,7 +397,7 @@ def build(args):
     print("Quellenkonsens m²:",gain,"Konfliktveto m²:",sum(area(g) for p,g in vetoes),flush=True)
     out.parent.mkdir(parents=True,exist_ok=True)
     from osgeo import gdal
-    with tempfile.TemporaryDirectory(prefix=".fa121-",dir=out.parent) as tmp:
+    with tempfile.TemporaryDirectory(prefix=".fa122-",dir=out.parent) as tmp:
         folder=Path(tmp)/"candidate";folder.mkdir()
         dst=folder/src.name;shutil.copyfile(src,dst)
         layers={LAYER:(features,ogr.wkbMultiPolygon),"mehrquellen_adressvergleich":(addresses,ogr.wkbPoint),
@@ -349,7 +411,7 @@ def build(args):
             need(db.execute("PRAGMA integrity_check").fetchall()==[("ok",)] and not db.execute("PRAGMA foreign_key_check").fetchall(),"SQLite-Integrität")
         report={"version":VERSION,"status":"mehrquellen_kandidat","freigabe":False,"fachliche_finanzamtsfreigabe":False,
                 "basis_version":"1.2.0","basislayer_unveraendert":True,"ags":AGS,"wfs_stand":cfg["wfs_date"],
-                "hinweis":NOTE,"basis_offene_flaeche_m2":open_area,"hypothetischer_gewinn_m2":gain,
+                "hinweis":NOTE,"wfs_objektpruefung":wfs_evidence,"basis_offene_flaeche_m2":open_area,"hypothetischer_gewinn_m2":gain,
                 "hypothetische_offene_flaeche_m2":open_area-gain,"tatsaechliche_neuzuordnung_m2":0.,
                 "basis_flaechenabdeckung_prozent":q["basis_flaechenabdeckung_prozent"],
                 "hypothetische_flaechenabdeckung_prozent":q["basis_flaechenabdeckung_prozent"]+100*gain/total,
@@ -360,6 +422,7 @@ def build(args):
         write(folder/"mehrquellen-basislayer.json",before)
         write(folder/"manifest.json",{"version":VERSION,"created_at":datetime.now(timezone.utc).isoformat(),
             "basis":str(previous),"basis_sha256":bh,"wfs":str(wfsdir),"wfs_sha256":wh,
+            "wfs_objektpruefung":wfs_evidence,
             "rechtsquellen":str(snap),"rechtsquellen_sha256":m["snapshot_sha256"],
             "automatic_assignment":False,"law_current_verified":False,
             "code_sha256":code_hash,"config_sha256":config_hash,"gdal":gdal.VersionInfo("RELEASE_NAME")})

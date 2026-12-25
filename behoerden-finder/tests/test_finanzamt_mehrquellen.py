@@ -38,6 +38,67 @@ class Checksums(unittest.TestCase):
             with self.assertRaises(ValueError):m.checksums(root)
 
 
+def wfs_xml(matched, returned, member_ids=(), extra=""):
+    features = "".join(f'<wfs:member><gz:fa_gebiete gml:id="{id_}"/></wfs:member>'
+                       for id_ in member_ids)
+    return (f'<wfs:FeatureCollection xmlns:wfs="http://www.opengis.net/wfs/2.0" '
+            f'xmlns:gml="http://www.opengis.net/gml/3.2" xmlns:gz="urn:fixture" '
+            f'numberMatched="{matched}" numberReturned="{returned}" {extra}>'
+            f'{features}</wfs:FeatureCollection>')
+
+
+def wfs_count_fixture(folder, matched="unknown", returned=2, ids=("4079","4081"),
+                      before=2, after=2, extra=""):
+    (folder/"hits-before.xml").write_text(wfs_xml(before,0))
+    (folder/"hits-after.xml").write_text(wfs_xml(after,0))
+    (folder/"finanzamtsgebiete.gml").write_text(wfs_xml(matched,returned,ids,extra))
+
+
+class WFSCounts(unittest.TestCase):
+    cfg = {"count":2,"wfs_layer":"gz:fa_gebiete"}
+
+    def test_unknown_gml_with_confirmed_hits(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p=Path(tmp)
+            wfs_count_fixture(p)
+            evidence=m.verify_wfs_counts(p,self.cfg)
+            self.assertEqual(evidence["numberMatched_gml"],"unknown")
+            self.assertEqual(evidence["hits_vorher"],2)
+            self.assertEqual(evidence["hits_nachher"],2)
+            self.assertEqual(evidence["gml_member"],2)
+            self.assertEqual(evidence["gml_ids"],["4079","4081"])
+
+    def test_numeric_gml(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p=Path(tmp)
+            wfs_count_fixture(p,matched=2)
+            self.assertEqual(m.verify_wfs_counts(p,self.cfg)["numberMatched_gml"],2)
+
+    def test_unknown_or_wrong_hits_rejected(self):
+        for kwargs in ({"before":"unknown"},{"after":"unknown"},{"before":1},{"after":3}):
+            with self.subTest(kwargs=kwargs), tempfile.TemporaryDirectory() as tmp:
+                p=Path(tmp);wfs_count_fixture(p,**kwargs)
+                with self.assertRaises(ValueError):m.verify_wfs_counts(p,self.cfg)
+
+    def test_incomplete_or_wrong_gml_rejected(self):
+        for kwargs in ({"matched":3},{"matched":"invalid"},{"returned":1},
+                       {"returned":"unknown"},{"ids":("4079",)},{"ids":("4079","4079")},
+                       {"ids":("4079","")},{"extra":'next="https://example.invalid/page2"'}):
+            with self.subTest(kwargs=kwargs), tempfile.TemporaryDirectory() as tmp:
+                p=Path(tmp);wfs_count_fixture(p,**kwargs)
+                with self.assertRaises(ValueError):m.verify_wfs_counts(p,self.cfg)
+
+    def test_gpkg_identity(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p=Path(tmp);wfs_count_fixture(p)
+            evidence=m.verify_wfs_counts(p,self.cfg)
+            valid=[({"gml_id":c,"fa_name":name},None) for c,name in m.NAMES.items()]
+            self.assertTrue(m.verify_wfs_rows(valid,evidence)["gpkg_gml_ids_identisch"])
+            wrong=[valid[0],({"gml_id":"foreign","fa_name":"Fremd"},None)]
+            with self.assertRaises(ValueError):m.verify_wfs_rows(wrong,evidence)
+            with self.assertRaises(ValueError):m.verify_wfs_rows(valid[:1],evidence)
+
+
 @unittest.skipIf(ogr is None,"GDAL-Python fehlt")
 class Geometry(unittest.TestCase):
     def test_exclude_competing_office(self):
@@ -109,8 +170,7 @@ class Geometry(unittest.TestCase):
                  "wfs_date":"2022-01-01","url":"https://example.invalid/wfs","count":2,
                  "metadata_id":"dataset","service_metadata_id":"service","wfs_layer":"gz:fa_gebiete"}
             cf=root/"config.json";m.write(cf,cfg)
-            for name in ("hits-before.xml","hits-after.xml","finanzamtsgebiete.gml"):
-                (wfs/name).write_text('<FeatureCollection xmlns="http://www.opengis.net/wfs/2.0" numberMatched="2" numberReturned="2"/>')
+            wfs_count_fixture(wfs,ids=tuple(m.NAMES))
             for id_ in ("dataset","service"):
                 (wfs/"metadaten"/(id_+".xml")).write_text(f"<root><fileIdentifier><CharacterString>{id_}</CharacterString></fileIdentifier><otherConstraints>dl-zero-de/2.0</otherConstraints></root>")
             (wfs/"metadaten/wfs-capabilities.xml").write_text("<root><FeatureTypeList><FeatureType><Name>gz:fa_gebiete</Name></FeatureType></FeatureTypeList></root>")
@@ -127,6 +187,8 @@ class Geometry(unittest.TestCase):
             self.assertEqual(q["tatsaechliche_neuzuordnung_m2"],0.)
             self.assertEqual(q["adressvergleich"]["gemfa_offen"],{"wfs_und_rechtsmodell_gleich":1})
             self.assertFalse(q["freigabe"])
+            self.assertEqual(q["wfs_objektpruefung"]["numberMatched_gml"],"unknown")
+            self.assertTrue(q["wfs_objektpruefung"]["gpkg_gml_ids_identisch"])
             self.assertEqual(m.layer_digests(out/path.name)["gebietskulisse"],before["gebietskulisse"])
             m.checksums(out)
 

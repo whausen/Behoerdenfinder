@@ -1,4 +1,4 @@
-# Finanzamtsgebiete DE 1.2.1 – Mehrquellenkonsens Rostock
+# Finanzamtsgebiete DE 1.2.2 – Mehrquellenkonsens Rostock
 
 Weiterentwicklung von 1.2.0. Kein produktiver Import, kein Wechsel von
 `current`, keine Freigabe und keine Änderung bestehender Layer. Der zusätzliche
@@ -23,6 +23,23 @@ nicht überschrieben. Der vorherige Vergleich meldete 272 WFS-Treffer zugunsten
 GemFA und 122 zugunsten Rechtsmodell. 7.193 von 7.196 GemFA-offenen Adressen
 zeigten Konsens. Diese Werte werden unabhängig erneut berechnet; abweichende
 bzw. mehrdeutige Grenztreffer bleiben ausdrücklich offen.
+
+## Hotfix 1.2.2: WFS-Zählwerte und Archivdiagnose
+
+Der historische WFS kann in der eigentlichen FeatureCollection
+`numberMatched="unknown"` liefern (OGC 09-025r2, Abschnitt 7.7.4.2).
+Das wird nur akzeptiert, wenn beide getrennt archivierten Hits-Abfragen
+numerisch die konfigurierte Sollanzahl bestätigen. Weiterhin erforderlich:
+`numberReturned` entspricht der Sollanzahl, exakt so viele direkt enthaltene
+`wfs:member`, eindeutige `gml:id`, kein Paging und identische ID-Menge im
+GeoPackage. Fehlende, mehrdeutige oder widersprüchliche Zählwerte führen
+zum Abbruch. Die Nachweise stehen in Manifest und Qualitätsbericht.
+
+Die strenge Prüfsummenpflicht für alle Dateien bleibt bestehen.
+Zusatzdateien werden nun namentlich gemeldet. Für den Rostock-Abruf wird die
+bereits validierte Archivkopie `20261225T221528Z-manifest-v121` verwendet.
+Sie enthält das zusätzlich dokumentierte, erfolgreich überprüfte
+`metadaten/SHA256SUMS`; das Originalarchiv bleibt unverändert.
 
 ## Geometrische Regel
 
@@ -68,9 +85,9 @@ cd /opt/behoerdenfinder-dev/source
 /usr/bin/python3 -m unittest discover -s behoerden-finder/tests -p test_finanzamt_mehrquellen.py -v
 /usr/bin/python3 -m behoerden_finder.finanzamt_mehrquellen \
   --previous "$(cat /root/finanzamtsgebiete-v120.path)" \
-  --wfs "$(cat /root/finanzamtsgebiete-mv-wfs.path)" \
+  --wfs "$(cat /root/finanzamtsgebiete-mv-wfs-v121.path)" \
   --config config/gemfa/finanzamt_mehrquellen.json \
-  --output /pfad/zu/neuem/1.2.1-candidate
+  --output /pfad/zu/neuem/1.2.2-candidate
 ```
 
 Diese Version verwendet keine Datenbank, keine externen Downloads und keine
