@@ -13,6 +13,7 @@ from functools import lru_cache
 from pathlib import Path
 
 from .ars_gebiete import normalname
+from .gemfa_normalisierung import export_street_index, match_address
 
 SOURCE = "https://bzst.de/DE/Service/Behoerdenwegweiser/Finanzamtsuche/GemFa/finanzamtsuche_node.html"
 ROOT_TAG = "{http://www.itzbund.de/GEMFA/Export/01}GemfaExport"
@@ -22,6 +23,13 @@ def export_path():
     explicit = os.environ.get("GEMFA_EXPORT")
     if explicit:
         return Path(explicit)
+    current=Path('/opt/behoerdenfinder-dev/geodaten/adressen/finanzaemter/gemfa/current/gemfa.xml')
+    if current.is_file():
+        import hashlib, json
+        manifest=json.loads((current.parent/'manifest.json').read_text())
+        if hashlib.sha256(current.read_bytes()).hexdigest()!=manifest['xml_sha256']:
+            raise ValueError('GemFA snapshot checksum mismatch')
+        return current
     for parent in Path(__file__).resolve().parents:
         folder = parent / "behoerden-resolver/data/snapshots"
         candidates = sorted(folder.glob("gemfa_vg25--*/raw/gemfa.gz"), reverse=True)
@@ -58,33 +66,76 @@ def hausnummer(value):
 
 
 def regel_passt(e, nummer):
-    """True/False for supported ranges; None for unknown semantics."""
+    """Match GemFA address rules conservatively.
+
+    DEV 0.8.0:
+    Ende is interpreted as an open upper boundary.
+    HausNrVon without HausNrBis is interpreted as
+    one exact house number, inferred from source data.
+    """
     art = e.get("HausNrArt")
     if art not in ("B", "G", "U", None):
         return None
-    if art is None and (e.get("Strasse") or e.get("HausNrVon") or e.get("HausNrBis")):
+
+    raw_lo = (e.get("HausNrVon") or "").strip()
+    raw_hi = (e.get("HausNrBis") or "").strip()
+
+    if art is None and (
+        e.get("Strasse") or raw_lo or raw_hi
+    ):
         return None
-    lo, hi = hausnummer(e.get("HausNrVon")), hausnummer(e.get("HausNrBis"))
-    if (e.get("HausNrVon") and lo is None) or (e.get("HausNrBis") and hi is None):
+
+    lo = hausnummer(raw_lo)
+    hi = hausnummer(raw_hi)
+
+    open_end = raw_hi.casefold() == "ende"
+
+    if raw_lo and lo is None:
         return None
-    # Open boundaries not verified against XSD: don't claim a definite match.
-    if bool(lo) != bool(hi):
+
+    if raw_hi and hi is None and not open_end:
         return None
-    if lo and hi and lo > hi:
+
+    if raw_hi and lo is None:
         return None
+
+    if lo is not None and hi is not None and lo > hi:
+        return None
+
     if art == "G" and nummer[0] % 2:
         return False
+
     if art == "U" and nummer[0] % 2 == 0:
         return False
-    return (lo is None or nummer >= lo) and (hi is None or nummer <= hi)
+
+    if open_end:
+        return nummer >= lo
+
+    if lo is not None and not raw_hi:
+        return nummer == lo
+
+    return (
+        (lo is None or nummer >= lo)
+        and (hi is None or nummer <= hi)
+    )
 
 
-def adresskandidaten(root, plz, strasse=None, nummer=None):
+def adresskandidaten(root, plz, strasse=None, nummer=None, ags=None):
     """Return offices with matching or unresolved address rules; never infer special competence."""
     if not re.fullmatch(r"[0-9]{5}", plz or ""):
         return []
     offices = {f.get("FinanzbehoerdeId"): f for f in root.findall("{*}FinanzamtListe/{*}Finanzamt")}
     ids = {}
+
+    if strasse:
+        selected, method = export_street_index(root, plz).find(
+            plz, strasse, ags
+        )
+        if method in ("strassenname_mehrdeutig", "alias_mehrdeutig"):
+            return []
+        if selected:
+            strasse = selected
+
     nummer = hausnummer(nummer)
     for e in root.findall("{*}AdressezustaendigkeitListe/*"):
         if e.get("PLZ") != plz:
@@ -149,8 +200,20 @@ def ergaenze(result):
             m = re.search(pattern, raw, re.IGNORECASE)
             if m:
                 found.append((name, m[1]))
-        if len(found) == 1:
+        ags = s.get("ags") or result.get("ags")
+
+        normalized_match = match_address(
+            export_street_index(root, plz), plz, raw, ags
+        )
+
+        if normalized_match:
+            original, nummer, street, method = normalized_match
+            info["strasse_original"] = original
+            info["normalisierung"] = method
+
+        elif len(found) == 1:
             street, nummer = found[0]
+            info["normalisierung"] = "direkt" 
         if not street:
             # Nominatim may return a normalized street spelling; don't use
             # inferred house numbers from geocoding.

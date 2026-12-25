@@ -11,22 +11,41 @@ from datetime import datetime, timezone
 
 from .gemfa_adresse import load_export, hausnummer, regel_passt, normalname
 
+from .gemfa_normalisierung import StreetIndex
+
 SOURCE = "gemfa_adresspunkte_derived"
 DISCLAIMER = "Aus GemFA und amtlichen Adresspunkten interpoliertes Gebiet; keine amtlich festgelegte Grenze oder Einzelfallzuständigkeit."
 
 
+class GemfaRuleIndex(defaultdict):
+    pass
+
+
 def index_rules(root):
-    index = defaultdict(list)
+    index = GemfaRuleIndex(list)
+    index.streets = StreetIndex(
+        (e.get("PLZ"), e.get("Strasse"))
+        for e in root.findall("{*}AdressezustaendigkeitListe/*")
+    )
     for e in root.findall("{*}AdressezustaendigkeitListe/*"):
         index[(e.get("PLZ"), normalname(e.get("Strasse")))].append(e)
     offices = {f.get("FinanzbehoerdeId"): f for f in root.findall("{*}FinanzamtListe/{*}Finanzamt")}
     return index, offices
 
 
-def assign(index, offices, plz, street, number):
+def assign(index, offices, plz, street, number, ags=None):
     nr = hausnummer(number)
     if not nr or not street:
         return None
+    if hasattr(index, "streets"):
+        selected, method = index.streets.find(plz, street, ags)
+
+        if method in ("strassenname_mehrdeutig", "alias_mehrdeutig"):
+            return None
+
+        if selected:
+            street = selected
+
     rules = index.get((str(plz), normalname(street)), []) + index.get((str(plz), ""), [])
     candidates = set()
     for e in rules:
@@ -124,7 +143,7 @@ def _build(args, progress):
                 continue
             counts["inside"] += 1
             number = str(p.get(args.number_field) or "") + str(p.get(args.suffix_field) or "")
-            label = assign(index, offices, p.get(args.zip_field), p.get(args.street_field), number)
+            label = assign(index, offices, p.get(args.zip_field), p.get(args.street_field), number, ags=args.ags)
             # Retain unmatched points as unknown seeds, so their cells are not attributed.
             points[(pt.x, pt.y)].add(label)
             counts["matched" if label else "unmatched"] += 1

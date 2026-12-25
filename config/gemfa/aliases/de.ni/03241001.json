@@ -1,0 +1,55 @@
+{
+  "schema_version": "1.0",
+  "ags": "03241001",
+  "municipality": "Hannover",
+  "aliases": [
+    {
+      "current_name": "Rahel-Hirsch-Weg",
+      "historical_name": "Uhlenhuthweg",
+      "postal_code": "30655",
+      "street_code": "02850",
+      "type": "official_renaming",
+      "decision_date": "2024-11-14",
+      "publication_date": "2024-11-27",
+      "effective_date": null,
+      "source_authority": "Landeshauptstadt Hannover",
+      "source_reference": "15-1738/2024",
+      "source_url": "https://e-government.hannover-stadt.de/lhhsimwebre.nsf/DS/15-1738-2024",
+      "verification": {
+        "gemfa_reference": "FA108",
+        "municipal_reference": "N",
+        "bufa_nr": "2325",
+        "sources_agree": true,
+        "affected_address_points": 14
+      },
+      "status": "verified",
+      "evidence_manifest": "geodaten/adressen/referenzen/de.ni/03241001/nachweise/2024-11-27-rahel-hirsch-weg/snapshots/20261223T202751Z/manifest.json",
+      "evidence_documents": [
+        {
+          "filename": "bekanntmachung.pdf",
+          "source_url": "https://hannover.gov.de/medien/dokumente/rahel_hirsch_weg.pdf?20241127120103=",
+          "sha256": "3cd33a2660676ae563a9ab44bb6c7b036086ceeb20d3b54d1586cc585e740b6f",
+          "bytes": 209437,
+          "downloaded_at": "2026-12-23T20:27:52.369144+00:00",
+          "local_path": "geodaten/adressen/referenzen/de.ni/03241001/nachweise/2024-11-27-rahel-hirsch-weg/snapshots/20261223T202751Z/bekanntmachung.pdf"
+        },
+        {
+          "filename": "beschlussdrucksache.pdf",
+          "source_url": "https://e-government.hannover-stadt.de/lhhsimwebdd.nsf/1D00071E285C1700C1258B8E002AC7D3/$FILE/Druckversion.pdf",
+          "sha256": "707966874a2f987e31a8eacf2cd4cbccde2c66943ad533fe2be95e84d46f552f",
+          "bytes": 571390,
+          "downloaded_at": "2026-12-23T20:27:52.370775+00:00",
+          "local_path": "geodaten/adressen/referenzen/de.ni/03241001/nachweise/2024-11-27-rahel-hirsch-weg/snapshots/20261223T202751Z/beschlussdrucksache.pdf"
+        },
+        {
+          "filename": "lagekarte.pdf",
+          "source_url": "https://e-government.hannover-stadt.de/lhhsimwebdd.nsf/1D00071E285C1700C1258B8E002AC7D3/$FILE/15-1738-2024_Anlage1.pdf",
+          "sha256": "7190b075a698d4d8d03cd8e687adf86e16479ac934c5a0a9f8de2ab29221fdff",
+          "bytes": 128303,
+          "downloaded_at": "2026-12-23T20:27:52.371184+00:00",
+          "local_path": "geodaten/adressen/referenzen/de.ni/03241001/nachweise/2024-11-27-rahel-hirsch-weg/snapshots/20261223T202751Z/lagekarte.pdf"
+        }
+      ]
+    }
+  ]
+}

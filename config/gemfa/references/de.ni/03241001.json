@@ -1,0 +1,19 @@
+{
+  "schema_version": "1.0",
+  "source_id": "de.ni.03241001.strassenverzeichnis",
+  "source_authority": "Landeshauptstadt Hannover",
+  "source_url": "https://e-government.hannover-stadt.de/geonetwork/srv/api/records/4c7a3ae6-ced2-4143-a401-5305a41241e5",
+  "data_date": "2025-12-03",
+  "publication": "Januar 2026",
+  "license": "CC-BY-4.0",
+  "attribution": "Landeshauptstadt Hannover (2026)",
+  "ags": "03241001",
+  "data_path": "geodaten/adressen/referenzen/de.ni/03241001/snapshots/20261223T194752Z/finanzamtsreferenz.json",
+  "record_count": 4534,
+  "sha256": "d76ac1a8360828d6b95b542bce46bb89baa6425554ad1a0c5f855fe5327ff819",
+  "office_codes": {
+    "M": "2324",
+    "N": "2325",
+    "S": "2326"
+  }
+}
