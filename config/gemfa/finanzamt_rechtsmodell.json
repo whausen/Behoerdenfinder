@@ -1,0 +1,435 @@
+{
+  "schema_version": 1,
+  "version": "1.2.0",
+  "basis_version": "1.1.9",
+  "automatic_assignment": false,
+  "bzst_url": "https://bzst.de/DE/Service/Behoerdenwegweiser/Finanzamtsuche/GemFa/finanzamtsuche_node.html",
+  "bzst_cities": {
+    "11000000": "Berlin",
+    "05711000": "Bielefeld",
+    "05911000": "Bochum",
+    "05314000": "Bonn",
+    "14511000": "Chemnitz",
+    "05913000": "Dortmund",
+    "14612000": "Dresden",
+    "05112000": "Duisburg",
+    "05111000": "Düsseldorf",
+    "05113000": "Essen",
+    "02000000": "Hamburg",
+    "03241001": "Hannover",
+    "08212000": "Karlsruhe",
+    "05315000": "Köln",
+    "14713000": "Leipzig",
+    "08222000": "Mannheim",
+    "05515000": "Münster",
+    "05119000": "Oberhausen",
+    "05120000": "Remscheid",
+    "13003000": "Rostock",
+    "03353031": "Seevetal",
+    "05122000": "Solingen",
+    "05124000": "Wuppertal"
+  },
+  "states": {
+    "01": "de.sh",
+    "02": "de.hh",
+    "03": "de.ni",
+    "04": "de.hb",
+    "05": "de.nw",
+    "06": "de.he",
+    "07": "de.rp",
+    "08": "de.bw",
+    "09": "de.by",
+    "10": "de.sl",
+    "11": "de.be",
+    "12": "de.bb",
+    "13": "de.mv",
+    "14": "de.sn",
+    "15": "de.st",
+    "16": "de.th"
+  },
+  "existing_legal_geometry": [
+    "14511000",
+    "14612000",
+    "14713000",
+    "05315000",
+    "05911000"
+  ],
+  "existing_state_sources": {
+    "de.by": "config/gemfa/finanzamt_amtlich.json",
+    "de.hh": "config/gemfa/finanzamt_amtlich.json",
+    "de.sn": "config/gemfa/finanzamt_kommunal.json",
+    "de.nw": "config/gemfa/finanzamt_kommunal_nrw.json",
+    "de.mv": "pilot in this configuration"
+  },
+  "cities": {
+    "13003000": {
+      "name": "Rostock",
+      "law": {
+        "url": "https://www.dokumentation.landtag-mv.de/parldok/dokument/43977/gesetz_und_verordnungsblatt_9_2019.pdf",
+        "citation": "FAZustVO M-V vom 25.04.2019, GVOBl. M-V 2019 S. 161, § 1 Abs. 2, Anlage Nr. 5 und 6, S. 165–167",
+        "effective_from": "2019-05-16",
+        "current_status": "ursprungsfassung_aktuelle_gueltigkeit_offen",
+        "mode": "ortsteil"
+      },
+      "catalogue": "https://www.govdata.de/suche/daten/ortsteile?ids=aa8bb351-d1e1-4338-aca8-0ca4005adb87",
+      "resource_id": "aa8bb351-d1e1-4338-aca8-0ca4005adb87",
+      "allowed_resource_hosts": [
+        "geo.sv.rostock.de",
+        "opendata.rostock.de",
+        "www.opendata-hro.de",
+        "opendata-hro.de",
+        "geoportal.rostock.de"
+      ],
+      "district_aliases": {
+        "Warnemünde": "Seebad Warnemünde",
+        "Brinckmansdorf": "Brinkmansdorf",
+        "Seebad Diedrichshagen": "Diedrichshagen",
+        "Seebad Markgrafenheide": "Markgrafenheide",
+        "Seebad Hohe Düne": "Hohe Düne"
+      },
+      "office_districts": {
+        "Ribnitz-Damgarten": [
+          "Dierkow-Neu",
+          "Dierkow-Ost",
+          "Dierkow-West",
+          "Gehlsdorf",
+          "Hinrichsdorf",
+          "Hinrichshagen",
+          "Jürgeshof",
+          "Krummendorf",
+          "Markgrafenheide",
+          "Nienhagen",
+          "Peez",
+          "Stuthof",
+          "Toitenwinkel",
+          "Torfbrücke",
+          "Wiethagen"
+        ],
+        "Rostock": [
+          "Biestow",
+          "Brinkmansdorf",
+          "Diedrichshagen",
+          "Evershagen",
+          "Gartenstadt/Stadtweide",
+          "Groß Klein",
+          "Hansaviertel",
+          "Hohe Düne",
+          "Kröpeliner-Tor-Vorstadt",
+          "Lichtenhagen",
+          "Lütten Klein",
+          "Seebad Warnemünde",
+          "Reutershagen",
+          "Schmarl",
+          "Stadtmitte",
+          "Südstadt"
+        ]
+      },
+      "comparison_wfs": {
+        "url": "https://www.geodaten-mv.de/dienste/finanzamt_wfs",
+        "metadata_url": "https://www.geoportal.de/info/c6c63237-876c-4880-93ad-dc34b822a4a2",
+        "metadata_id": "c6c63237-876c-4880-93ad-dc34b822a4a2",
+        "stand": "2022-01-01",
+        "license": "DL-DE Zero 2.0",
+        "purpose": "historischer_unabhaengiger_vergleich_keine_aktuelle_freigabe"
+      },
+      "municipal_statute": {
+        "url": "https://rathaus.rostock.de/sixcms/media.php/rostock_01.a.4984.de/datei/2026%2011%2004%20Hauptsatzung.pdf",
+        "citation": "Hauptsatzung Rostock, Anlage 1, Karte und Zuordnung der 31 Ortsteilnummern, November 2026"
+      },
+      "district_ids": {
+        "Seebad Warnemünde": "01",
+        "Diedrichshagen": "02",
+        "Markgrafenheide": "03",
+        "Hohe Düne": "04",
+        "Hinrichshagen": "05",
+        "Wiethagen": "06",
+        "Torfbrücke": "07",
+        "Lichtenhagen": "08",
+        "Groß Klein": "09",
+        "Lütten Klein": "10",
+        "Evershagen": "11",
+        "Schmarl": "12",
+        "Reutershagen": "13",
+        "Hansaviertel": "14",
+        "Gartenstadt/Stadtweide": "15",
+        "Kröpeliner-Tor-Vorstadt": "16",
+        "Südstadt": "17",
+        "Biestow": "18",
+        "Stadtmitte": "19",
+        "Brinkmansdorf": "20",
+        "Dierkow-Neu": "21",
+        "Dierkow-Ost": "22",
+        "Dierkow-West": "23",
+        "Toitenwinkel": "24",
+        "Gehlsdorf": "25",
+        "Hinrichsdorf": "26",
+        "Krummendorf": "27",
+        "Nienhagen": "28",
+        "Peez": "29",
+        "Stuthof": "30",
+        "Jürgeshof": "31"
+      }
+    }
+  },
+  "state_review": {
+    "de.sh": {
+      "status": "quellenpruefung_offen",
+      "existing_configuration": null,
+      "bzst_cities": []
+    },
+    "de.hh": {
+      "status": "amtliche_quelle_teilweise_vorhanden",
+      "existing_configuration": "config/gemfa/finanzamt_amtlich.json",
+      "bzst_cities": [
+        "02000000"
+      ]
+    },
+    "de.ni": {
+      "status": "quellenpruefung_offen",
+      "existing_configuration": null,
+      "bzst_cities": [
+        "03241001",
+        "03353031"
+      ]
+    },
+    "de.hb": {
+      "status": "quellenpruefung_offen",
+      "existing_configuration": null,
+      "bzst_cities": []
+    },
+    "de.nw": {
+      "status": "rechtsmodell_teilweise_vorhanden",
+      "existing_configuration": "config/gemfa/finanzamt_kommunal_nrw.json",
+      "bzst_cities": [
+        "05711000",
+        "05911000",
+        "05314000",
+        "05913000",
+        "05112000",
+        "05111000",
+        "05113000",
+        "05315000",
+        "05515000",
+        "05119000",
+        "05120000",
+        "05122000",
+        "05124000"
+      ]
+    },
+    "de.he": {
+      "status": "quellenpruefung_offen",
+      "existing_configuration": null,
+      "bzst_cities": []
+    },
+    "de.rp": {
+      "status": "quellenpruefung_offen",
+      "existing_configuration": null,
+      "bzst_cities": []
+    },
+    "de.bw": {
+      "status": "quellenpruefung_offen",
+      "existing_configuration": null,
+      "bzst_cities": [
+        "08212000",
+        "08222000"
+      ]
+    },
+    "de.by": {
+      "status": "amtliche_quelle_teilweise_vorhanden",
+      "existing_configuration": "config/gemfa/finanzamt_amtlich.json",
+      "bzst_cities": []
+    },
+    "de.sl": {
+      "status": "quellenpruefung_offen",
+      "existing_configuration": null,
+      "bzst_cities": []
+    },
+    "de.be": {
+      "status": "quellenpruefung_offen",
+      "existing_configuration": null,
+      "bzst_cities": [
+        "11000000"
+      ]
+    },
+    "de.bb": {
+      "status": "quellenpruefung_offen",
+      "existing_configuration": null,
+      "bzst_cities": []
+    },
+    "de.mv": {
+      "status": "pilot_kandidat",
+      "existing_configuration": "pilot in this configuration",
+      "bzst_cities": [
+        "13003000"
+      ]
+    },
+    "de.sn": {
+      "status": "rechtsmodell_teilweise_vorhanden",
+      "existing_configuration": "config/gemfa/finanzamt_kommunal.json",
+      "bzst_cities": [
+        "14511000",
+        "14612000",
+        "14713000"
+      ]
+    },
+    "de.st": {
+      "status": "quellenpruefung_offen",
+      "existing_configuration": null,
+      "bzst_cities": []
+    },
+    "de.th": {
+      "status": "quellenpruefung_offen",
+      "existing_configuration": null,
+      "bzst_cities": []
+    }
+  },
+  "city_research": {
+    "05711000": {
+      "modell": "historische_stadtgrenze",
+      "fundstelle": "§ 2 Abs. 3 Nr. 5–6",
+      "url": "https://recht.nrw.de/lrgv/rechtsverordnung/01012026-finanzamtszustaendigkeitsverordnung-fa-zvo/",
+      "befund": "Bielefeld-Außenstadt/Innenstadt: Grenze vor der kommunalen Neugliederung 1972; historische Geometrie erforderlich.",
+      "status": "rechtsquelle_recherchiert_geometrie_offen",
+      "rechtsfassung": "2026-01-01"
+    },
+    "05911000": {
+      "modell": "stadtbezirk",
+      "fundstelle": "§ 2 Abs. 3 Nr. 7–8",
+      "url": "https://recht.nrw.de/lrgv/rechtsverordnung/01012026-finanzamtszustaendigkeitsverordnung-fa-zvo/",
+      "befund": "Bereits in 1.1.6 geprüft.",
+      "status": "rechtsgeometrie_bereits_vorhanden",
+      "rechtsfassung": "2026-01-01"
+    },
+    "05314000": {
+      "modell": "stadtbezirk",
+      "fundstelle": "§ 2 Abs. 2 Nr. 5–6",
+      "url": "https://recht.nrw.de/lrgv/rechtsverordnung/01012026-finanzamtszustaendigkeitsverordnung-fa-zvo/",
+      "befund": "Vier Stadtbezirke, zwei allgemeine Finanzämter.",
+      "status": "rechtsquelle_recherchiert_geometrie_offen",
+      "rechtsfassung": "2026-01-01"
+    },
+    "05913000": {
+      "modell": "stadtbezirk_mit_teilgebiet",
+      "fundstelle": "§ 2 Abs. 3 Nr. 15–18",
+      "url": "https://recht.nrw.de/lrgv/rechtsverordnung/01012026-finanzamtszustaendigkeitsverordnung-fa-zvo/",
+      "befund": "Stadtbezirke mit gesonderter Behandlung von Schüren; vier Ämter, darunter Dortmund-Unna.",
+      "status": "rechtsquelle_recherchiert_geometrie_offen",
+      "rechtsfassung": "2026-01-01"
+    },
+    "05112000": {
+      "modell": "stadtbezirk_und_stadtteil",
+      "fundstelle": "§ 2 Abs. 1 Nr. 7–9",
+      "url": "https://recht.nrw.de/lrgv/rechtsverordnung/01012026-finanzamtszustaendigkeitsverordnung-fa-zvo/",
+      "befund": "Gemischte Ebenen der kommunalen Gliederung, drei allgemeine Ämter.",
+      "status": "rechtsquelle_recherchiert_geometrie_offen",
+      "rechtsfassung": "2026-01-01"
+    },
+    "05111000": {
+      "modell": "stadtteil",
+      "fundstelle": "§ 2 Abs. 1 Nr. 2, 4–6",
+      "url": "https://recht.nrw.de/lrgv/rechtsverordnung/01012026-finanzamtszustaendigkeitsverordnung-fa-zvo/",
+      "befund": "Vier allgemeine Ämter in Düsseldorf; Düsseldorf-Mettmann umfasst andere Gemeinden.",
+      "status": "rechtsquelle_recherchiert_geometrie_offen",
+      "rechtsfassung": "2026-01-01"
+    },
+    "05113000": {
+      "modell": "stadtteil",
+      "fundstelle": "§ 2 Abs. 1 Nr. 10–11",
+      "url": "https://recht.nrw.de/lrgv/rechtsverordnung/01012026-finanzamtszustaendigkeitsverordnung-fa-zvo/",
+      "befund": "Zwei allgemeine Amtsbezirke anhand der Stadtteile.",
+      "status": "rechtsquelle_recherchiert_geometrie_offen",
+      "rechtsfassung": "2026-01-01"
+    },
+    "05315000": {
+      "modell": "stadtbezirk_und_stadtteil",
+      "fundstelle": "§ 2 Abs. 2 Nr. 14–20",
+      "url": "https://recht.nrw.de/lrgv/rechtsverordnung/01012026-finanzamtszustaendigkeitsverordnung-fa-zvo/",
+      "befund": "Bereits in 1.1.6 geprüft.",
+      "status": "rechtsgeometrie_bereits_vorhanden",
+      "rechtsfassung": "2026-01-01"
+    },
+    "05515000": {
+      "modell": "stadtbezirk",
+      "fundstelle": "§ 2 Abs. 3 Nr. 37–38",
+      "url": "https://recht.nrw.de/lrgv/rechtsverordnung/01012026-finanzamtszustaendigkeitsverordnung-fa-zvo/",
+      "befund": "Zwei allgemeine Amtsbezirke, sechs Stadtbezirke.",
+      "status": "rechtsquelle_recherchiert_geometrie_offen",
+      "rechtsfassung": "2026-01-01"
+    },
+    "05119000": {
+      "modell": "stadtteil_und_gewaessergrenze",
+      "fundstelle": "§ 2 Abs. 1 Nr. 22–23",
+      "url": "https://recht.nrw.de/lrgv/rechtsverordnung/01012026-finanzamtszustaendigkeitsverordnung-fa-zvo/",
+      "befund": "Osterfeld wird durch den Rhein-Herne-Kanal unterteilt; reine Ortsteilvereinigung nicht ausreichend.",
+      "status": "rechtsquelle_recherchiert_geometrie_offen",
+      "rechtsfassung": "2026-01-01"
+    },
+    "05120000": {
+      "modell": "ganze_gemeinde",
+      "fundstelle": "§ 2 Abs. 1 Nr. 24",
+      "url": "https://recht.nrw.de/lrgv/rechtsverordnung/01012026-finanzamtszustaendigkeitsverordnung-fa-zvo/",
+      "befund": "Allgemeiner Amtsbezirk umfasst gesamte Stadt; Grund des BZSt-Details separat prüfen.",
+      "status": "rechtsquelle_recherchiert_geometrie_offen",
+      "rechtsfassung": "2026-01-01"
+    },
+    "05122000": {
+      "modell": "ganze_gemeinde",
+      "fundstelle": "§ 2 Abs. 1 Nr. 25",
+      "url": "https://recht.nrw.de/lrgv/rechtsverordnung/01012026-finanzamtszustaendigkeitsverordnung-fa-zvo/",
+      "befund": "Allgemeiner Amtsbezirk umfasst gesamte Stadt; Grund des BZSt-Details separat prüfen.",
+      "status": "rechtsquelle_recherchiert_geometrie_offen",
+      "rechtsfassung": "2026-01-01"
+    },
+    "05124000": {
+      "modell": "gesetzliche_stadtteile",
+      "fundstelle": "§ 2 Abs. 1 Nr. 29–30",
+      "url": "https://recht.nrw.de/lrgv/rechtsverordnung/01012026-finanzamtszustaendigkeitsverordnung-fa-zvo/",
+      "befund": "Zwei allgemeine Amtsbezirke. Semantische Entsprechung der im Gesetz benannten Stadtteile zu heutigen Geometrien prüfen.",
+      "status": "rechtsquelle_recherchiert_geometrie_offen",
+      "rechtsfassung": "2026-01-01"
+    },
+    "14511000": {
+      "modell": "stadtteil",
+      "status": "rechtsgeometrie_bereits_vorhanden",
+      "url": "https://www.recht.sachsen.de/vorschrift/3402-Finanzamts-Zustaendigkeitsverordnung",
+      "fundstelle": "FVwZuVO Anlage II",
+      "rechtsfassung": "2025-07-10"
+    },
+    "14612000": {
+      "modell": "stadtbezirk_und_ortschaft",
+      "status": "rechtsgeometrie_bereits_vorhanden",
+      "url": "https://www.recht.sachsen.de/vorschrift/3402-Finanzamts-Zustaendigkeitsverordnung",
+      "fundstelle": "FVwZuVO Anlage II",
+      "rechtsfassung": "2025-07-10"
+    },
+    "14713000": {
+      "modell": "stadtbezirk",
+      "status": "rechtsgeometrie_bereits_vorhanden",
+      "url": "https://www.recht.sachsen.de/vorschrift/3402-Finanzamts-Zustaendigkeitsverordnung",
+      "fundstelle": "FVwZuVO Anlage II",
+      "rechtsfassung": "2025-07-10"
+    },
+    "13003000": {
+      "modell": "ortsteil",
+      "status": "ursprungsfassung_aktuelle_gueltigkeit_offen",
+      "url": "https://www.dokumentation.landtag-mv.de/parldok/dokument/43977/gesetz_und_verordnungsblatt_9_2019.pdf",
+      "fundstelle": "FAZustVO M-V vom 25.04.2019, GVOBl. M-V 2019 S. 161, § 1 Abs. 2, Anlage Nr. 5 und 6, S. 165–167"
+    },
+    "11000000": {
+      "modell": "strasse_hausnummer_hinweis",
+      "status": "amtliche_suchbeschreibung_keine_geometrie_rechtsgrundlage_offen",
+      "url": "https://www.berlin.de/sen/finanzen/steuern/finanzaemter/zustaendigkeit-finden/artikel.1065064.php",
+      "befund": "Amtliche Suche für natürliche Personen liefert straßenbezogene und ggf. hausnummerngenaue Ergebnisse."
+    },
+    "08212000": {
+      "modell": "offen",
+      "status": "amtliche_dienststellenseite_geografische_abgrenzung_offen",
+      "url": "https://finanzamt-bw.fv-bwl.de/%2CLde/6317240"
+    },
+    "08222000": {
+      "modell": "offen",
+      "status": "amtliche_dienststellenseite_geografische_abgrenzung_offen",
+      "url": "https://finanzamt-bw.fv-bwl.de/%2CLde/6202877"
+    }
+  }
+}
