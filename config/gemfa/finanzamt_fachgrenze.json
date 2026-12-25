@@ -1,0 +1,10 @@
+{
+  "schema_version": 1,
+  "version": "1.1.9",
+  "basis_version": "1.1.8",
+  "cities": ["14511000", "14612000", "14713000", "05315000", "05911000"],
+  "boundary_margin_m": 1.0,
+  "fresh_max_points_per_city": 1000,
+  "fresh_min_points_per_city": 100,
+  "automatic_assignment": false
+}
